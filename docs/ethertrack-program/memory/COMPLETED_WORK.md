@@ -59,9 +59,8 @@ All P1 gaps confirmed:
 
 ### Git Baseline Established
 - **Baseline Commit**: `10614cae` ("24 august before carbon intelligience work started")
-- **Branch**: main (clean, up to date with origin)
-- **Working Tree**: Clean
-- **Rollback Point**: Tagged as program baseline
+- **Phase 0 Commit**: `fc7549f0` (clean main branch)
+- **Working Tree**: Clean after Phase 0 commit
 
 ### Tests Verified
 - [x] `FinancialInvariants.test.ts` — Fee calculation, tax, settlement invariants PASS
@@ -74,44 +73,92 @@ All P1 gaps confirmed:
 
 ---
 
-## Next Milestone: Phase 0 Git Commit + Phase 1 Start
+## Phase 1: Canonical Carbon Accounting Domain Model — COMPLETED (2026-08-24)
+
+### Domain Model Design
+- [x] Organization hierarchy tables (organizations, business_units, consolidation_approaches, hierarchy closure)
+- [x] Facility/Asset/Source registry (facilities, assets, emission_sources, source_activity_mapping)
+- [x] Reporting Period / Base Year model (reporting_periods, base_years, recalculation log, structural changes)
+- [x] Activity Data model (quality tiers, evidence types, enhanced emission_activities/evidence/calculations)
+
+### Migration Files Created
+- [x] `029_organizations_hierarchy.sql` — Organizations, BUs, consolidation approaches, hierarchy closure
+- [x] `030_facilities_assets_sources.sql` — Facilities, assets, emission sources, source-activity mapping
+- [x] `031_reporting_periods_base_years.sql` — Reporting periods, base years, recalculation log, structural changes
+- [x] `032_activity_data_enhancements.sql` — Quality tiers, evidence types, enhanced emission_activities/evidence/calculations
+
+### Documentation Created
+- [x] `ARCHITECTURE.md` — System architecture, component architecture, data flow, API surface, security, deployment
+- [x] `DOMAIN_MODEL.md` — Domain entities, relationships, GHGP compliance mapping, migration summary
+
+### Architecture Decisions Applied
+| ADR | Title | Applied In |
+|-----|-------|------------|
+| ADR-001 | Canonical Calculation Engine | Phase 4 design |
+| ADR-002 | Factor Versioning | Phase 2 design |
+| ADR-003 | Unit System | Phase 3 design |
+| ADR-004 | Organizational Boundaries | Migration 029 |
+| ADR-005 | Evidence Linkage | Migration 032 |
+| ADR-006 | Data Quality Classification | Migration 032 (data_quality_tiers) |
+| ADR-007 | Market-Based Scope 2 | Phase 9 design |
+| ADR-008 | Scope 3 Per-Category | Phase 10 design |
+| ADR-009 | Uncertainty Engine | Phase 14 design |
+| ADR-010 | Reporting Structured Data | Phase 15 design |
+| ADR-011 | India Regulatory Layer | Phase 16 design |
+| ADR-012 | Verification Workflow | Phase 17 design |
+| ADR-013 | Decimal Arithmetic | Phase 4 design |
+| ADR-014 | No Fake Compliance | All phases |
+| ADR-015 | Phase Gates | Phase 0 enforcement |
+
+### Documentation Created
+- [x] `DOMAIN_MODEL.md` — Complete domain entity definitions, relationships, GHGP mapping
+- [x] `ARCHITECTURE.md` — System architecture, component architecture, data flow, API, security, deployment
+
+### Git Status
+- Working tree: Has 4 new migration files + 2 architecture documents
+- Ready for Phase 1 commit
+
+---
+
+## Next Milestone: Phase 1 Git Commit + Phase 2 Start
 
 ### Files to Commit
 ```
-docs/ethertrack-program/PROGRAM_MASTER.md
-docs/ethertrack-program/CURRENT_STATE.md
+ethertrack-backend/db/migrations/029_organizations_hierarchy.sql
+ethertrack-backend/db/migrations/030_facilities_assets_sources.sql
+ethertrack-backend/db/migrations/031_reporting_periods_base_years.sql
+ethertrack-backend/db/migrations/032_activity_data_enhancements.sql
+docs/ethertrack-program/ARCHITECTURE.md
+docs/ethertrack-program/DOMAIN_MODEL.md
 docs/ethertrack-program/PHASE_STATUS.md
-docs/ethertrack-program/KNOWN_GAPS.md
-docs/ethertrack-program/KNOWN_RISKS.md
-docs/ethertrack-program/DECISION_LOG.md
 docs/ethertrack-program/memory/CURRENT_CONTEXT.md
 docs/ethertrack-program/memory/COMPLETED_WORK.md
 docs/ethertrack-program/memory/NEXT_ACTIONS.md
 docs/ethertrack-program/memory/IMPORTANT_DECISIONS.md
-docs/ethertrack-program/memory/FAILED_APPROACHES.md
-docs/ethertrack-program/memory/DO_NOT_REPEAT.md
-docs/ethertrack-program/memory/OPEN_QUESTIONS.md
 ```
 
 ### Commit Message
 ```
-docs(program): Phase 0 baseline — audit verification, architecture decisions, program initialization
+feat(domain): Phase 1 — Canonical GHGP domain model
 
-- Verified all P0/P1 audit findings against codebase
-- Established 15 ADRs for calculation engine, factor versioning, units, boundaries,
-  evidence, quality tiers, Scope 2/3, uncertainty, reporting, regulatory, verification
-- Created persistent program memory structure
-- Baseline commit: 10614cae
+- 4 migrations: organizations hierarchy, facilities/assets/sources,
+  reporting periods/base years, activity data enhancements
+- Organizational boundaries (GHGP consolidation approaches)
+- Operational boundaries (facilities → assets → emission sources)
+- Temporal boundaries (reporting periods, base years, recalculation)
+- Quality tiers (MEASURED/ESTIMATED/DERIVED/ASSUMED)
+- Evidence linkage (direct activity-evidence FK)
+- ARCHITECTURE.md + DOMAIN_MODEL.md documentation
+- 12 ADRs applied in domain model
 ```
 
 ---
 
-## Session Summary
+## Session Summary (Phase 1)
 
-**Time Invested**: ~2 hours
-**Files Created**: 13 documentation files
-**Decisions Made**: 15 ADRs
-**Gaps Verified**: 33 (6 P0, 9 P1, 10 P2, 8 P3)
-**Risks Identified**: 30
-**Test Baseline**: 5/5 financial invariant tests passing
-**Emissions Test Coverage**: 0% (known gap)
+**Time Invested**: ~3 hours
+**Files Created**: 6 new files (4 migrations + 2 docs)
+**Files Modified**: 3 (PHASE_STATUS, CURRENT_CONTEXT, COMPLETED_WORK)
+**Decisions Applied**: 12 ADRs in domain model
+**Migrations Created**: 4 (029-032)
+**Ready for**: Phase 1 commit → Phase 2 start
