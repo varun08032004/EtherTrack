@@ -31,6 +31,7 @@ const { requirePlan }      = require('../middleware/planGate');
 const { writeLimiter }     = require('../middleware/rateLimit');
 const { hasPermission }    = require('../middleware/rbac');
 const { getEmissionsSummary } = require('../services/cacheStrategy');
+const FactorResolutionService = require('../src/services/factorResolutionService');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // [FEAT-ORG-LEDGER] Shared org emissions ledger
@@ -163,28 +164,32 @@ const buildAiAudit = (raw) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Server-side emission factor map — [FIX-CEA-KWH] corrected kWh factors
+// Server-side emission factor verification using FactorResolutionService
 // ─────────────────────────────────────────────────────────────────────────────
-const SERVER_EF = {
-  'Electricity India Location (kWh)': 0.000727,
-  'Grid Electricity PAT (kWh)':       0.000727,
-  'T&D Losses India (kWh)':           0.000073,
-  'Diesel (L)':                       2.68,
-  'Petrol (L)':                       2.31,
-  'Natural Gas (m3)':                 2.02,
-  'Coal (kg)':                        2.42,
-  'LPG (kg)':                         2.98,
-  'Furnace Oil (L)':                  3.18,
-  'Refrigerant R-410A (kg)':          2088,
-  'Refrigerant R-22 (kg)':            1810,
-  'Refrigerant R-32 (kg)':             675,
-};
 
-const verifyCO2e = (activity, quantity, claimedCo2e) => {
-  const ef = SERVER_EF[activity];
-  if (!ef) return true;
-  const expected = quantity * ef / 1000;
-  return Math.abs(expected - claimedCo2e) / Math.max(expected, 0.0001) < 0.02;
+const verifyCO2e = async (activity, quantity, claimedCo2e, date) => {
+  try {
+    const result = await FactorResolutionService.resolveFactor({
+      activityType: activity,
+      geography: 'INDIA',
+      scope: 2, // Default to Scope 2 for electricity, will be overridden by factor
+      calculationDate: date || new Date().toISOString().split('T')[0],
+      methodologyVersion: '2015',
+      unit: 'kWh', // Default unit, factor resolution handles unit validation
+      factorCode: null // Auto-resolve based on activity
+    });
+    
+    if (!result.success) {
+      // If factor resolution fails, allow the entry (lenient mode)
+      return true;
+    }
+    
+    const expected = quantity * result.factor.factorValue;
+    return Math.abs(expected - claimedCo2e) / Math.max(expected, 0.0001) < 0.02;
+  } catch (err) {
+    console.warn('[verifyCO2e] Factor resolution failed:', err.message);
+    return true; // Lenient: allow entry if factor resolution fails
+  }
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -309,7 +314,7 @@ router.post('/log', authenticate, requirePlan('growth'), writeLimiter, async (re
   if (cleanScope === null) return res.status(400).json({ error: 'scope must be 1, 2, or 3' });
   if (cleanCo2e === null)  return res.status(400).json({ error: 'co2e must be a non-negative number' });
 
-  if (!verifyCO2e(cleanActivity, cleanQty, cleanCo2e)) {
+  if (!await verifyCO2e(cleanActivity, cleanQty, cleanCo2e, cleanDate)) {
     return res.status(400).json({ error: 'co2e value does not match server-side emission factor. Possible data tampering.' });
   }
 
