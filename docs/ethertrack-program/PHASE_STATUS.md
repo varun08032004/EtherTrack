@@ -1,0 +1,181 @@
+# Phase Status Tracker
+
+## Phase 0: Program Initialization — IN_PROGRESS
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Repository inspection | ✅ Complete | Structure, schema, API, workflows documented |
+| Verify audit findings | ✅ Complete | All P0/P1 findings confirmed against code |
+| Establish baseline test suite | ⏳ In Progress | Existing tests documented; emissions tests missing |
+| Record Git state | ✅ Complete | Baseline: `10614cae` (clean main) |
+| Record database schema | ✅ Complete | Base schema + 28 migrations documented |
+| Record API surface | ✅ Complete | 30+ emissions endpoints documented |
+| Record emissions workflows | ✅ Complete | 6 calculation pathways identified |
+| Identify legacy systems | ✅ Complete | `emission_reports` table, legacy routes |
+| Create persistent memory files | ⏳ In Progress | PROGRAM_MASTER, CURRENT_STATE done |
+| Establish rollback point | ✅ Complete | Commit `10614cae` tagged as baseline |
+
+**Phase 0 Exit Criteria**:
+- [x] Repository understood
+- [x] Baseline documented
+- [x] Existing tests run (financial invariants pass)
+- [x] Baseline Git commit recorded
+- [x] Known gaps verified
+- [x] Architecture documented
+- [ ] Phase 0 committed to Git
+
+---
+
+## Phase 1: Canonical Carbon Accounting Domain Model — PENDING
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Design Organization hierarchy | ⏳ | Parent → Subsidiary → Business Unit |
+| Design Facility/Asset/Source registry | ⏳ | Operational boundaries |
+| Define Reporting Period / Base Year | ⏳ | With recalculation triggers |
+| Define Activity Data model | ⏳ | Normalized, evidence-linked |
+| Define Emission Factor model | ⏳ | Versioned, methodology-bound |
+| Define Methodology Registry | ⏳ | Versioned, standard-mapped |
+| Define Calculation Run model | ⏳ | Immutable, provenance-rich |
+| Define Calculated Emission model | ⏳ | With uncertainty, quality tier |
+| Define Adjustment/Restatement model | ⏳ | Tracked, approved, auditable |
+| Define Report model | ⏳ | Versioned, reproducible |
+| Document domain model | ⏳ | ARCHITECTURE.md + DOMAIN_MODEL.md |
+| Review with stakeholders | ⏳ | Internal review |
+
+---
+
+## Phase 2: Emission Factor Registry — PENDING
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Enhance factor schema | ⏳ | Add gas composition, GWP basis, allocation rules |
+| Implement versioned factor resolution | ⏳ | Point-in-time lookup mandatory |
+| Build factor CRUD API | ⏳ | Admin + org-specific factors |
+| Implement factor approval workflow | ⏳ | Draft → review → approved |
+| Build factor search/resolution service | ⏳ | By activity, geography, date, methodology |
+| Add uncertainty & quality metadata | ⏳ | Used by calculation engine |
+| Seed authoritative factor sets | ⏳ | CEA, IPCC, DEFRA, BEE, EXIOBASE |
+| Implement factor deprecation/replacement | ⏳ | With migration tracking |
+| Add factor provenance tracking | ⏳ | Source document, URL, review date |
+
+---
+
+## Phase 3: Unit & Normalization Engine — PENDING
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Define unit taxonomy | ⏳ | Energy, mass, volume, distance, area, monetary |
+| Implement conversion rules | ⏳ | Only scientifically valid conversions |
+| Build conversion service | ⏳ | Deterministic, versioned, tested |
+| Add unit validation | ⏳ | Reject invalid combinations |
+| Handle compound units | ⏳ | tCO2/kWh, kg/km, L/tonne, etc. |
+| Version conversion rules | ⏳ | Historical reproducibility |
+
+---
+
+## Phase 4: Deterministic Calculation Engine — PENDING
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Design canonical engine interface | ⏳ | Input: ActivityData + FactorVersion + MethodologyVersion + Config |
+| Implement high-precision arithmetic | ⏳ | decimal.js or similar, no float |
+| Implement Scope 1 calculations | ⏳ | Stationary, mobile, fugitive, process |
+| Implement Scope 2 calculations | ⏳ | Location + market with allocation |
+| Implement Scope 3 calculations | ⏳ | Activity/spend/hybrid per category |
+| Implement uncertainty propagation | ⏳ | Analytical + Monte Carlo |
+| Build calculation provenance | ⏳ | Formula, inputs, factor, methodology, version |
+| Add engine versioning | ⏳ | Semantic versioning, migration path |
+| Comprehensive test suite | ⏳ | Property-based: same input → same output |
+
+---
+
+## Phase 5: Migrate All Ingestion Pathways — PENDING
+
+| Pathway | Status | Notes |
+|---------|--------|-------|
+| Manual Entry | ⏳ | Frontend preview → backend canonical |
+| AI Parser | ⏳ | Extracted data → canonical engine |
+| CSV Import | ⏳ | Validated rows → canonical engine |
+| Calculation API | ✅ | Already uses engine (needs hardening) |
+| Bulk Calculation API | ✅ | Already uses engine (needs hardening) |
+| ERP Sync | ⏳ | Future connector → canonical engine |
+| Report Generation | ⏳ | Recalculate from ledger, not client data |
+
+---
+
+## Phase 6: Activity Data + Evidence + Data Quality — PENDING
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Normalize activity data schema | ⏳ | Separate from calculated emissions |
+| Implement evidence-activity direct link | ⏳ | FK on emission_evidence.activity_id |
+| Add data quality tier (M/E/D/A) | ⏳ | On every activity record |
+| Implement duplicate detection | ⏳ | Fingerprint-based, cross-channel |
+| Implement anomaly detection | ⏳ | MoM, statistical, ML-ready |
+| Implement missing-data detection | ⏳ | Scheduled gap analysis |
+| Build estimation tracking | ⏳ | Method, assumptions, confidence |
+| Enhance approval workflow | ⏳ | Current Maker-Checker is good |
+
+---
+
+## Phase 7: GHGP Boundaries + Base Year — PENDING
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Organizational boundary model | ⏳ | Equity share / control consolidation |
+| Operational boundary model | ⏳ | Facility → Asset → Source hierarchy |
+| Base year management | ⏳ | Policy engine, structural change detection |
+| Recalculation triggers | ⏳ | Boundary, methodology, factor changes |
+| Restatement workflow | ⏳ | Tracked, approved, auditable |
+
+---
+
+## Phase 8-10: Scope Engines — PENDING
+
+| Scope | Status | Key Requirements |
+|-------|--------|------------------|
+| Scope 1 | ⏳ | Stationary (fuel properties), mobile (fuel/distance), fugitive (equipment inventory), process (mass balance), biogenic (separate) |
+| Scope 2 | ⏳ | Location-based (grid factors), market-based (instruments: REC, PPA, green tariff, residual mix), dual reporting enforced |
+| Scope 3 | ⏳ | All 15 categories, activity/spend/hybrid per category, supplier-specific factors |
+
+---
+
+## Phase 11-25: Later Phases — NOT STARTED
+
+All phases 11-25 are PENDING with no work begun.
+
+---
+
+## Overall Progress
+
+```
+Phase 0  ████████░░  80%  (IN_PROGRESS)
+Phase 1  ░░░░░░░░░░  0%   (PENDING)
+Phase 2  ░░░░░░░░░░  0%   (PENDING)
+Phase 3  ░░░░░░░░░░  0%   (PENDING)
+Phase 4  ░░░░░░░░░░  0%   (PENDING)
+Phase 5  ░░░░░░░░░░  0%   (PENDING)
+Phase 6  ░░░░░░░░░░  0%   (PENDING)
+Phase 7  ░░░░░░░░░░  0%   (PENDING)
+Phase 8  ░░░░░░░░░░  0%   (PENDING)
+Phase 9  ░░░░░░░░░░  0%   (PENDING)
+Phase 10 ░░░░░░░░░░  0%   (PENDING)
+Phase 11 ░░░░░░░░░░  0%   (PENDING)
+Phase 12 ░░░░░░░░░░  0%   (PENDING)
+Phase 13 ░░░░░░░░░░  0%   (PENDING)
+Phase 14 ░░░░░░░░░░  0%   (PENDING)
+Phase 15 ░░░░░░░░░░  0%   (PENDING)
+Phase 16 ░░░░░░░░░░  0%   (PENDING)
+Phase 17 ░░░░░░░░░░  0%   (PENDING)
+Phase 18 ░░░░░░░░░░  0%   (PENDING)
+Phase 19 ░░░░░░░░░░  0%   (PENDING)
+Phase 20 ░░░░░░░░░░  0%   (PENDING)
+Phase 21 ░░░░░░░░░░  0%   (PENDING)
+Phase 22 ░░░░░░░░░░  0%   (PENDING)
+Phase 23 ░░░░░░░░░░  0%   (PENDING)
+Phase 24 ░░░░░░░░░░  0%   (PENDING)
+Phase 25 ░░░░░░░░░░  0%   (PENDING)
+```
+
+**Overall Program**: ~3% complete
