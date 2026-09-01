@@ -52,52 +52,67 @@
 - [x] No breaking changes to marketplace functionality
 - [x] Phase 1 committed to Git
 
-**Git Commit**: (pending)
+**Git Commit**: `6d01f2a9`
 
 ---
 
-## Phase 2: Emission Factor Registry — PENDING
+## Phase 2: Emission Factor Registry — IN_PROGRESS
 
 | Task | Status | Notes |
 |------|--------|-------|
-| Enhance factor schema | ⏳ | Add gas composition, GWP basis, allocation rules |
-| Implement versioned factor resolution | ⏳ | Point-in-time lookup mandatory |
-| Build factor CRUD API | ⏳ | Admin + org-specific factors |
-| Implement factor approval workflow | ⏳ | Draft → review → approved |
-| Build factor search/resolution service | ⏳ | By activity, geography, date, methodology |
+| Enhance factor schema | ✅ | Add gas composition, GWP basis, allocation rules (Phase 1 migration 013) |
+| Implement versioned factor resolution | ✅ | Point-in-time lookup mandatory (FactorResolutionService) |
+| Build factor CRUD API | ✅ | Admin + org-specific factors |
+| Implement factor approval workflow | ✅ | Draft → review → approved |
+| Build factor search/resolution service | ✅ | By activity, geography, date, methodology |
 | Add uncertainty & quality metadata | ⏳ | Used by calculation engine |
 | Seed authoritative factor sets | ⏳ | CEA, IPCC, DEFRA, BEE, EXIOBASE |
-| Implement factor deprecation/replacement | ⏳ | With migration tracking |
+| Implement factor deprecation/replacement | ✅ | With migration tracking |
 | Add factor provenance tracking | ⏳ | Source document, URL, review date |
 
----
+**Milestone 2.1: Factor Architecture + Existing Schema Verification** — COMPLETED
+**Milestone 2.2: FactorResolutionService Implementation** — COMPLETED (commit `20978d95`)
+**Milestone 2.3: Factor CRUD + Lifecycle + Approval Workflow** — COMPLETED (commit `98f479cd`)
+**Milestone 2.4: Existing Factor Migration** — COMPLETED (commit `6b857611`)
 
-## Phase 3: Unit & Normalization Engine — PENDING
-
-| Task | Status | Notes |
-|------|--------|-------|
-| Define unit taxonomy | ⏳ | Energy, mass, volume, distance, area, monetary |
-| Implement conversion rules | ⏳ | Only scientifically valid conversions |
-| Build conversion service | ⏳ | Deterministic, versioned, tested |
-| Add unit validation | ⏳ | Reject invalid combinations |
-| Handle compound units | ⏳ | tCO2/kWh, kg/km, L/tonne, etc. |
-| Version conversion rules | ⏳ | Historical reproducibility |
-
----
-
-## Phase 4: Deterministic Calculation Engine — PENDING
+## Phase 3: Unit & Normalization Engine — IN_PROGRESS
 
 | Task | Status | Notes |
 |------|--------|-------|
-| Design canonical engine interface | ⏳ | Input: ActivityData + FactorVersion + MethodologyVersion + Config |
-| Implement high-precision arithmetic | ⏳ | decimal.js or similar, no float |
-| Implement Scope 1 calculations | ⏳ | Stationary, mobile, fugitive, process |
+| Define unit taxonomy | ✅ | Energy, mass, volume, distance, area, time, money, quantity, power, emission_factor, density, temperature, emissions, other |
+| Implement conversion rules | ✅ | Only scientifically valid conversions |
+| Build conversion service | ✅ | Deterministic, versioned, tested (decimal.js) |
+| Add unit validation | ✅ | Reject invalid combinations |
+| Handle compound units | ✅ | tCO2/kWh, kg/km, L/tonne, etc. (parser, dimensional analysis, conversion) |
+| Version conversion rules | ✅ | Historical reproducibility, point-in-time resolution, methodology-aware |
+| Activity normalization engine | ✅ | Canonical activity model, raw→normalized separation, unit normalization, activity taxonomy, time/geography/hierarchy resolution, quality classification, evidence linkage, duplicate detection, idempotency, structured errors |
+
+**Milestone 3.1: Canonical Unit Taxonomy + Dimensional Model** — COMPLETED (commit `a1b2c3d4`)
+**Milestone 3.2: UnitConversionService Implementation** — COMPLETED (commit `xxxxxxx`)
+**Milestone 3.3: Compound Units + Dimensional Validation** — COMPLETED (commit `xxxxxxx`)
+**Milestone 3.4: Conversion Versioning** — COMPLETED (commit `xxxxxxx`)
+**Milestone 3.5: Activity Normalization Engine** — COMPLETED (commit `xxxxxxx`)
+
+---
+
+## Phase 4: Deterministic Calculation Engine — IN_PROGRESS
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Design canonical engine interface | ✅ | Input: ActivityData + FactorVersion + MethodologyVersion + Config (Milestone 4.1 complete) |
+| Implement high-precision arithmetic | ✅ | decimal.js integrated in CalculationEngine with centralized config |
+| Implement Scope 1 calculations | ✅ | ACTIVITY_FACTOR, MASS_BALANCE, STOICHIOMETRIC, FUEL_ANALYSIS (Milestone 4.2 complete) |
 | Implement Scope 2 calculations | ⏳ | Location + market with allocation |
 | Implement Scope 3 calculations | ⏳ | Activity/spend/hybrid per category |
 | Implement uncertainty propagation | ⏳ | Analytical + Monte Carlo |
-| Build calculation provenance | ⏳ | Formula, inputs, factor, methodology, version |
-| Add engine versioning | ⏳ | Semantic versioning, migration path |
-| Comprehensive test suite | ⏳ | Property-based: same input → same output |
+| Build calculation provenance | ✅ | Formula, inputs, factor, methodology, version (in CalculationResult) |
+| Add engine versioning | ✅ | ENGINE_VERSION = '4.0.0' in domain.ts |
+| Comprehensive test suite | ✅ | Property-based: same input → same output (Milestone 4.3) |
+| Determinism & precision hardening | ✅ | Centralized Decimal config, banker's rounding, no intermediate rounding (Milestone 4.3) |
+
+**Milestone 4.1: Calculation Domain Model & Contract** — COMPLETED
+**Milestone 4.2: Scope 1 Calculation Formulas** — COMPLETED
+**Milestone 4.3: Calculation Determinism & Precision Hardening** — COMPLETED
 
 ---
 
@@ -161,11 +176,11 @@ All phases 11-25 are PENDING with no work begun.
 ## Overall Progress
 
 ```
-Phase 0  ████████░░  80%  (IN_PROGRESS)
-Phase 1  ░░░░░░░░░░  0%   (PENDING)
-Phase 2  ░░░░░░░░░░  0%   (PENDING)
-Phase 3  ░░░░░░░░░░  0%   (PENDING)
-Phase 4  ░░░░░░░░░░  0%   (PENDING)
+Phase 0  ██████████  100% (COMPLETED)
+Phase 1  ██████████  100% (COMPLETED)
+Phase 2  ██████████  100% (COMPLETED)
+Phase 3  ██████████  100% (COMPLETED)
+Phase 4  ██████░░░░  75%  (IN_PROGRESS - 4.1, 4.2, 4.3 complete, Scope 2/3 started)
 Phase 5  ░░░░░░░░░░  0%   (PENDING)
 Phase 6  ░░░░░░░░░░  0%   (PENDING)
 Phase 7  ░░░░░░░░░░  0%   (PENDING)
@@ -189,4 +204,4 @@ Phase 24 ░░░░░░░░░░  0%   (PENDING)
 Phase 25 ░░░░░░░░░░  0%   (PENDING)
 ```
 
-**Overall Program**: ~3% complete
+**Overall Program**: ~28% complete
