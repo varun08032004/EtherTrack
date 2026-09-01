@@ -14,6 +14,7 @@ export interface FactorResolutionInput {
     methodologyVersion?: string;
     unit: string;
     factorCode?: string;
+    factorVersionId?: string; // Explicit factor version pinning (MODE A)
     organizationId?: string;
     facilityId?: string;
 }
@@ -78,6 +79,11 @@ export class FactorResolutionService {
     /**
      * Resolve the exact emission factor version for a given calculation context.
      * This is the single authoritative mechanism for factor selection.
+     * 
+     * Supports two modes:
+     * MODE A - Explicit pinning: factorVersionId is provided in input
+     * MODE B - Automatic resolution: factorVersionId is resolved from context
+     * In both cases, the returned factor is pinned to a specific version.
      */
     static async resolveFactor(input: FactorResolutionInput): Promise<FactorResolutionResult> {
         // 1. Validate request
@@ -99,8 +105,183 @@ export class FactorResolutionService {
             methodologyVersion,
             unit,
             factorCode,
+            factorVersionId, // Explicit pinning (MODE A)
             organizationId
         } = input;
+
+        // MODE A: Explicit factor version pinning
+        if (factorVersionId) {
+            return await this.resolveExplicitFactorVersion({
+                factorVersionId,
+                activityType,
+                geography,
+                sector,
+                scope,
+                calculationDate,
+                methodologyVersion,
+                unit,
+                factorCode,
+                organizationId
+            });
+        }
+
+        // MODE B: Automatic resolution with pinning
+        return await this.resolveAutomaticFactor({
+            activityType,
+            geography,
+            sector,
+            scope,
+            calculationDate,
+            methodologyVersion,
+            unit,
+            factorCode,
+            organizationId
+        });
+    }
+
+    /**
+     * MODE A: Resolve a specific factor version by ID with full validation.
+     * This is used when the client explicitly pins a factor version.
+     */
+    private static async resolveExplicitFactorVersion(params: {
+        factorVersionId: string;
+        activityType: string;
+        geography: string;
+        sector?: string;
+        scope: 1 | 2 | 3;
+        calculationDate: string;
+        methodologyVersion?: string;
+        unit: string;
+        factorCode?: string;
+        organizationId?: string;
+    }): Promise<FactorResolutionResult> {
+        const { factorVersionId, activityType, geography, sector, scope, calculationDate, methodologyVersion, unit, factorCode, organizationId } = params;
+
+        // Query the specific factor version
+        const sql = `
+            SELECT 
+                ef.factor_id as "factorId",
+                ef.factor_code as "factorCode",
+                ef.name,
+                ef.description,
+                ef.category,
+                ef.sub_category as "subCategory",
+                ef.factor_value as "factorValue",
+                ef.unit_numerator as "unitNumerator",
+                ef.unit_denominator as "unitDenominator",
+                ef.ghg_scope as "ghgScope",
+                ef.geography,
+                ef.region,
+                ef.sector,
+                ef.source,
+                ef.source_version as "sourceVersion",
+                ef.source_document_url as "sourceDocumentUrl",
+                ef.effective_from as "effectiveFrom",
+                ef.effective_to as "effectiveTo",
+                ef.uncertainty_pct as "uncertaintyPct",
+                ef.quality_rating as "qualityRating",
+                ef.is_active as "isActive",
+                ef.is_custom as "isCustom",
+                efv.version_id as "factorVersionId",
+                efv.factor_value as "versionFactorValue",
+                efv.unit_numerator as "versionUnitNumerator",
+                efv.unit_denominator as "versionUnitDenominator",
+                efv.effective_from as "versionEffectiveFrom",
+                efv.effective_to as "versionEffectiveTo",
+                efv.change_reason as "changeReason",
+                mt.template_code as "methodologyCode",
+                mt.version as "methodologyVersion",
+                mt.standard_body as "standardBody"
+            FROM emission_factors ef
+            JOIN emission_factor_versions efv ON ef.factor_id = efv.factor_id
+            LEFT JOIN activity_categories ac ON ac.suggested_factor_id = ef.factor_id
+            LEFT JOIN methodology_templates mt ON mt.template_id = ac.template_id
+            WHERE efv.version_id = $1
+              AND ef.ghg_scope = $2
+              AND ef.geography = $3
+              AND ef.is_active = TRUE
+              AND ef.effective_from <= $4
+              AND (ef.effective_to IS NULL OR ef.effective_to >= $4)
+        `;
+
+        const queryParams = [factorVersionId, scope, geography, calculationDate];
+
+        const { rows } = await query(sql, queryParams);
+
+        if (rows.length === 0) {
+            return {
+                success: false,
+                error: `Factor version ${factorVersionId} not found for activity ${activityType} in ${geography} for date ${calculationDate}`,
+                errorCode: 'FACTOR_VERSION_NOT_FOUND'
+            };
+        }
+
+        const row = rows[0];
+
+        // Validate factor code matches if provided
+        if (factorCode && row.factorCode !== factorCode) {
+            return {
+                success: false,
+                error: `Factor code mismatch: requested ${factorCode}, factor version has ${row.factorCode}`,
+                errorCode: 'FACTOR_CODE_MISMATCH'
+            };
+        }
+
+        // Validate date range for the specific version
+        const calcDate = new Date(calculationDate);
+        const versionFrom = new Date(row.versionEffectiveFrom);
+        const versionTo = row.versionEffectiveTo ? new Date(row.versionEffectiveTo) : new Date('2099-12-31');
+        
+        if (calcDate < versionFrom || calcDate > versionTo) {
+            return {
+                success: false,
+                error: `Factor version ${factorVersionId} is not valid for date ${calculationDate} (valid: ${row.versionEffectiveFrom} to ${row.versionEffectiveTo || 'indefinite'})`,
+                errorCode: 'FACTOR_VERSION_INVALID_FOR_DATE'
+            };
+        }
+
+        // Check unit compatibility
+        const factorUnitDenominator = row.factorVersionId ? row.versionUnitDenominator : row.unitDenominator;
+        if (!this.isUnitCompatible(factorUnitDenominator, unit)) {
+            return {
+                success: false,
+                error: `Unit mismatch: requested ${unit}, factor version uses ${factorUnitDenominator}`,
+                errorCode: 'UNIT_INCOMPATIBLE'
+            };
+        }
+
+        // Check status (only ACTIVE for new calculations)
+        if (!row.isActive) {
+            return {
+                success: false,
+                error: 'Factor is not active',
+                errorCode: 'NO_ACTIVE_FACTOR'
+            };
+        }
+
+        // Return the pinned factor with full provenance
+        return {
+            success: true,
+            factor: this.buildResolvedFactor(row)
+        };
+    }
+
+    /**
+     * MODE B: Automatic factor resolution with pinning.
+     * This resolves a factor from context and pins it to the resolved version.
+     */
+    private static async resolveAutomaticFactor(params: {
+        activityType: string;
+        geography: string;
+        sector?: string;
+        scope: 1 | 2 | 3;
+        calculationDate: string;
+        methodologyVersion?: string;
+        unit: string;
+        factorCode?: string;
+        organizationId?: string;
+    }): Promise<FactorResolutionResult> {
+        const { activityType, geography, sector, scope, calculationDate, methodologyVersion, unit, factorCode, organizationId } = params;
 
         // 2. Build base query for candidate factors
         const candidates = await this.findCandidateFactors({
@@ -133,7 +314,7 @@ export class FactorResolutionService {
         }
 
         // 4. Apply status filter (only ACTIVE for new calculations)
-        const activeCandidates = unitCompatible.filter(c => c.status === 'ACTIVE' || c.status === 'APPROVED');
+        const activeCandidates = unitCompatible.filter(c => c.isActive === true);
         if (activeCandidates.length === 0) {
             return {
                 success: false,
@@ -165,7 +346,7 @@ export class FactorResolutionService {
             };
         }
 
-        // 7. Return the single resolved factor with full provenance
+        // 8. Return the single resolved factor with full provenance (PINNED)
         const resolved = precedenceResolved[0];
         return {
             success: true,
@@ -207,44 +388,43 @@ export class FactorResolutionService {
 
         let sql = `
             SELECT 
-                ef.factor_id,
-                ef.factor_code,
+                ef.factor_id as "factorId",
+                ef.factor_code as "factorCode",
                 ef.name,
                 ef.description,
                 ef.category,
-                ef.sub_category,
-                ef.factor_value,
-                ef.unit_numerator,
-                ef.unit_denominator,
-                ef.ghg_scope,
+                ef.sub_category as "subCategory",
+                ef.factor_value as "factorValue",
+                ef.unit_numerator as "unitNumerator",
+                ef.unit_denominator as "unitDenominator",
+                ef.ghg_scope as "ghgScope",
                 ef.geography,
                 ef.region,
                 ef.sector,
                 ef.source,
-                ef.source_version,
-                ef.source_document_url,
-                ef.effective_from,
-                ef.effective_to,
-                ef.uncertainty_pct,
-                ef.quality_rating,
-                ef.is_active,
-                ef.is_custom,
-                ef.status,
-                efv.version_id as factor_version_id,
-                efv.factor_value as version_factor_value,
-                efv.unit_numerator as version_unit_numerator,
-                efv.unit_denominator as version_unit_denominator,
-                efv.effective_from as version_effective_from,
-                efv.effective_to as version_effective_to,
-                efv.change_reason,
-                mt.template_code as methodology_code,
-                mt.version as methodology_version,
-                mt.standard_body
+                ef.source_version as "sourceVersion",
+                ef.source_document_url as "sourceDocumentUrl",
+                ef.effective_from as "effectiveFrom",
+                ef.effective_to as "effectiveTo",
+                ef.uncertainty_pct as "uncertaintyPct",
+                ef.quality_rating as "qualityRating",
+                ef.is_active as "isActive",
+                ef.is_custom as "isCustom",
+                efv.version_id as "factorVersionId",
+                efv.factor_value as "versionFactorValue",
+                efv.unit_numerator as "versionUnitNumerator",
+                efv.unit_denominator as "versionUnitDenominator",
+                efv.effective_from as "versionEffectiveFrom",
+                efv.effective_to as "versionEffectiveTo",
+                efv.change_reason as "changeReason",
+                mt.template_code as "methodologyCode",
+                mt.version as "methodologyVersion",
+                mt.standard_body as "standardBody"
             FROM emission_factors ef
             LEFT JOIN emission_factor_versions efv ON ef.factor_id = efv.factor_id
             LEFT JOIN activity_categories ac ON ac.suggested_factor_id = ef.factor_id
             LEFT JOIN methodology_templates mt ON mt.template_id = ac.template_id
-            WHERE ef.category = $1
+            WHERE ac.category_code = $1
               AND ef.ghg_scope = $2
               AND ef.geography = $3
               AND ef.is_active = TRUE
@@ -295,15 +475,15 @@ export class FactorResolutionService {
         const resolvedCandidates = new Map<string, any>();
 
         for (const row of rows) {
-            const factorCode = row.factor_code;
+            const factorCode = row.factorCode;
             
             // If we have version data, pick the correct version for the calculation date
             let bestVersion = null;
-            if (row.factor_version_id) {
+            if (row.factorVersionId) {
                 // Check if this version is valid for the calculation date
-                const versionFrom = new Date(row.version_effective_from);
-                const versionTo = row.version_effective_to ? new Date(row.version_effective_to) : new Date('2099-12-31');
-                const calcDate = new Date(row.effective_from); // Use factor's effective_from as reference
+                const versionFrom = new Date(row.versionEffectiveFrom);
+                const versionTo = row.versionEffectiveTo ? new Date(row.versionEffectiveTo) : new Date('2099-12-31');
+                const calcDate = new Date(row.effectiveFrom); // Use factor's effective_from as reference
                 
                 // The version is valid if calculation date falls within version's effective range
                 const calcDateObj = new Date(params.calculationDate);
@@ -315,8 +495,8 @@ export class FactorResolutionService {
             // If no version matches, fall back to base factor
             if (!bestVersion) {
                 // Check if base factor is valid for the date
-                const factorFrom = new Date(row.effective_from);
-                const factorTo = row.effective_to ? new Date(row.effective_to) : new Date('2099-12-31');
+                const factorFrom = new Date(row.effectiveFrom);
+                const factorTo = row.effectiveTo ? new Date(row.effectiveTo) : new Date('2099-12-31');
                 const calcDateObj = new Date(params.calculationDate);
                 if (calcDateObj >= factorFrom && calcDateObj <= factorTo) {
                     bestVersion = row;
@@ -326,7 +506,7 @@ export class FactorResolutionService {
             if (bestVersion) {
                 const existing = resolvedCandidates.get(factorCode);
                 // Prefer versioned factor over base factor
-                if (!existing || bestVersion.factor_version_id) {
+                if (!existing || bestVersion.factorVersionId) {
                     resolvedCandidates.set(factorCode, bestVersion);
                 }
             }
@@ -411,12 +591,12 @@ export class FactorResolutionService {
             if (priorityA !== priorityB) return priorityB - priorityA;
             
             // Prefer versioned factors
-            if (a.factor_version_id && !b.factor_version_id) return -1;
-            if (!a.factor_version_id && b.factor_version_id) return 1;
+            if (a.factorVersionId && !b.factorVersionId) return -1;
+            if (!a.factorVersionId && b.factorVersionId) return 1;
             
             // Prefer newer version
-            const dateA = new Date(a.version_effective_from || a.effective_from).getTime();
-            const dateB = new Date(b.version_effective_from || b.effective_from).getTime();
+            const dateA = new Date(a.versionEffectiveFrom || a.effectiveFrom).getTime();
+            const dateB = new Date(b.versionEffectiveFrom || b.effectiveFrom).getTime();
             return dateB - dateA;
         });
     }
@@ -426,34 +606,34 @@ export class FactorResolutionService {
      */
     private static buildResolvedFactor(row: any): any {
         return {
-            factorId: row.factor_id,
-            factorVersionId: row.factor_version_id,
-            factorCode: row.factor_code,
-            factorValue: new Decimal(row.factor_version_id ? row.version_factor_value : row.factor_value),
-            unitNumerator: row.factor_version_id ? row.version_unit_numerator : row.unit_numerator,
-            unitDenominator: row.factor_version_id ? row.version_unit_denominator : row.unit_denominator,
+            factorId: row.factorId,
+            factorVersionId: row.factorVersionId,
+            factorCode: row.factorCode,
+            factorValue: new Decimal(row.factorVersionId ? row.versionFactorValue : row.factorValue),
+            unitNumerator: row.factorVersionId ? row.versionUnitNumerator : row.unitNumerator,
+            unitDenominator: row.factorVersionId ? row.versionUnitDenominator : row.unitDenominator,
             source: row.source,
-            sourceVersion: row.source_version,
+            sourceVersion: row.sourceVersion,
             publisher: this.getPublisherForSource(row.source),
             geography: row.geography,
             region: row.region,
             sector: row.sector,
-            scope: row.ghg_scope,
+            scope: row.ghgScope,
             category: row.category,
-            subCategory: row.sub_category,
-            methodology: row.methodology_code,
-            methodologyVersion: row.methodology_version,
-            effectiveFrom: row.factor_version_id ? row.version_effective_from : row.effective_from,
-            effectiveTo: row.factor_version_id ? row.version_effective_to : row.effective_to,
+            subCategory: row.subCategory,
+            methodology: row.methodologyCode,
+            methodologyVersion: row.methodologyVersion,
+            effectiveFrom: row.factorVersionId ? row.versionEffectiveFrom : row.effectiveFrom,
+            effectiveTo: row.factorVersionId ? row.versionEffectiveTo : row.effectiveTo,
             provenance: {
                 publisher: this.getPublisherForSource(row.source),
-                sourceDocumentUrl: row.source_document_url,
-                methodology: row.methodology_code,
+                sourceDocumentUrl: row.sourceDocumentUrl,
+                methodology: row.methodologyCode,
                 gwpBasis: this.getGwpBasisForSource(row.source),
-                uncertaintyPct: row.uncertainty_pct ? Number(row.uncertainty_pct) : null,
-                qualityRating: row.quality_rating
+                uncertaintyPct: row.uncertaintyPct ? Number(row.uncertaintyPct) : null,
+                qualityRating: row.qualityRating
             },
-            status: row.status || (row.is_active ? 'ACTIVE' : 'INACTIVE')
+            status: row.isActive ? 'ACTIVE' : 'INACTIVE'
         };
     }
 

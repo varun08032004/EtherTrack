@@ -109,10 +109,12 @@
 | Add engine versioning | ✅ | ENGINE_VERSION = '4.0.0' in domain.ts |
 | Comprehensive test suite | ✅ | Property-based: same input → same output (Milestone 4.3) |
 | Determinism & precision hardening | ✅ | Centralized Decimal config, banker's rounding, no intermediate rounding (Milestone 4.3) |
+| Factor/Version/Methodology pinning | ✅ | Explicit pinning, automatic resolution, validation, immutability (Milestone 4.4) |
 
 **Milestone 4.1: Calculation Domain Model & Contract** — COMPLETED
 **Milestone 4.2: Scope 1 Calculation Formulas** — COMPLETED
 **Milestone 4.3: Calculation Determinism & Precision Hardening** — COMPLETED
+**Milestone 4.4: Factor/Version/Methodology Pinning Hardening** — COMPLETED
 
 ---
 
@@ -180,7 +182,7 @@ Phase 0  ██████████  100% (COMPLETED)
 Phase 1  ██████████  100% (COMPLETED)
 Phase 2  ██████████  100% (COMPLETED)
 Phase 3  ██████████  100% (COMPLETED)
-Phase 4  ██████░░░░  75%  (IN_PROGRESS - 4.1, 4.2, 4.3 complete, Scope 2/3 started)
+Phase 4  ████████░░  87.5%  (IN_PROGRESS - 4.1, 4.2, 4.3, 4.4 complete, Scope 2/3 started)
 Phase 5  ░░░░░░░░░░  0%   (PENDING)
 Phase 6  ░░░░░░░░░░  0%   (PENDING)
 Phase 7  ░░░░░░░░░░  0%   (PENDING)
