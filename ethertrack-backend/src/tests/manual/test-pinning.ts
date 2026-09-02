@@ -574,7 +574,7 @@ async function runTests() {
           ghgpCategory: 'PURCHASED_ELECTRICITY',
           quantity: new Decimal(1000),
           unit: 'kWh',
-          methodologyVersion: '9999', // Different version
+          methodologyVersion: '2020', // Different version (exists in DB)
         };
 
         let threw = false;

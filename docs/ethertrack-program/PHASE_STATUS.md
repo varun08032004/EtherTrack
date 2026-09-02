@@ -115,6 +115,7 @@
 **Milestone 4.2: Scope 1 Calculation Formulas** — COMPLETED
 **Milestone 4.3: Calculation Determinism & Precision Hardening** — COMPLETED
 **Milestone 4.4: Factor/Version/Methodology Pinning Hardening** — COMPLETED
+**Milestone 4.5: Provenance & Deterministic Hash Hardening** — COMPLETED
 
 ---
 
@@ -182,7 +183,7 @@ Phase 0  ██████████  100% (COMPLETED)
 Phase 1  ██████████  100% (COMPLETED)
 Phase 2  ██████████  100% (COMPLETED)
 Phase 3  ██████████  100% (COMPLETED)
-Phase 4  ████████░░  87.5%  (IN_PROGRESS - 4.1, 4.2, 4.3, 4.4 complete, Scope 2/3 started)
+Phase 4  █████████░  93.75% (IN_PROGRESS - 4.1, 4.2, 4.3, 4.4, 4.5 complete, Scope 2/3 started)
 Phase 5  ░░░░░░░░░░  0%   (PENDING)
 Phase 6  ░░░░░░░░░░  0%   (PENDING)
 Phase 7  ░░░░░░░░░░  0%   (PENDING)

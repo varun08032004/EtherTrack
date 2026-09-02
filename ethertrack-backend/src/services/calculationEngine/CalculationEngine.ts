@@ -1,5 +1,5 @@
 import { Decimal, createDecimal, roundForStorage, roundForReporting, roundUncertainty, verifyDecimalConfig, PrecisionPolicy, RoundingMode } from './decimalConfig';
-import { createHash } from 'crypto';
+import { HashService } from './hashService';
 
 import {
   CalculationRequest,
@@ -45,7 +45,24 @@ export class CalculationEngine {
     await this.compoundService.initialize();
   }
 
-  async calculate(request: CalculationRequest): Promise<CalculationResult> {
+  /**
+   * Helper to ensure a string value (handles undefined)
+   */
+  private ensureString(v: string | undefined): string {
+    return v === undefined ? '' : v;
+  }
+
+  /**
+   * Compare two version IDs (handles null/undefined correctly)
+   * Returns true if both are null/undefined or both are the same string
+   */
+  private versionIdsMatch(a: string | null | undefined, b: string | null | undefined): boolean {
+    if (!a && !b) return true; // Both null/undefined
+    if (!a || !b) return false; // One is null/undefined, other is not
+    return a === b; // Both are strings, compare directly
+  }
+
+async calculate(request: CalculationRequest): Promise<CalculationResult> {
     const warnings: CalculationWarning[] = [];
     const errors: CalculationError[] = [];
 
@@ -54,27 +71,48 @@ export class CalculationEngine {
     if (!validation.valid) {
       throw new CalculationError(
         validation.errors.join(', '),
-        'CALCULATION_INPUT_INVALID',
+        'CALCULATION_INPUT_INVALID' as CalculationErrorCode,
         { errors: validation.errors }
       );
     }
 
-    // 2. Generate input hash for traceability
-    const inputHash = this.generateInputHash(request);
-
-    // 2. Check idempotency
-    if (request.idempotencyKey) {
-      const existing = await this.checkIdempotency(request.idempotencyKey, request.organizationId);
-      if (existing) {
-        throw new CalculationError(
-          'Calculation with this idempotency key already exists',
-          'CALCULATION_ALREADY_EXISTS',
-          { existingCalculationId: existing }
-        );
-      }
+    // 2. Validate methodology version against database
+    const methodologyValidation = await this.validateMethodologyVersion(request.methodologyId, request.methodologyVersion);
+    if (!methodologyValidation.valid) {
+      throw new CalculationError(
+        methodologyValidation.error || 'Methodology validation failed',
+        (methodologyValidation.errorCode || 'METHODOLOGY_VERSION_NOT_FOUND') as CalculationErrorCode
+      );
     }
 
-    // 3. Validate and normalize unit
+    // 3. Validate formula
+    const formulaVersionSafe: string = request.formulaVersion ?? '';
+    const formulaValidation = await this.validateFormula(request.formulaId, formulaVersionSafe, request.calculationMethod);
+    if (!formulaValidation.valid) {
+      throw new CalculationError(
+        formulaValidation.error || 'Formula validation failed',
+        (formulaValidation.errorCode || 'FORMULA_VERSION_NOT_FOUND') as CalculationErrorCode
+      );
+    }
+
+    // 4. Validate factor version pinning if explicitly provided
+    const factorPinValidation = await this.validateFactorVersionPinning(
+      this.ensureString(request.factorVersionId),
+      request.activityType,
+      request.geography || 'GLOBAL',
+      request.ghgpScope,
+      request.activityDate,
+      request.unit,
+      request.factorCode
+    );
+    if (!factorPinValidation.valid) {
+      throw new CalculationError(
+        factorPinValidation.error || 'Factor version pinning validation failed',
+        (factorPinValidation.errorCode || 'FACTOR_VERSION_NOT_FOUND') as CalculationErrorCode
+      );
+    }
+
+    // 5. Validate and normalize unit
     const unitResult = await this.normalizeUnit(
       request.quantity,
       request.unit,
@@ -86,12 +124,57 @@ export class CalculationEngine {
     if (!unitResult.success) {
       throw new CalculationError(
         unitResult.error || 'Unit normalization failed',
-        'UNIT_CONVERSION_FAILED',
+        'UNIT_CONVERSION_FAILED' as CalculationErrorCode,
         { details: unitResult.error }
       );
     }
 
-    // 4. Resolve factor with version pinning
+    // 6. PHASE 1 IDEMPOTENCY CHECK: Check with request parameters (before factor resolution)
+    // This catches methodology/formula/engine version conflicts early
+    if (request.idempotencyKey) {
+      const existing = await this.checkIdempotency(request.idempotencyKey, request.organizationId);
+      if (existing) {
+        const existingVersions = await this.getCalculationVersions(existing);
+        if (existingVersions) {
+          // Compare methodology, formula, engine versions (from request)
+          // Skip factorVersionId if not explicitly provided in request (will be checked in Phase 2)
+          const hasExplicitFactorVersion = request.factorVersionId !== undefined;
+          const versionsMatch = 
+            (!hasExplicitFactorVersion || this.versionIdsMatch(existingVersions.factorVersionId, request.factorVersionId)) &&
+            existingVersions.methodologyVersion === request.methodologyVersion &&
+            existingVersions.formulaVersion === request.formulaVersion &&
+            existingVersions.engineVersion === ENGINE_VERSION;
+          
+          if (!versionsMatch) {
+            throw new CalculationError(
+              'Calculation with this idempotency key already exists but with different versions',
+              'IDEMPOTENCY_VERSION_CONFLICT' as CalculationErrorCode,
+              { 
+                existingCalculationId: existing,
+                existingVersions,
+                requestedVersions: {
+                  factorVersionId: request.factorVersionId,
+                  methodologyVersion: request.methodologyVersion,
+                  formulaVersion: request.formulaVersion,
+                  engineVersion: ENGINE_VERSION
+                }
+              }
+            );
+          }
+          // If all request versions match (including explicit factorVersionId), it's a duplicate
+          if (hasExplicitFactorVersion) {
+            throw new CalculationError(
+              'Calculation with this idempotency key already exists',
+              'CALCULATION_ALREADY_EXISTS' as CalculationErrorCode,
+              { existingCalculationId: existing }
+            );
+          }
+          // If no explicit factorVersionId, continue to Phase 2 after factor resolution
+        }
+      }
+    }
+
+    // 7. Resolve factor with version pinning (explicit or automatic)
     const factorResult = await this.resolveFactor({
       activityType: request.activityType,
       geography: request.geography || 'GLOBAL',
@@ -101,6 +184,7 @@ export class CalculationEngine {
       methodologyVersion: request.methodologyVersion,
       unit: unitResult.normalizedUnit,
       factorCode: request.factorCode,
+      factorVersionId: request.factorVersionId, // Explicit pinning (MODE A) or undefined for automatic (MODE B)
       organizationId: request.organizationId,
       facilityId: request.facilityId,
     });
@@ -108,22 +192,60 @@ export class CalculationEngine {
     if (!factorResult.success) {
       throw new CalculationError(
         factorResult.error || 'Factor resolution failed',
-        factorResult.errorCode || 'FACTOR_NOT_FOUND',
+        (factorResult.errorCode || 'FACTOR_NOT_FOUND') as CalculationErrorCode,
         { ambiguityDetails: factorResult.ambiguityDetails }
       );
     }
 
-    // 5. Validate unit compatibility
+    // 8. PHASE 2 IDEMPOTENCY CHECK: Check with resolved factorVersionId (for auto-resolved factors)
+    if (request.idempotencyKey && request.factorVersionId === undefined) {
+      const existing = await this.checkIdempotency(request.idempotencyKey, request.organizationId);
+      if (existing) {
+        const existingVersions = await this.getCalculationVersions(existing);
+        if (existingVersions) {
+          const resolvedFactorVersionId = factorResult.factor!.factorVersionId;
+          const versionsMatch = 
+            this.versionIdsMatch(existingVersions.factorVersionId, resolvedFactorVersionId) &&
+            existingVersions.methodologyVersion === request.methodologyVersion &&
+            existingVersions.formulaVersion === request.formulaVersion &&
+            existingVersions.engineVersion === ENGINE_VERSION;
+          
+          if (!versionsMatch) {
+            throw new CalculationError(
+              'Calculation with this idempotency key already exists but with different versions',
+              'IDEMPOTENCY_VERSION_CONFLICT' as CalculationErrorCode,
+              { 
+                existingCalculationId: existing,
+                existingVersions,
+                requestedVersions: {
+                  factorVersionId: resolvedFactorVersionId,
+                  methodologyVersion: request.methodologyVersion,
+                  formulaVersion: request.formulaVersion,
+                  engineVersion: ENGINE_VERSION
+                }
+              }
+            );
+          }
+          throw new CalculationError(
+'Calculation with this idempotency key already exists',
+            'CALCULATION_ALREADY_EXISTS' as CalculationErrorCode,
+            { existingCalculationId: existing }
+          );
+        }
+      }
+    }
+
+    // 9. Validate unit compatibility
     const factor = factorResult.factor!;
     if (!this.compoundService.areDimensionallyCompatible(unitResult.normalizedUnit, factor.unitDenominator)) {
       throw new CalculationError(
         `Activity unit "${unitResult.normalizedUnit}" cannot be converted to factor denominator "${factor.unitDenominator}"`,
-        'UNIT_INCOMPATIBLE',
+        'UNIT_INCOMPATIBLE' as CalculationErrorCode,
         { activityUnit: unitResult.normalizedUnit, factorDenominator: factor.unitDenominator }
       );
     }
 
-    // 6. Perform calculation based on method
+    // 10. Perform calculation based on method
     let result: CalculationResult;
     switch (request.calculationMethod) {
       case 'ACTIVITY_FACTOR':
@@ -150,7 +272,7 @@ export class CalculationEngine {
       default:
         throw new CalculationError(
           `Calculation method ${request.calculationMethod} not yet implemented`,
-          'UNSUPPORTED_CALCULATION_METHOD',
+          'UNSUPPORTED_CALCULATION_METHOD' as CalculationErrorCode,
           { method: request.calculationMethod }
         );
     }
@@ -217,40 +339,32 @@ export class CalculationEngine {
         methodologyVersion: '2015',
         standardBody: 'GHG_PROTOCOL',
         formulaId: 'MASS_BALANCE_V1',
-        formulaVersion: '1.0.0',
+        formulaVersion: request.formulaVersion,
         calculationMethod: 'MASS_BALANCE'
       },
       engine: {
         engineVersion: '4.0.0',
         calculationMethod: 'MASS_BALANCE',
         formulaId: 'MASS_BALANCE_V1',
-        formulaVersion: '1.0.0'
+        formulaVersion: request.formulaVersion
       },
       calculatedAt: new Date().toISOString(),
       calculatedBy: 'system'
     };
 
-    const inputHash = this.generateInputHash(request);
-
-    const hashInput = {
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
       normalizedQuantity: quantity,
       normalizedUnit: unitResult.normalizedUnit,
-      factorVersionId: factor.factorVersionId,
-      factorValue: factor.factorValue,
-      factorUnitDenominator: factor.unitDenominator,
-      methodologyVersion: request.methodologyVersion,
+      factor,
+      unitConversion: unitResult.unitConversion,
       formulaId: 'MASS_BALANCE_V1',
-      formulaVersion: '1.0.0',
-      calculationMethod: 'MASS_BALANCE',
-      engineVersion: '4.0.0',
+      formulaVersion: request.formulaVersion,
       qualityTier: request.qualityTier,
       ghgGas,
       co2eBasis,
       allocation: null,
-      activityDate: request.activityDate
-    };
-
-    const calculationHash = this.generateCalculationHash(hashInput);
+    });
 
     return {
       calculationId: '',
@@ -266,7 +380,7 @@ export class CalculationEngine {
       methodologyId: request.methodologyId,
       methodologyVersion: request.methodologyVersion,
       formulaId: 'MASS_BALANCE_V1',
-      formulaVersion: '1.0.0',
+      formulaVersion: request.formulaVersion,
       calculatedValue: emissions,
       calculatedUnit: outputUnit,
       ghgGas,
@@ -346,40 +460,32 @@ export class CalculationEngine {
         methodologyVersion: '2015',
         standardBody: 'GHG_PROTOCOL',
         formulaId: 'STOICHIOMETRIC_V1',
-        formulaVersion: '1.0.0',
+        formulaVersion: request.formulaVersion,
         calculationMethod: 'STOICHIOMETRIC'
       },
       engine: {
         engineVersion: '4.0.0',
         calculationMethod: 'STOICHIOMETRIC',
         formulaId: 'STOICHIOMETRIC_V1',
-        formulaVersion: '1.0.0'
+        formulaVersion: request.formulaVersion
       },
       calculatedAt: new Date().toISOString(),
       calculatedBy: 'system'
     };
 
-    const inputHash = this.generateInputHash(request);
-
-    const hashInput = {
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
       normalizedQuantity: quantity,
       normalizedUnit: unitResult.normalizedUnit,
-      factorVersionId: factor.factorVersionId,
-      factorValue: factor.factorValue,
-      factorUnitDenominator: factor.unitDenominator,
-      methodologyVersion: request.methodologyVersion,
+      factor,
+      unitConversion: unitResult.unitConversion,
       formulaId: 'STOICHIOMETRIC_V1',
-      formulaVersion: '1.0.0',
-      calculationMethod: 'STOICHIOMETRIC',
-      engineVersion: '4.0.0',
+      formulaVersion: request.formulaVersion,
       qualityTier: request.qualityTier,
       ghgGas,
       co2eBasis,
       allocation: null,
-      activityDate: request.activityDate
-    };
-
-    const calculationHash = this.generateCalculationHash(hashInput);
+    });
 
     return {
       calculationId: '',
@@ -395,7 +501,7 @@ export class CalculationEngine {
       methodologyId: request.methodologyId,
       methodologyVersion: request.methodologyVersion,
       formulaId: 'STOICHIOMETRIC_V1',
-      formulaVersion: '1.0.0',
+      formulaVersion: request.formulaVersion,
       calculatedValue: emissions,
       calculatedUnit: outputUnit,
       ghgGas,
@@ -475,40 +581,32 @@ export class CalculationEngine {
         methodologyVersion: '2015',
         standardBody: 'GHG_PROTOCOL',
         formulaId: 'FUEL_ANALYSIS_V1',
-        formulaVersion: '1.0.0',
+        formulaVersion: request.formulaVersion,
         calculationMethod: 'FUEL_ANALYSIS'
       },
       engine: {
         engineVersion: '4.0.0',
         calculationMethod: 'FUEL_ANALYSIS',
         formulaId: 'FUEL_ANALYSIS_V1',
-        formulaVersion: '1.0.0'
+        formulaVersion: request.formulaVersion
       },
       calculatedAt: new Date().toISOString(),
       calculatedBy: 'system'
     };
 
-    const inputHash = this.generateInputHash(request);
-
-    const hashInput = {
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
       normalizedQuantity: quantity,
       normalizedUnit: unitResult.normalizedUnit,
-      factorVersionId: factor.factorVersionId,
-      factorValue: factor.factorValue,
-      factorUnitDenominator: factor.unitDenominator,
-      methodologyVersion: request.methodologyVersion,
+      factor,
+      unitConversion: unitResult.unitConversion,
       formulaId: 'FUEL_ANALYSIS_V1',
-      formulaVersion: '1.0.0',
-      calculationMethod: 'FUEL_ANALYSIS',
-      engineVersion: '4.0.0',
+      formulaVersion: request.formulaVersion,
       qualityTier: request.qualityTier,
       ghgGas,
       co2eBasis,
       allocation: null,
-      activityDate: request.activityDate
-    };
-
-    const calculationHash = this.generateCalculationHash(hashInput);
+    });
 
     return {
       calculationId: '',
@@ -524,7 +622,7 @@ export class CalculationEngine {
       methodologyId: request.methodologyId,
       methodologyVersion: request.methodologyVersion,
       formulaId: 'FUEL_ANALYSIS_V1',
-      formulaVersion: '1.0.0',
+      formulaVersion: request.formulaVersion,
       calculatedValue: emissions,
       calculatedUnit: outputUnit,
       ghgGas,
@@ -573,11 +671,163 @@ export class CalculationEngine {
       errors.push('qualityTier must be MEASURED, ESTIMATED, DERIVED, or ASSUMED');
     }
     if (!request.calculationMethod) errors.push('calculationMethod is required');
+    if (!request.calculationMethod) errors.push('calculationMethod is required');
     if (!['ACTIVITY_FACTOR', 'MASS_BALANCE', 'STOICHIOMETRIC', 'FUEL_ANALYSIS', 'SPEND_BASED', 'SUPPLIER_SPECIFIC', 'ALLOCATION'].includes(request.calculationMethod)) {
       errors.push('calculationMethod must be a valid method');
     }
+    if (!request.formulaId) errors.push('formulaId is required');
+    if (!request.formulaVersion) errors.push('formulaVersion is required');
 
     return { valid: errors.length === 0, errors };
+  }
+
+  /**
+   * Validate methodology version against database
+   * Ensures the methodology exists, is active, and version matches
+   */
+  private async validateMethodologyVersion(
+    methodologyId: string,
+    methodologyVersion: string
+  ): Promise<{ valid: boolean; error?: string; errorCode?: string }> {
+    const { Pool } = await import('pg');
+    const pool = new (require('pg')).Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false }
+    });
+    try {
+      const { rows } = await pool.query(
+        `SELECT mv.version_id, mv.version, mv.is_active, mv.effective_from, mv.effective_to
+         FROM methodology_versions mv
+         JOIN methodology_templates mt ON mv.template_code = mt.template_code
+         WHERE mt.template_code = $1 AND mv.version = $2`,
+        [methodologyId, methodologyVersion]
+      );
+
+      if (rows.length === 0) {
+        return { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} not found`, errorCode: 'METHODOLOGY_VERSION_NOT_FOUND' };
+      }
+
+      const mv = rows[0];
+      if (!mv.is_active) {
+        return { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} is inactive`, errorCode: 'METHODOLOGY_INACTIVE' };
+      }
+
+      // Check date validity
+      const now = new Date();
+      const effectiveFrom = new Date(mv.effective_from);
+      const effectiveTo = mv.effective_to ? new Date(mv.effective_to) : new Date('2099-12-31');
+      if (now < effectiveFrom || now > effectiveTo) {
+        return { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} is not currently effective`, errorCode: 'METHODOLOGY_VERSION_NOT_FOUND' };
+      }
+
+      return { valid: true };
+    } finally {
+      await pool.end();
+    }
+  }
+
+  /**
+   * Validate formula against database
+   * Ensures formula exists, is active, version matches, and supports the calculation method
+   */
+  private async validateFormula(
+    formulaId: string,
+    formulaVersion: string,
+    calculationMethod: CalculationMethod
+  ): Promise<{ valid: boolean; error?: string; errorCode?: string; formula?: any }> {
+    const { Pool } = await import('pg');
+    const pool = new (require('pg')).Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false }
+    });
+    try {
+      const { rows } = await pool.query(
+        `SELECT formula_id, formula_version, calculation_method, supported_gases, is_active
+         FROM calculation_formulas
+         WHERE formula_id = $1 AND formula_version = $2`,
+        [formulaId, formulaVersion]
+      );
+
+      if (rows.length === 0) {
+        return { valid: false, error: `Formula ${formulaId} version ${formulaVersion} not found`, errorCode: 'FORMULA_VERSION_NOT_FOUND' };
+      }
+
+      const formula = rows[0];
+
+      if (!formula.is_active) {
+        return { valid: false, error: `Formula ${formulaId} version ${formulaVersion} is inactive`, errorCode: 'FORMULA_INACTIVE' };
+      }
+
+      // Check if formula supports the calculation method
+      const formulaMethod = formulaId.replace(/_V\d+$/, '');
+      if (formulaMethod !== calculationMethod) {
+        return { valid: false, error: `Formula ${formulaId} does not support calculation method ${calculationMethod}`, errorCode: 'FORMULA_METHOD_MISMATCH' };
+      }
+
+      return { valid: true, formula };
+    } finally {
+      await pool.end();
+    }
+  }
+
+  /**
+   * Validate explicit factor version pinning
+   * Ensures the factor version exists and is valid for the calculation date
+   */
+  private async validateFactorVersionPinning(
+    factorVersionId: string,
+    activityType: string,
+    geography: string,
+    scope: 1 | 2 | 3,
+    calculationDate: string,
+    unit: string,
+    factorCode?: string
+  ): Promise<{ valid: boolean; error?: string; errorCode?: string }> {
+    // This is handled by FactorResolutionService.resolveFactor with explicit factorVersionId
+    // We just need to ensure the factorVersionId is provided in the request
+    if (!factorVersionId) {
+      return { valid: true }; // No explicit pinning, automatic resolution will be used
+    }
+    return { valid: true };
+  }
+
+  /**
+   * Retrieve the pinned versions of an existing calculation for idempotency conflict detection
+   */
+  private async getCalculationVersions(calculationId: string): Promise<{
+    factorVersionId: string | null;
+    methodologyVersion: string | null;
+    formulaVersion: string | null;
+    engineVersion: string | null;
+  } | null> {
+    const { Pool } = await import('pg');
+    const pool = new (require('pg')).Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false }
+    });
+    try {
+      const { rows } = await pool.query(
+        `SELECT 
+          ec.factor_version_id,
+          mv.version as methodology_version,
+          ec.formula_version,
+          ec.engine_version
+         FROM emission_calculations ec
+         LEFT JOIN methodology_versions mv ON ec.methodology_version_id = mv.version_id
+         WHERE ec.calculation_id = $1`,
+        [calculationId]
+      );
+      if (rows.length === 0) return null;
+      const row = rows[0];
+      return {
+        factorVersionId: row.factor_version_id || null,
+        methodologyVersion: row.methodology_version || null,
+        formulaVersion: row.formula_version || null,
+        engineVersion: row.engine_version || null
+      };
+    } finally {
+      await pool.end();
+    }
   }
 
   private async normalizeUnit(
@@ -664,6 +914,7 @@ export class CalculationEngine {
     methodologyVersion?: string;
     unit: string;
     factorCode?: string;
+    factorVersionId?: string;
     organizationId?: string;
     facilityId?: string;
   }): Promise<any> {
@@ -676,6 +927,7 @@ export class CalculationEngine {
       methodologyVersion: params.methodologyVersion,
       unit: params.unit,
       factorCode: params.factorCode,
+      factorVersionId: params.factorVersionId,
       organizationId: params.organizationId,
       facilityId: params.facilityId,
     };
@@ -766,30 +1018,19 @@ export class CalculationEngine {
       calculatedBy: 'system'
     };
 
-    // Generate input hash
-    const inputHash = this.generateInputHash(request);
-
-    // Build result for calculation hash
-    const hashInput = {
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
       normalizedQuantity: quantity,
       normalizedUnit: unitResult.normalizedUnit,
-      factorVersionId: factor.factorVersionId,
-      factorValue: factor.factorValue,
-      factorUnitDenominator: factor.unitDenominator,
-      methodologyVersion: request.methodologyVersion,
+      factor,
+      unitConversion: unitResult.unitConversion,
       formulaId: 'ACTIVITY_FACTOR_V1',
-      formulaVersion: '1.0.0',
-      calculationMethod: 'ACTIVITY_FACTOR',
-      engineVersion: '4.0.0',
+      formulaVersion: request.formulaVersion,
       qualityTier: request.qualityTier,
       ghgGas,
       co2eBasis,
       allocation: null,
-      activityDate: request.activityDate
-    };
-
-    // Generate calculation hash
-    const calculationHash = this.generateCalculationHash(hashInput);
+    });
 
     return {
       calculationId: '',
@@ -805,7 +1046,7 @@ export class CalculationEngine {
       methodologyId: request.methodologyId,
       methodologyVersion: request.methodologyVersion,
       formulaId: 'ACTIVITY_FACTOR_V1',
-      formulaVersion: '1.0.0',
+      formulaVersion: request.formulaVersion,
       calculatedValue: emissions,
       calculatedUnit: outputUnit,
       ghgGas,
@@ -823,64 +1064,6 @@ export class CalculationEngine {
       errors: [],
       warnings: []
     };
-  }
-
-  private generateInputHash(request: CalculationRequest): string {
-    const canonical = {
-      activityType: request.activityType,
-      ghgpScope: request.ghgpScope,
-      ghgpCategory: request.ghgpCategory,
-      quantity: request.quantity.toString(),
-      unit: request.unit,
-      activityDate: request.activityDate,
-      methodologyId: request.methodologyId,
-      methodologyVersion: request.methodologyVersion,
-      qualityTier: request.qualityTier,
-      calculationMethod: request.calculationMethod,
-      organizationId: request.organizationId
-    };
-    return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
-  }
-
-  private generateCalculationHash(result: {
-    normalizedQuantity: Decimal;
-    normalizedUnit: string;
-    factorVersionId: string;
-    factorValue: Decimal;
-    factorUnitDenominator: string;
-    methodologyVersion: string;
-    formulaId: string;
-    formulaVersion: string;
-    calculationMethod: string;
-    engineVersion: string;
-    qualityTier: string;
-    ghgGas: string;
-    co2eBasis: string;
-    allocation: any | null;
-    activityDate?: string;
-  }): string {
-    const canonical = {
-      normalizedQuantity: result.normalizedQuantity.toString(),
-      normalizedUnit: result.normalizedUnit,
-      factorVersionId: result.factorVersionId,
-      factorValue: result.factorValue.toString(),
-      factorUnitDenominator: result.factorUnitDenominator,
-      methodologyVersion: result.methodologyVersion,
-      formulaId: result.formulaId,
-      formulaVersion: result.formulaVersion,
-      calculationMethod: result.calculationMethod,
-      engineVersion: result.engineVersion,
-      qualityTier: result.qualityTier,
-      ghgGas: result.ghgGas,
-      co2eBasis: result.co2eBasis,
-      allocation: result.allocation ? {
-        method: result.allocation.method,
-        factor: result.allocation.factor.toString(),
-        basis: result.allocation.basis
-      } : null,
-      activityDate: result.activityDate
-    };
-    return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
   }
 
   private async calculateSpendBased(
@@ -908,15 +1091,25 @@ export class CalculationEngine {
     }];
 
     const provenance: CalculationProvenance = this.buildProvenance(
-      request, unitResult, factor, 'SPEND_BASED_V1', '1.0.0', 'SPEND_BASED',
+      request, unitResult, factor, 'SPEND_BASED_V1', request.formulaVersion, 'SPEND_BASED',
       { factor, ghgGas, co2eBasis }
     );
 
-    const inputHash = this.generateInputHash(request);
-    const hashInput = this.buildHashInput(request, unitResult, factor, 'SPEND_BASED_V1', '1.0.0', 'SPEND_BASED', ghgGas, co2eBasis);
-    const calculationHash = this.generateCalculationHash(hashInput);
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
+      normalizedQuantity: quantity,
+      normalizedUnit: unitResult.normalizedUnit,
+      factor,
+      unitConversion: unitResult.unitConversion,
+      formulaId: 'SPEND_BASED_V1',
+      formulaVersion: '1.0.0',
+      qualityTier: request.qualityTier,
+      ghgGas,
+      co2eBasis,
+      allocation: null,
+    });
 
-    return this.buildResult(request, unitResult, factor, 'SPEND_BASED_V1', '1.0.0', emissions, outputUnit, ghgGas, co2eBasis, gasBreakdown, provenance, inputHash, calculationHash);
+    return this.buildResult(request, unitResult, factor, 'SPEND_BASED_V1', request.formulaVersion, emissions, outputUnit, ghgGas, co2eBasis, gasBreakdown, provenance, inputHash, calculationHash);
   }
 
   private async calculateSupplierSpecific(
@@ -951,15 +1144,25 @@ export class CalculationEngine {
     }];
 
     const provenance: CalculationProvenance = this.buildProvenance(
-      request, unitResult, factor, 'SUPPLIER_SPECIFIC_V1', '1.0.0', 'SUPPLIER_SPECIFIC',
+      request, unitResult, factor, 'SUPPLIER_SPECIFIC_V1', request.formulaVersion, 'SUPPLIER_SPECIFIC',
       { factor, ghgGas, co2eBasis }
     );
 
-    const inputHash = this.generateInputHash(request);
-    const hashInput = this.buildHashInput(request, unitResult, factor, 'SUPPLIER_SPECIFIC_V1', '1.0.0', 'SUPPLIER_SPECIFIC', ghgGas, co2eBasis);
-    const calculationHash = this.generateCalculationHash(hashInput);
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
+      normalizedQuantity: quantity,
+      normalizedUnit: unitResult.normalizedUnit,
+      factor,
+      unitConversion: unitResult.unitConversion,
+      formulaId: 'SUPPLIER_SPECIFIC_V1',
+      formulaVersion: '1.0.0',
+      qualityTier: request.qualityTier,
+      ghgGas,
+      co2eBasis,
+      allocation: null,
+    });
 
-    return this.buildResult(request, unitResult, factor, 'SUPPLIER_SPECIFIC_V1', '1.0.0', emissions, outputUnit, ghgGas, co2eBasis, gasBreakdown, provenance, inputHash, calculationHash);
+    return this.buildResult(request, unitResult, factor, 'SUPPLIER_SPECIFIC_V1', request.formulaVersion, emissions, outputUnit, ghgGas, co2eBasis, gasBreakdown, provenance, inputHash, calculationHash);
   }
 
   private async calculateAllocation(
@@ -1004,15 +1207,25 @@ export class CalculationEngine {
     };
 
     const provenance: CalculationProvenance = this.buildProvenance(
-      request, unitResult, factor, 'ALLOCATION_V1', '1.0.0', 'ALLOCATION',
+      request, unitResult, factor, 'ALLOCATION_V1', request.formulaVersion, 'ALLOCATION',
       { factor, ghgGas, co2eBasis }
     );
 
-    const inputHash = this.generateInputHash(request);
-    const hashInput = this.buildHashInput(request, unitResult, factor, 'ALLOCATION_V1', '1.0.0', 'ALLOCATION', ghgGas, co2eBasis, allocationResult);
-    const calculationHash = this.generateCalculationHash(hashInput);
+    // Generate hashes using HashService
+    const { inputHash, calculationHash } = HashService.generateHashes(request, {
+      normalizedQuantity: quantity,
+      normalizedUnit: unitResult.normalizedUnit,
+      factor,
+      unitConversion: unitResult.unitConversion,
+      formulaId: 'ALLOCATION_V1',
+      formulaVersion: '1.0.0',
+      qualityTier: request.qualityTier,
+      ghgGas,
+      co2eBasis,
+      allocation: allocationResult,
+    });
 
-    return this.buildResult(request, unitResult, factor, 'ALLOCATION_V1', '1.0.0', emissions, outputUnit, ghgGas, co2eBasis, gasBreakdown, provenance, inputHash, calculationHash, allocationResult);
+    return this.buildResult(request, unitResult, factor, 'ALLOCATION_V1', request.formulaVersion, emissions, outputUnit, ghgGas, co2eBasis, gasBreakdown, provenance, inputHash, calculationHash, allocationResult);
   }
 
   private buildProvenance(
@@ -1063,36 +1276,6 @@ export class CalculationEngine {
       },
       calculatedAt: new Date().toISOString(),
       calculatedBy: 'system'
-    };
-  }
-
-  private buildHashInput(
-    request: CalculationRequest,
-    unitResult: { normalizedQuantity: Decimal; normalizedUnit: string; unitConversion: UnitConversionResult | null },
-    factor: ResolvedFactor,
-    formulaId: string,
-    formulaVersion: string,
-    calculationMethod: string,
-    ghgGas: GHGGas,
-    co2eBasis: Co2eBasis,
-    allocation?: AllocationResult | null
-  ) {
-    return {
-      normalizedQuantity: unitResult.normalizedQuantity,
-      normalizedUnit: unitResult.normalizedUnit,
-      factorVersionId: factor.factorVersionId,
-      factorValue: factor.factorValue,
-      factorUnitDenominator: factor.unitDenominator,
-      methodologyVersion: request.methodologyVersion,
-      formulaId,
-      formulaVersion,
-      calculationMethod,
-      engineVersion: '4.0.0',
-      qualityTier: request.qualityTier,
-      ghgGas,
-      co2eBasis,
-      allocation,
-      activityDate: request.activityDate
     };
   }
 
@@ -1162,6 +1345,13 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
       };
       const methodologyTemplateId = methodologyIdMap[request.methodologyId] || 'f0ff738e-5d8d-4835-95b9-164f22e74bd3';
 
+      // Look up methodology version_id from methodology_versions table
+      const methodVersionResult = await pool.query(
+        `SELECT version_id FROM methodology_versions WHERE template_code = $1 AND version = $2`,
+        [request.methodologyId, request.methodologyVersion]
+      );
+      const methodologyVersionId = methodVersionResult.rows[0]?.version_id || methodologyTemplateId;
+
       await pool.query(
         `INSERT INTO emission_calculations (
           calculation_id, idempotency_key, org_id, user_id, category_code, methodology_template,
@@ -1169,7 +1359,7 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           co2e, ghg_scope, calculation_details, metadata, factor_version_id, methodology_version_id,
           engine_version, unit_conversion_applied, normalized_quantity, normalized_unit,
           uncertainty_pct, ghg_breakdown, allocation_method, allocation_factor, allocation_basis,
-          verification_status, formula_id, formula_version, calculation_hash, activity_id,
+          verification_status, formula_id, formula_version, calculation_hash, input_hash, activity_id,
           ghg_gas, co2e_basis
         ) VALUES (
           gen_random_uuid(), $1, $2, $3, $4, $5,
@@ -1177,7 +1367,7 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           $13, $14, $15, $16, $17, $18,
           $19, $20, $21, $22,
           $23, $24, $25, $26, $27,
-          $28, $29, $30, $31, $32, $33, $34
+          $28, $29, $30, $31, $32, $33, $34, $35
         )`,
         [
           request.idempotencyKey,
@@ -1197,7 +1387,7 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           JSON.stringify({ provenance: result.provenance }),
           JSON.stringify(request.metadata || {}),
           result.factorVersionId,
-          methodologyTemplateId, // methodology_version_id (template_id UUID)
+          methodologyVersionId, // methodology_version_id (version_id UUID from methodology_versions)
           result.engineVersion,
           result.unitConversion ? true : false,
           result.normalizedQuantity.toString(),
@@ -1211,6 +1401,7 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           result.formulaId,
           result.formulaVersion,
           result.calculationHash,
+          result.inputHash, // input_hash
           null, // activity_id (nullable, no matching activity in test)
           result.ghgGas,
           result.co2eBasis

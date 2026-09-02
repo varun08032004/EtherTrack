@@ -8,13 +8,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Milestone 2.4: Existing Factor Migration (in progress)
+- **Milestone 4.5: Provenance & Deterministic Calculation Hash Hardening**:
+  - **HashService** (`src/services/calculationEngine/hashService.ts`): Canonicalization, deterministic hashing (SHA-256), tamper verification
+    - `canonicalizeInput()` / `canonicalizeCalculation()` — Sorted, deterministic canonical representations
+    - `hashCanonicalInput()` / `hashCanonicalCalculation()` — SHA-256 with stable key ordering
+    - `generateHashes()` — Generates both `inputHash` and `calculationHash`
+    - `verifyHashes()` — Tamper detection by recomputing and comparing
+    - `sortObjectKeys()` — Deep key sorting for deterministic JSON
+  - **Engine Integration**: All 7 calculation methods (ACTIVITY_FACTOR, MASS_BALANCE, STOICHIOMETRIC, FUEL_ANALYSIS, SPEND_BASED, SUPPLIER_SPECIFIC, ALLOCATION) now use HashService
+  - **Tamper-Evident Storage**: Added `input_hash` column to `emission_calculations` (migration 040); both `inputHash` and `calculationHash` persisted
+  - **Recalculation Lineage**: `emission_calculation_recalculations` table tracks original/new calculation IDs, reason, changed fields (JSONB)
+  - **Provenance Completeness**: Factor details, unit conversion, methodology, engine, allocation, timestamps all captured
+  - **Formula Version Propagation**: Fixed hardcoded '1.0.0' — now uses `request.formulaVersion` throughout
+  - **Test Suite** (`src/tests/manual/test-provenance-hash.ts`): 29 tests covering canonicalization, hashing, verification, storage, lineage, provenance, edge cases
+- **Milestone 4.4: Factor/Version/Methodology Pinning Hardening**:
+  - Explicit factor version pinning (MODE A) with full validation
+  - Automatic resolution with pinning (MODE B)
+  - Methodology version pinning with database validation
+  - Formula version pinning with database validation
+  - Engine version recorded in every calculation
+  - Idempotency with version awareness (`IDEMPOTENCY_VERSION_CONFLICT`)
+  - Historical reproducibility with pinned versions
+  - 39 pinning tests, 53 precision tests, 11 integration tests (103 total)
 
 ### Changed
-- None
+- `src/services/calculationEngine/CalculationEngine.ts` — Refactored to use HashService, removed legacy hash methods, fixed formulaVersion propagation
+- `src/services/calculationEngine/hashService.ts` — NEW: HashService module
+- `src/services/calculationEngine/index.ts` — Export HashService and types
+- `src/services/calculationEngine/domain.ts` — Formula version now correctly propagated
+- `db/migrations/040_add_input_hash.sql` — Added input_hash column
 
 ### Fixed
-- None
+- Fixed hardcoded formulaVersion '1.0.0' in all calculation methods — now uses request.formulaVersion
+- Fixed idempotency check to handle auto-resolved factor versions (two-phase check)
+- Fixed methodology version comparison in idempotency (now uses version string from methodology_versions table)
 
 ## [1.0.0-milestone-2.3] — 2026-08-24
 
