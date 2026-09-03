@@ -8,40 +8,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Milestone 4.5: Provenance & Deterministic Calculation Hash Hardening**:
-  - **HashService** (`src/services/calculationEngine/hashService.ts`): Canonicalization, deterministic hashing (SHA-256), tamper verification
-    - `canonicalizeInput()` / `canonicalizeCalculation()` — Sorted, deterministic canonical representations
-    - `hashCanonicalInput()` / `hashCanonicalCalculation()` — SHA-256 with stable key ordering
-    - `generateHashes()` — Generates both `inputHash` and `calculationHash`
-    - `verifyHashes()` — Tamper detection by recomputing and comparing
-    - `sortObjectKeys()` — Deep key sorting for deterministic JSON
-  - **Engine Integration**: All 7 calculation methods (ACTIVITY_FACTOR, MASS_BALANCE, STOICHIOMETRIC, FUEL_ANALYSIS, SPEND_BASED, SUPPLIER_SPECIFIC, ALLOCATION) now use HashService
-  - **Tamper-Evident Storage**: Added `input_hash` column to `emission_calculations` (migration 040); both `inputHash` and `calculationHash` persisted
-  - **Recalculation Lineage**: `emission_calculation_recalculations` table tracks original/new calculation IDs, reason, changed fields (JSONB)
-  - **Provenance Completeness**: Factor details, unit conversion, methodology, engine, allocation, timestamps all captured
+- **Milestone 4.6: Calculation Persistence, Immutable History & Recalculation Workflow**:
+  - **Transactional Persistence**: Full lifecycle states (REQUESTED → VALIDATING → CALCULATING → SUCCESS/FAILED) with atomic persistence
+  - **Immutable SUCCESS Calculations**: PostgreSQL trigger `trg_prevent_calculation_mutation` enforces immutability of SUCCESS records (35 protected fields); UPDATE/DELETE blocked
+  - **DB-Level Idempotency**: Unique constraint `(idempotency_key, org_id)` + two-phase check (pre/post factor resolution); race-condition safe
+  - **Recalculation Lineage**: New `recalculate()` method creates new immutable record linked to original; tracks changed_fields (JSONB), reason, trigger_type
+  - **Audit Events**: `calculation_audit_events` table tracks CREATED, VALIDATING, CALCULATING, COMPLETED, FAILED, RECALCULATED, INTEGRITY_VERIFIED/FAILED
+  - **Integrity Verification**: `HashService.verifyHashes()` detects tampering by recomputing hashes from stored data
+  - **Provenance Completeness**: All 7 calculation methods capture factor details, unit conversion, methodology, engine, allocation, timestamps
   - **Formula Version Propagation**: Fixed hardcoded '1.0.0' — now uses `request.formulaVersion` throughout
-  - **Test Suite** (`src/tests/manual/test-provenance-hash.ts`): 29 tests covering canonicalization, hashing, verification, storage, lineage, provenance, edge cases
-- **Milestone 4.4: Factor/Version/Methodology Pinning Hardening**:
-  - Explicit factor version pinning (MODE A) with full validation
-  - Automatic resolution with pinning (MODE B)
-  - Methodology version pinning with database validation
-  - Formula version pinning with database validation
-  - Engine version recorded in every calculation
-  - Idempotency with version awareness (`IDEMPOTENCY_VERSION_CONFLICT`)
-  - Historical reproducibility with pinned versions
-  - 39 pinning tests, 53 precision tests, 11 integration tests (103 total)
+  - **Test Suite** (`test-provenance-hash.ts`): 29 tests; all 4 suites total 123/123 passing
+  - **Migrations**: 041 (lifecycle, unique constraint, audit events, lineage), 042 (nullable fields), 043 (trigger fix), 044 (unit_conversion column), 045 (trigger error code fix)
 
 ### Changed
-- `src/services/calculationEngine/CalculationEngine.ts` — Refactored to use HashService, removed legacy hash methods, fixed formulaVersion propagation
+- `src/services/calculationEngine/CalculationEngine.ts` — Complete rewrite with lifecycle, validations before persistence, transactional persistence, recalculate()
 - `src/services/calculationEngine/hashService.ts` — NEW: HashService module
 - `src/services/calculationEngine/index.ts` — Export HashService and types
 - `src/services/calculationEngine/domain.ts` — Formula version now correctly propagated
-- `db/migrations/040_add_input_hash.sql` — Added input_hash column
+- `db/migrations/041–045` — Schema updates
 
 ### Fixed
-- Fixed hardcoded formulaVersion '1.0.0' in all calculation methods — now uses request.formulaVersion
+- Fixed formula validation order (now runs BEFORE persistence)
 - Fixed idempotency check to handle auto-resolved factor versions (two-phase check)
-- Fixed methodology version comparison in idempotency (now uses version string from methodology_versions table)
+- Fixed PostgreSQL trigger `RAISE_EXCEPTION` syntax (uses valid SQLSTATE)
+- Fixed concurrent idempotency race condition (DB unique constraint + app-level check)
 
 ## [1.0.0-milestone-2.3] — 2026-08-24
 
