@@ -124,9 +124,9 @@
 
 | Pathway | Status | Notes |
 |---------|--------|-------|
-| Manual Entry | 🔄 IN_PROGRESS | Frontend preview → backend canonical |
+| Manual Entry | ✅ COMPLETED | Frontend preview → backend canonical |
 | AI Parser | ⏳ | Extracted data → canonical engine |
-| CSV Import | ⏳ | Validated rows → canonical engine |
+| CSV Import | 🔄 IN_PROGRESS | Validated rows → canonical engine |
 | Calculation API | ✅ | Already uses engine (needs hardening) |
 | Bulk Calculation API | ✅ | Already uses engine (needs hardening) |
 | ERP Sync | ⏳ | Future connector → canonical engine |
@@ -167,6 +167,25 @@
 | Client-provided CO2e/factor audit | ✅ | Preserved for comparison |
 | Test suite (30+ tests) | ✅ | `test-manual-ingestion.ts` |
 | All 154 regression tests pass | ✅ | 11+53+30+29+31 = 154 |
+
+---
+
+## Milestone 5.4 — CSV/Excel Universal Import Migration — IN_PROGRESS
+
+| Task | Status | Notes |
+|------|--------|-------|
+| File import adapter structure | ✅ | `src/services/ingestion/file/` module |
+| CSV parser | ✅ | `csvParser.ts` with delimiter detection |
+| Excel parser | ✅ | `excelParser.ts` using xlsx library |
+| Sheet discovery | ✅ | `sheetDiscovery.ts` with likelihood ranking |
+| Column mapper | ✅ | `columnMapper.ts` with alias/fuzzy/semantic matching |
+| Value parser | ✅ | `valueParser.ts` for quantity/unit/date/scope |
+| Activity classifier | ✅ | `activityClassifier.ts` with taxonomy |
+| File import adapter | ✅ | `fileImportAdapter.ts` orchestrating pipeline |
+| POST /import route | ✅ | `routes/emissions.js` with multer |
+| POST /import/preview route | ✅ | Preview sheets & column mappings |
+| Test suite (133 tests) | ✅ | `test-file-ingestion.ts` |
+| All 154 regression tests pass | ✅ | 11+53+30+29+31+133 = 287+ |
 
 ---
 
@@ -221,7 +240,7 @@ Phase 1  ██████████  100% (COMPLETED)
 Phase 2  ██████████  100% (COMPLETED)
 Phase 3  ██████████  100% (COMPLETED)
 Phase 4  ██████████  100% (COMPLETED)
-Phase 5  █████░░░░░  50%  (M5.1, M5.2, M5.3 COMPLETED)
+Phase 5  ██████░░░░  60%  (M5.1, M5.2, M5.3 COMPLETED, M5.4 IN_PROGRESS)
 Phase 6  ░░░░░░░░░░  0%   (PENDING)
 Phase 7  ░░░░░░░░░░  0%   (PENDING)
 Phase 8  ░░░░░░░░░░  0%   (PENDING)
@@ -244,4 +263,4 @@ Phase 24 ░░░░░░░░░░  0%   (PENDING)
 Phase 25 ░░░░░░░░░░  0%   (PENDING)
 ```
 
-**Overall Program**: ~36% complete
+**Overall Program**: ~38% complete

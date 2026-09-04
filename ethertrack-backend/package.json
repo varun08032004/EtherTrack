@@ -39,6 +39,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "csurf": "^1.11.0",
+    "csv-parse": "^7.0.2",
     "decimal.js": "^10.6.0",
     "dotenv": "^16.3.1",
     "ethers": "^6.9.0",
@@ -71,11 +72,13 @@
     "speakeasy": "^2.0.0",
     "uuid": "^14.0.1",
     "ws": "^8.21.3",
+    "xlsx": "^0.18.5",
     "xml2js": "^0.6.2"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/supertest": "^7.2.1",
+    "@types/xlsx": "^0.0.35",
     "jest": "^30.4.2",
     "nodemon": "^3.0.2",
     "supertest": "^7.2.2",

@@ -33,6 +33,31 @@ const { hasPermission }    = require('../middleware/rbac');
 const { getEmissionsSummary } = require('../services/cacheStrategy');
 const FactorResolutionService = require('../src/services/factorResolutionService');
 const ManualEntryAdapter = require('../src/services/ingestion/manualEntryAdapter');
+const FileImportAdapter = require('../src/services/ingestion/file/fileImportAdapter');
+const multer = require('multer');
+
+const upload = multer({
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB
+    files: 1
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedMimes = [
+      'text/csv',
+      'application/csv',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ];
+    const allowedExts = ['.csv', '.xls', '.xlsx'];
+    const ext = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
+    
+    if (allowedMimes.includes(file.mimetype) || allowedExts.includes(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only CSV, XLS, and XLSX files are allowed.'));
+    }
+  }
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // [FEAT-ORG-LEDGER] Shared org emissions ledger
@@ -697,6 +722,189 @@ router.post('/bulk-delete', authenticate, writeLimiter, async (req, res) => {
 
   } catch (err) {
     dbErr(res, 'Bulk delete', err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/emissions/import — CSV/Excel file import via canonical pipeline
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/import', authenticate, requirePlan('growth'), writeLimiter, upload.single('file'), async (req, res) => {
+  if (!canAccessEmissions(req, 'write')) {
+    return res.status(403).json({ error: 'Your role cannot import emissions — ask an org admin or manager' });
+  }
+
+  if (!req.file) {
+    return res.status(400).json({ error: 'No file uploaded. Use multipart/form-data with field name "file".' });
+  }
+
+  const file = req.file;
+  const allowedMimes = [
+    'text/csv',
+    'application/csv',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  ];
+  
+  if (!allowedMimes.includes(file.mimetype)) {
+    return res.status(400).json({ error: 'Invalid file type. Only CSV, XLS, and XLSX files are allowed.' });
+  }
+
+  const {
+    selectedSheets,
+    minActivityLikelihood,
+    reportingPeriodId,
+    idempotencyKey,
+    defaultScope,
+    metadata
+  } = req.body;
+
+  try {
+    const adapter = await getFileImportAdapter();
+    
+    const result = await adapter.processFile({
+      fileName: file.originalname,
+      fileBuffer: file.buffer,
+      mimeType: file.mimetype,
+      options: {
+        organizationId: req.user.org_id || '00000000-0000-0000-0000-000000000001',
+        userId: req.user.id,
+        idempotencyKey: idempotencyKey || `file-import-${Date.now()}-${file.originalname}`,
+        reportingPeriodId,
+        selectedSheets: selectedSheets ? JSON.parse(selectedSheets) : undefined,
+        minActivityLikelihood: minActivityLikelihood ? parseInt(minActivityLikelihood) : undefined,
+        metadata: {
+          ...(metadata ? JSON.parse(metadata) : {}),
+          defaultScope: defaultScope ? parseInt(defaultScope) : undefined,
+          originalFileName: file.originalname,
+          fileSize: file.size,
+          mimeType: file.mimetype
+        }
+      }
+    });
+
+    // Broadcast update
+    broadcastUpdate(String(req.user.org_id || req.user.id), 'emission_update', {
+      action: 'file_import',
+      jobId: result.jobId,
+      totalRows: result.totalRows,
+      successfulRows: result.successfulRows,
+      failedRows: result.failedRows,
+      warningRows: result.warningRows
+    });
+
+    // Notify
+    if (result.successfulRows > 0) {
+      createNotification(
+        req.user.id, 'EMISSION', '📁 File Import Completed',
+        `${result.successfulRows} emissions imported from ${file.originalname}`,
+        '/emission-tracking',
+        { fileName: file.originalname, imported: result.successfulRows, failed: result.failedRows }
+      ).catch(() => {});
+    }
+
+    res.status(201).json({
+      message: `File import completed: ${result.successfulRows} imported, ${result.failedRows} failed, ${result.warningRows} warnings`,
+      job: result.ingestionJob,
+      summary: {
+        totalRows: result.totalRows,
+        successfulRows: result.successfulRows,
+        failedRows: result.failedRows,
+        warningRows: result.warningRows
+      },
+      sheets: result.ingestionJob.sheets,
+      results: result.results.map(r => ({
+        row: r.rowNumber,
+        sheet: r.sheetName,
+        status: r.status,
+        activity: r.activityCandidates[0]?.activityType,
+        quantity: r.mappedData.quantity,
+        unit: r.mappedData.unit,
+        date: r.mappedData.activityDate,
+        errors: r.errors,
+        warnings: r.warnings
+      }))
+    });
+
+    require('../services/cacheStrategy').invalidate(`emissions:log:${req.user.org_id || req.user.id}`);
+    
+  } catch (err) {
+    dbErr(res, 'File import', err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/emissions/import/preview — Preview file before import
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/import/preview', authenticate, upload.single('file'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No file uploaded.' });
+  }
+
+  const file = req.file;
+  const allowedMimes = [
+    'text/csv',
+    'application/csv',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  ];
+  
+  if (!allowedMimes.includes(file.mimetype)) {
+    return res.status(400).json({ error: 'Invalid file type.' });
+  }
+
+  try {
+    const adapter = await getFileImportAdapter();
+    
+    // Just discover sheets and show preview
+    const discoveries = await adapter['discoverSheets'](file.buffer, file.mimetype, {
+      minActivityLikelihood: 15
+    });
+
+    // Parse first selected sheet to show column mapping preview
+    const previewSheet = discoveries.find(d => d.isSelected) || discoveries[0];
+    let preview: any = null;
+    
+    if (previewSheet && previewSheet.rowCount > 0) {
+      let sheets;
+      if (file.mimetype.includes('excel')) {
+        const { parseExcel } = require('../src/services/ingestion/file/excelParser');
+        sheets = parseExcel(file.buffer);
+      } else {
+        const { parseCSV } = require('../src/services/ingestion/file/csvParser');
+        sheets = parseCSV(file.buffer);
+      }
+      
+      const sheet = sheets.find(s => s.sheetName === previewSheet.sheetName);
+      if (sheet) {
+        const { mapColumns } = require('../src/services/ingestion/file/columnMapper');
+        const mappings = mapColumns(sheet.headers, sheet.sampleRows);
+        
+        preview = {
+          sheetName: previewSheet.sheetName,
+          headers: sheet.headers,
+          sampleRows: sheet.sampleRows,
+          columnMappings: mappings.map(m => ({
+            sourceColumn: m.sourceColumn,
+            targetField: m.targetField,
+            confidence: m.confidence,
+            method: m.method,
+            warnings: m.warnings
+          }))
+        };
+      }
+    }
+
+    res.json({
+      fileName: file.originalname,
+      fileSize: file.size,
+      mimeType: file.mimetype,
+      sheets: discoveries,
+      ranking: adapter.getSheetRanking(discoveries),
+      preview
+    });
+    
+  } catch (err) {
+    dbErr(res, 'File preview', err);
   }
 });
 

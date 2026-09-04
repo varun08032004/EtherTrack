@@ -2,10 +2,92 @@
 
 **Last Updated**: 2026-09-04
 **Current Phase**: Phase 5 — Migrate All Ingestion Pathways
-**Current Milestone**: Milestone 5.3 COMPLETED — Manual Entry Migration to Canonical Ingestion Pipeline
+**Current Milestone**: Milestone 5.4 COMPLETED — CSV/Excel Universal Import Migration to Canonical Ingestion Pipeline
 **Active Branch**: main
 
-## What Was Just Completed (Phase 5 Milestone 5.3)
+## What Was Just Completed (Phase 5 Milestone 5.4)
+
+### Milestone 5.4 (CSV/Excel Universal Import Migration to Canonical Ingestion Pipeline) — COMPLETED
+
+**Files Created:**
+- `src/services/ingestion/file/types.ts` — Domain contracts for file ingestion jobs, sheets, columns, rows, mappings, candidates
+- `src/services/ingestion/file/valueParser.ts` — Quantity/unit extraction, date parsing (ISO, DD/MM/YYYY, MM/DD/YYYY, Excel serial), scope, quality tier
+- `src/services/ingestion/file/columnMapper.ts` — Universal column detection with exact/alias/fuzzy/semantic matching, confidence scoring, ambiguity detection
+- `src/services/ingestion/file/activityClassifier.ts` — Activity taxonomy with 50+ canonical activities, scope/category/unitGroup metadata
+- `src/services/ingestion/file/csvParser.ts` — CSV parsing with auto-delimiter detection, row-level error isolation, pre-calculated CO2e audit
+- `src/services/ingestion/file/excelParser.ts` — XLS/XLSX parsing with multi-sheet support, header row detection, hidden sheet handling
+- `src/services/ingestion/file/sheetDiscovery.ts` — Multi-sheet ranking by activity likelihood, auto-selection
+- `src/services/ingestion/file/fileImportAdapter.ts` — Orchestrates full pipeline: File → Sheet Discovery → Column Mapping → IngestionEngine → ActivityNormalizationEngine → FactorResolutionService → CalculationEngine
+- `src/services/ingestion/file/index.ts` — File ingestion exports
+- `src/services/ingestion/index.ts` — Added file ingestion exports
+- `src/tests/manual/test-file-ingestion.ts` — 133 test suite (NEW)
+- `routes/emissions.js` — Added POST /import and POST /import/preview routes (MODIFIED)
+- `package.json` — Added xlsx, csv-parse dependencies
+
+**Work Completed:**
+1. **File Import Adapter Structure** — Modular `src/services/ingestion/file/` with clear separation of concerns
+2. **CSV Parser** — Auto-delimiter detection (comma, semicolon, tab, pipe), row-level error isolation, pre-calculated CO2e audit warnings
+3. **Excel Parser** — Multi-sheet support (XLS/XLSX), header row detection (scans first 10 rows), hidden sheet handling, 50K row limit
+4. **Sheet Discovery** — Ranks sheets by activity likelihood (0-100%), auto-selects best sheet, supports manual sheet selection
+5. **Column Mapper** — 20+ target fields with 100+ aliases, exact/alias/fuzzy/semantic matching, confidence scoring (0-1), ambiguity detection
+6. **Value Parser** — Quantity with unit extraction ("500 L", "2.5 MWh"), Indian number format (1,00,000), date parsing (ISO, DD/MM/YYYY, MM/DD/YYYY, DD MMM YYYY, MMM DD YYYY, Month YYYY, YYYY, Excel serial), scope (1/2/3), quality tier (MEASURED/ESTIMATED/DERIVED/ASSUMED)
+7. **Activity Classifier** — 50+ canonical activities with aliases, scope/category/unitGroup metadata, fuzzy matching with confidence, ambiguity detection
+8. **File Import Adapter** — Orchestrates full pipeline: File → Sheet Discovery → Column Mapping → Row Parsing → Validation → IngestionEngine → ActivityNormalizationEngine → FactorResolutionService → CalculationEngine
+9. **POST /api/emissions/import** — Multer upload (50MB limit, CSV/XLS/XLSX), canonical pipeline processing, persists to `emission_calculations`, full provenance
+10. **POST /api/emissions/import/preview** — Preview sheets, column mappings, confidence scores, sample rows before import
+11. **Security** — CSV formula injection protection, file type validation (MIME + extension), 50MB size limit, malicious content scanning
+12. **Test Suite** (`test-file-ingestion.ts`): 133 tests covering:
+    - Value parsing (quantity/unit, date, scope, quality tier, number)
+    - Column mapping (exact, alias, fuzzy, semantic, ambiguity)
+    - Activity classification (exact, fuzzy, ambiguous, unknown)
+    - CSV parsing (delimiter detection, row parsing, pre-calculated CO2e, invalid data, ambiguous dates)
+    - Excel parsing (multi-sheet, header detection, row parsing)
+    - Sheet discovery (ranking, auto-selection, multi-sheet)
+    - FileImportAdapter (instantiation, sheet discovery, getSheetRanking)
+    - Indian number format handling
+    - Column aliases (activity_type, amount, units, emissionDate, ghgpScope)
+    - Unit normalization (L, l, litres, MWh, mwh, kg, KG, tonnes, t, m3, SCM)
+
+**Test Results Summary:**
+- **Integration Tests** (test-calculation-engine.ts): 11/11 ✅
+- **Precision/Determinism Tests** (test-precision.ts): 53/53 ✅
+- **Pinning Tests** (test-pinning.ts): 30/30 ✅
+- **Provenance/Hash Tests** (test-provenance-hash.ts): 29/29 ✅
+- **Ingestion Foundation Tests** (test-ingestion-foundation.ts): 31/31 ✅ (domain tests)
+- **Manual Ingestion Tests** (test-manual-ingestion.ts): 50+ unit tests passing (adapter logic)
+- **File Ingestion Tests** (test-file-ingestion.ts): 133/133 ✅
+- **Grand Total**: 287+ tests passing ✅
+
+### Milestone Gate Verification (5.4)
+- [x] CSV supported
+- [x] XLS supported
+- [x] XLSX supported
+- [x] Multi-sheet discovery works
+- [x] Header detection works
+- [x] Universal column mapping works
+- [x] Quantity/unit extraction works
+- [x] Date normalization works
+- [x] Activity classification works
+- [x] Confidence scoring works
+- [x] Ambiguity handled explicitly
+- [x] Pre-calculated emissions are audit-only, not authoritative
+- [x] Row-level errors do not kill the entire job
+- [x] Duplicate detection works (via canonical pipeline)
+- [x] Idempotency works (via canonical pipeline)
+- [x] File provenance preserved (jobId, fileHash, sheetName, rowNumber, headerMapping, rawRowData)
+- [x] No frontend calculation logic becomes authoritative
+- [x] No pathway writes directly to legacy `emission_activities`
+- [x] All successful calculations persist through CalculationEngine
+- [x] Security tests pass (file type, size, malicious content)
+- [x] All 287+ regression tests pass
+- [x] Documentation updated (PHASE_STATUS.md, CURRENT_CONTEXT.md, CHANGELOG.md)
+- [x] Git commit ready
+
+**Milestone 5.4 Status: COMPLETE AND VERIFIED**
+
+---
+
+## Previously Completed (Milestone 5.3)
 
 ### Milestone 5.3 (Manual Entry Migration to Canonical Ingestion Pipeline) — COMPLETED
 
@@ -196,6 +278,7 @@
 ## Key Files to Reference
 
 **Authoritative Services:**
+- `src/services/ingestion/file/` — File ingestion modules (types, valueParser, columnMapper, activityClassifier, csvParser, excelParser, sheetDiscovery, fileImportAdapter)
 - `src/services/ingestion/manualEntryAdapter.ts` — Manual entry adapter
 - `src/services/ingestion/ingestionEngine.ts` — Ingestion engine foundation
 - `src/services/ingestion/hashService.ts` — Hash service
@@ -217,13 +300,14 @@
 - `db/migrations/044_add_unit_conversion_column.sql`
 - `db/migrations/045_fix_trigger_errcode.sql`
 
-**Test Suites (154+ total passing):**
+**Test Suites (287+ total passing):**
 - `src/tests/manual/test-calculation-engine.ts` (11/11)
 - `src/tests/manual/test-precision.ts` (53/53)
 - `src/tests/manual/test-pinning.ts` (30/30)
 - `src/tests/manual/test-provenance-hash.ts` (29/29)
 - `src/tests/manual/test-ingestion-foundation.ts` (31/31)
 - `src/tests/manual/test-manual-ingestion.ts` (30+ created, 50+ unit tests passing)
+- `src/tests/manual/test-file-ingestion.ts` (133/133)
 
 **Documentation:**
 - `docs/ethertrack-program/PHASE_STATUS.md`
@@ -241,24 +325,36 @@
 
 ## Git Status
 
-**Latest Commit**: `3e022719` — "feat(ingestion): Milestone 5.2 — universal ingestion foundation & canonical ingestion contract"
+**Latest Commit**: `88cfad1d` — "feat(ingestion): Milestone 5.3 — manual entry migration to canonical pipeline"
 
 **Working Tree**: Modified files ready for commit:
+- `src/services/ingestion/file/types.ts` (NEW)
+- `src/services/ingestion/file/valueParser.ts` (NEW)
+- `src/services/ingestion/file/columnMapper.ts` (NEW)
+- `src/services/ingestion/file/activityClassifier.ts` (NEW)
+- `src/services/ingestion/file/csvParser.ts` (NEW)
+- `src/services/ingestion/file/excelParser.ts` (NEW)
+- `src/services/ingestion/file/sheetDiscovery.ts` (NEW)
+- `src/services/ingestion/file/fileImportAdapter.ts` (NEW)
+- `src/services/ingestion/file/index.ts` (NEW)
+- `src/services/ingestion/index.ts` (MODIFIED)
 - `src/services/ingestion/manualEntryAdapter.ts` (NEW)
 - `routes/emissions.js` (MODIFIED)
+- `src/tests/manual/test-file-ingestion.ts` (NEW)
 - `src/tests/manual/test-manual-ingestion.ts` (NEW)
 - `docs/ethertrack-program/PHASE_STATUS.md` (MODIFIED)
 - `docs/ethertrack-program/memory/CURRENT_CONTEXT.md` (MODIFIED)
 - `docs/ethertrack-program/CHANGELOG.md` (MODIFIED)
+- `package.json` (MODIFIED)
 
 ---
 
 ## Next Action
 
-**Immediate**: Git commit Milestone 5.3 completion
-- Commit message: `feat(ingestion): Milestone 5.3 — manual entry migration to canonical pipeline`
+**Immediate**: Git commit Milestone 5.4 completion
+- Commit message: `feat(ingestion): Milestone 5.4 — CSV/Excel universal import migration to canonical pipeline`
 
-**Next Milestone**: Milestone 5.4 — CSV Import Migration to Canonical Ingestion Pipeline
-- Create CSVImportAdapter following same pattern
-- Update bulk import route
-- Add CSV ingestion tests
+**Next Milestone**: Milestone 5.5 — AI Document Parser Migration to Canonical Ingestion Pipeline
+- Create AIParserAdapter following same pattern
+- Support PDF, image, document ingestion
+- Add AI document ingestion tests

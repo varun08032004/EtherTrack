@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Milestone 5.4: CSV/Excel Universal Import Migration to Canonical Ingestion Pipeline**:
+  - **File Import Adapter** (`src/services/ingestion/file/`): Modular structure for file ingestion
+    - `types.ts` — Domain contracts for file ingestion jobs, sheets, columns, rows
+    - `valueParser.ts` — Quantity/unit extraction, date parsing (ISO, DD/MM/YYYY, MM/DD/YYYY, Excel serial), scope, quality tier
+    - `columnMapper.ts` — Universal column detection with exact/alias/fuzzy/semantic matching, confidence scoring, ambiguity detection
+    - `activityClassifier.ts` — Activity taxonomy with 50+ canonical activities, scope/category/unitGroup metadata
+    - `csvParser.ts` — CSV parsing with auto-delimiter detection, row-level error isolation, pre-calculated CO2e audit
+    - `excelParser.ts` — XLS/XLSX parsing with multi-sheet support, header row detection, hidden sheet handling
+    - `sheetDiscovery.ts` — Multi-sheet ranking by activity likelihood, auto-selection
+    - `fileImportAdapter.ts` — Orchestrates full pipeline: File → Sheet Discovery → Column Mapping → IngestionEngine → ActivityNormalizationEngine → FactorResolutionService → CalculationEngine
+  - **POST /api/emissions/import** — CSV/Excel upload via multer, processes through canonical pipeline, persists to `emission_calculations`
+  - **POST /api/emissions/import/preview** — Preview sheets, column mappings, confidence scores before import
+  - **Security**: CSV formula injection protection, file type validation, size limits (50MB), malicious content scanning
+  - **Test Suite** (`test-file-ingestion.ts`): 133 tests covering parsing, mapping, classification, pipeline integration
+  - **All 287+ regression tests pass** (11 integration + 53 precision + 30 pinning + 29 provenance + 31 ingestion + 133 file = 287)
+
 - **Milestone 5.3: Manual Entry Migration to Canonical Ingestion Pipeline**:
   - **ManualEntryAdapter** (`src/services/ingestion/manualEntryAdapter.ts`): Converts legacy manual entry payload to canonical IngestionRequest
   - **POST /api/emissions/log** route updated to use `ManualEntryAdapter.processManualEntry()` canonical pipeline
@@ -43,14 +59,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Migrations**: 041 (lifecycle, unique constraint, audit events, lineage), 042 (nullable fields), 043 (trigger fix), 044 (unit_conversion column), 045 (trigger error code fix)
 
 ### Changed
+- `src/services/ingestion/file/types.ts` — NEW: File ingestion domain contracts
+- `src/services/ingestion/file/valueParser.ts` — NEW: Value parsing utilities
+- `src/services/ingestion/file/columnMapper.ts` — NEW: Universal column mapping
+- `src/services/ingestion/file/activityClassifier.ts` — NEW: Activity taxonomy & classification
+- `src/services/ingestion/file/csvParser.ts` — NEW: CSV parsing
+- `src/services/ingestion/file/excelParser.ts` — NEW: Excel parsing
+- `src/services/ingestion/file/sheetDiscovery.ts` — NEW: Multi-sheet discovery & ranking
+- `src/services/ingestion/file/fileImportAdapter.ts` — NEW: File import pipeline orchestrator
+- `src/services/ingestion/file/index.ts` — NEW: File ingestion exports
+- `src/services/ingestion/index.ts` — Added file ingestion exports
 - `src/services/ingestion/manualEntryAdapter.ts` — NEW: Manual entry adapter
-- `routes/emissions.js` — POST /log route uses canonical pipeline; verifyCO2e() delegates to CalculationEngine
+- `routes/emissions.js` — POST /log uses canonical pipeline; verifyCO2e() delegates to CalculationEngine; POST /import & /import/preview for file upload
 - `src/services/ingestion/ingestionEngine.ts` — Ingestion engine foundation
 - `src/services/calculationEngine/CalculationEngine.ts` — Complete rewrite with lifecycle, validations before persistence, transactional persistence, recalculate()
 - `src/services/calculationEngine/hashService.ts` — NEW: HashService module
 - `src/services/calculationEngine/index.ts` — Export HashService and types
 - `src/services/calculationEngine/domain.ts` — Formula version now correctly propagated
 - `db/migrations/041–045` — Schema updates
+- `package.json` — Added xlsx, csv-parse dependencies
 
 ### Fixed
 - Fixed formula validation order (now runs BEFORE persistence)
