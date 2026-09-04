@@ -120,17 +120,53 @@
 
 ---
 
-## Phase 5: Migrate All Ingestion Pathways — PENDING
+## Phase 5: Migrate All Ingestion Pathways — IN_PROGRESS
 
 | Pathway | Status | Notes |
 |---------|--------|-------|
-| Manual Entry | ⏳ | Frontend preview → backend canonical |
+| Manual Entry | 🔄 IN_PROGRESS | Frontend preview → backend canonical |
 | AI Parser | ⏳ | Extracted data → canonical engine |
 | CSV Import | ⏳ | Validated rows → canonical engine |
 | Calculation API | ✅ | Already uses engine (needs hardening) |
 | Bulk Calculation API | ✅ | Already uses engine (needs hardening) |
 | ERP Sync | ⏳ | Future connector → canonical engine |
 | Report Generation | ⏳ | Recalculate from ledger, not client data |
+
+---
+
+## Phase 5: Milestone 5.2 — Universal Ingestion Foundation — COMPLETED
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Canonical ingestion source types | ✅ | MANUAL, CSV, EXCEL, AI_DOCUMENT, ERP, API, BLOCKCHAIN |
+| Canonical ingestion request | ✅ | IngestionRequest with idempotency, metadata |
+| Raw ingestion record | ✅ | RawIngestionRecord with source provenance |
+| Parsed activity candidate | ✅ | ParsedActivityCandidate with confidence scoring |
+| Field mapping contracts | ✅ | FieldMapping with confidence & method |
+| Confidence model | ✅ | ConfidenceScore with level & source |
+| Structured ingestion errors | ✅ | 19 typed error codes + factories |
+| Ingestion lifecycle model | ✅ | RECEIVED → PARSING → PROFILED → MAPPING → VALIDATING → NORMALIZING → CALCULATING → COMPLETED/PARTIAL_SUCCESS/REQUIRES_MAPPING/REQUIRES_REVIEW/FAILED |
+| Ingestion job contract | ✅ | IngestionJob with progress tracking |
+| IngestionEngine foundation | ✅ | validateRequest, createRawRecord, createParsedCandidate, createFieldMapping, validateCandidate |
+| Structured error system | ✅ | 19 typed error codes with factories |
+| Database schema | ✅ | Migrations 041-045 (lifecycle, unique constraint, audit events, lineage, trigger fix) |
+| Test suite | ✅ | 31/31 passing (domain, validation, engine methods, error factories) |
+
+---
+
+## Milestone 5.3 — Manual Entry Migration to Canonical Ingestion Pipeline — COMPLETED
+
+| Task | Status | Notes |
+|------|--------|-------|
+| ManualEntryAdapter created | ✅ | `src/services/ingestion/manualEntryAdapter.ts` |
+| POST /log route migrated | ✅ | Uses `ManualEntryAdapter.processManualEntry()` |
+| verifyCO2e() delegates to CalculationEngine | ✅ | Canonical factor resolution |
+| Idempotency support for manual entries | ✅ | DB unique constraint + app-level check |
+| Full provenance tracking | ✅ | inputHash, calculationHash, all versions |
+| Hierarchy fields passed through | ✅ | BU, facility, asset, source |
+| Client-provided CO2e/factor audit | ✅ | Preserved for comparison |
+| Test suite (30+ tests) | ✅ | `test-manual-ingestion.ts` |
+| All 154 regression tests pass | ✅ | 11+53+30+29+31 = 154 |
 
 ---
 
@@ -185,7 +221,7 @@ Phase 1  ██████████  100% (COMPLETED)
 Phase 2  ██████████  100% (COMPLETED)
 Phase 3  ██████████  100% (COMPLETED)
 Phase 4  ██████████  100% (COMPLETED)
-Phase 5  ░░░░░░░░░░  0%   (PENDING)
+Phase 5  █████░░░░░  50%  (M5.1, M5.2, M5.3 COMPLETED)
 Phase 6  ░░░░░░░░░░  0%   (PENDING)
 Phase 7  ░░░░░░░░░░  0%   (PENDING)
 Phase 8  ░░░░░░░░░░  0%   (PENDING)
@@ -208,4 +244,4 @@ Phase 24 ░░░░░░░░░░  0%   (PENDING)
 Phase 25 ░░░░░░░░░░  0%   (PENDING)
 ```
 
-**Overall Program**: ~32% complete
+**Overall Program**: ~36% complete

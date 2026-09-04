@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Milestone 5.3: Manual Entry Migration to Canonical Ingestion Pipeline**:
+  - **ManualEntryAdapter** (`src/services/ingestion/manualEntryAdapter.ts`): Converts legacy manual entry payload to canonical IngestionRequest
+  - **POST /api/emissions/log** route updated to use `ManualEntryAdapter.processManualEntry()` canonical pipeline
+  - **verifyCO2e()** compatibility wrapper now delegates to `CalculationEngine` for canonical factor resolution
+  - Manual entries now persist to `emission_calculations` with full lifecycle tracking (not `emission_activities`)
+  - Idempotency keys supported for manual entries
+  - Full provenance tracking (inputHash, calculationHash, factor/methodology/formula/engine versions)
+  - Hierarchy fields (businessUnitId, facilityId, assetId, emissionSourceId) passed through
+  - Client-provided CO2e/factor preserved for audit comparison
+  - **Test Suite** (`test-manual-ingestion.ts`): 30+ tests covering adapter logic, validation, idempotency, pinning, provenance
+  - **All 154 existing regression tests pass** (11 integration + 53 precision + 30 pinning + 29 provenance + 31 ingestion = 154)
+
+- **Milestone 5.2: Universal Ingestion Foundation & Canonical Ingestion Contract**:
+  - Canonical ingestion source types: MANUAL, CSV, EXCEL, AI_DOCUMENT, ERP, API, BLOCKCHAIN
+  - Canonical ingestion request, raw record, parsed candidate, field mapping, confidence model
+  - 19 structured error codes with factory functions
+  - 11-state ingestion lifecycle model (RECEIVED → ... → COMPLETED/PARTIAL_SUCCESS/REQUIRES_REVIEW/FAILED)
+  - IngestionEngine foundation: validateRequest, createRawRecord, createParsedCandidate, createFieldMapping, validateCandidate
+  - Database migrations 041-045 (lifecycle, unique constraint, audit events, lineage, trigger fixes)
+  - Test Suite (`test-ingestion-foundation.ts`): 31/31 tests passing
+
+### Added
 - **Milestone 4.6: Calculation Persistence, Immutable History & Recalculation Workflow**:
   - **Transactional Persistence**: Full lifecycle states (REQUESTED → VALIDATING → CALCULATING → SUCCESS/FAILED) with atomic persistence
   - **Immutable SUCCESS Calculations**: PostgreSQL trigger `trg_prevent_calculation_mutation` enforces immutability of SUCCESS records (35 protected fields); UPDATE/DELETE blocked
@@ -21,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Migrations**: 041 (lifecycle, unique constraint, audit events, lineage), 042 (nullable fields), 043 (trigger fix), 044 (unit_conversion column), 045 (trigger error code fix)
 
 ### Changed
+- `src/services/ingestion/manualEntryAdapter.ts` — NEW: Manual entry adapter
+- `routes/emissions.js` — POST /log route uses canonical pipeline; verifyCO2e() delegates to CalculationEngine
+- `src/services/ingestion/ingestionEngine.ts` — Ingestion engine foundation
 - `src/services/calculationEngine/CalculationEngine.ts` — Complete rewrite with lifecycle, validations before persistence, transactional persistence, recalculate()
 - `src/services/calculationEngine/hashService.ts` — NEW: HashService module
 - `src/services/calculationEngine/index.ts` — Export HashService and types

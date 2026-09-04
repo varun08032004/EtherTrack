@@ -32,6 +32,7 @@ const { writeLimiter }     = require('../middleware/rateLimit');
 const { hasPermission }    = require('../middleware/rbac');
 const { getEmissionsSummary } = require('../services/cacheStrategy');
 const FactorResolutionService = require('../src/services/factorResolutionService');
+const ManualEntryAdapter = require('../src/services/ingestion/manualEntryAdapter');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // [FEAT-ORG-LEDGER] Shared org emissions ledger
@@ -127,6 +128,20 @@ const safeUUID = (val) => {
   return val;
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Manual Entry Adapter (Canonical Ingestion Pipeline)
+// ─────────────────────────────────────────────────────────────────────────────
+let manualEntryAdapter: any = null;
+
+async function getManualEntryAdapter() {
+  if (!manualEntryAdapter) {
+    const { ManualEntryAdapter } = require('../src/services/ingestion/manualEntryAdapter');
+    manualEntryAdapter = new ManualEntryAdapter();
+    await manualEntryAdapter.initialize();
+  }
+  return manualEntryAdapter;
+}
+
 const dbErr = (res, context = 'Operation', err = null) => {
   if (err) console.error(`[Emissions] ${context} error:`, err.message);
   return res.status(500).json({
@@ -164,27 +179,37 @@ const buildAiAudit = (raw) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Server-side emission factor verification using FactorResolutionService
+// Server-side emission factor verification — Canonical Compatibility Wrapper
 // ─────────────────────────────────────────────────────────────────────────────
+// Delegates to CalculationEngine for canonical factor resolution and calculation
 
 const verifyCO2e = async (activity, quantity, claimedCo2e, date) => {
   try {
-    const result = await FactorResolutionService.resolveFactor({
+    const { CalculationEngine } = require('../src/services/calculationEngine');
+    const engine = new CalculationEngine();
+    await engine.initialize();
+    
+    const result = await engine.calculate({
       activityType: activity,
+      ghgpScope: 2,
+      ghgpCategory: activity,
+      quantity,
+      unit: 'kWh',
+      activityDate: date || new Date().toISOString().split('T')[0],
       geography: 'INDIA',
-      scope: 2, // Default to Scope 2 for electricity, will be overridden by factor
-      calculationDate: date || new Date().toISOString().split('T')[0],
+      sector: 'ALL',
+      methodologyId: 'GHG_PROTOCOL_CORPORATE',
       methodologyVersion: '2015',
-      unit: 'kWh', // Default unit, factor resolution handles unit validation
-      factorCode: null // Auto-resolve based on activity
+      qualityTier: 'MEASURED',
+      calculationMethod: 'ACTIVITY_FACTOR',
+      formulaId: 'ACTIVITY_FACTOR_V1',
+      formulaVersion: '1.0.0',
+      metadata: {},
+      requestedBy: 'verifyCO2e-compat',
+      requestedAt: new Date().toISOString()
     });
     
-    if (!result.success) {
-      // If factor resolution fails, allow the entry (lenient mode)
-      return true;
-    }
-    
-    const expected = quantity * result.factor.factorValue;
+    const expected = result.calculatedValue;
     return Math.abs(expected - claimedCo2e) / Math.max(expected, 0.0001) < 0.02;
   } catch (err) {
     console.warn('[verifyCO2e] Factor resolution failed:', err.message);
@@ -289,13 +314,27 @@ router.get('/activities', authenticate, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/emissions/log
 // ─────────────────────────────────────────────────────────────────────────────
+// Manual entry via canonical ingestion pipeline
 router.post('/log', authenticate, requirePlan('growth'), writeLimiter, async (req, res) => {
   if (!canAccessEmissions(req, 'write')) {
     return res.status(403).json({ error: 'Your role cannot log emissions — ask an org admin or manager' });
   }
 
-  const { date, activity, quantity, unit, scope, category, factor, co2e, notes, source, aiAudit } = req.body;
+  const { 
+    date, activity, quantity, unit, scope, category, 
+    factor, co2e, notes, source, aiAudit,
+    // Extended fields for canonical pipeline
+    methodologyId, methodologyVersion, qualityTier,
+    factorCode, factorVersionId,
+    calculationMethod, formulaId, formulaVersion,
+    geography, region, sector,
+    businessUnitId, facilityId, assetId, emissionSourceId,
+    periodId, factorVersionId,
+    idempotencyKey,
+    metadata
+  } = req.body;
 
+  // Sanitize and validate basic fields (backward compatibility)
   const cleanDate     = safeDate(date);
   const cleanActivity = sanitiseText(activity, 200);
   const cleanQty      = safeFloat(quantity, 0.000001, 1e9);
@@ -314,52 +353,95 @@ router.post('/log', authenticate, requirePlan('growth'), writeLimiter, async (re
   if (cleanScope === null) return res.status(400).json({ error: 'scope must be 1, 2, or 3' });
   if (cleanCo2e === null)  return res.status(400).json({ error: 'co2e must be a non-negative number' });
 
-  if (!await verifyCO2e(cleanActivity, cleanQty, cleanCo2e, cleanDate)) {
-    return res.status(400).json({ error: 'co2e value does not match server-side emission factor. Possible data tampering.' });
-  }
-
   try {
-    const { rows } = await query(
-      `INSERT INTO emission_activities
-         (user_id, org_id, date, activity, quantity, unit, scope, category, factor, co2e, notes, source, ai_audit, logged_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW())
-       RETURNING id, date, activity, quantity, unit, scope, category, factor, co2e, notes, source, verified, ai_audit, created_at, logged_at`,
-      [
-        req.user.id, req.user.org_id || null, cleanDate, cleanActivity, cleanQty,
-        cleanUnit     || null, cleanScope,
-        cleanCategory || null, cleanFactor ?? null, cleanCo2e,
-        cleanNotes    || null, cleanSource || null,
-        cleanAiAudit  ? JSON.stringify(cleanAiAudit) : null,
-      ]
-    );
-
-    // Org-shared ledger: broadcast to every team member's connection, not
-    // just the person who logged it, so their dashboards live-update too.
-    broadcastUpdate(String(req.user.org_id || req.user.id), 'emission_update', {
-      action:   'log',
-      record:   rows[0],
-      co2e:     cleanCo2e,
-      scope:    cleanScope,
-      activity: cleanActivity,
+    const adapter = await getManualEntryAdapter();
+    
+    const result = await manualEntryAdapter.processManualEntry(req.body, {
+      userId: req.user.id,
+      organizationId: req.user.org_id || '00000000-0000-0000-0000-000000000001',
+      businessUnitId: req.body.businessUnitId,
+      facilityId: req.body.facilityId,
+      assetId: req.body.assetId,
+      emissionSourceId: req.body.emissionSourceId,
+      requestedBy: req.user.id,
+      idempotencyKey: req.body.idempotencyKey,
+      reportingPeriodId: req.body.periodId,
+      metadata: req.body.metadata
     });
 
-    if (cleanCo2e >= 0.1) {
+    if (!result.success) {
+      return res.status(400).json({ 
+        error: 'Calculation failed', 
+        errors: result.errors,
+        warnings: result.warnings,
+        inputHash: result.inputHash,
+        calculationHash: result.calculationHash
+      });
+    }
+
+    // Broadcast update for org-shared ledger
+    broadcastUpdate(String(req.user.org_id || req.user.id), 'emission_update', {
+      action:   'log',
+      record:   result.calculation,
+      co2e:     result.calculation?.calculatedValue,
+      scope:    req.body.scope || '2',
+      activity: req.body.activity,
+    });
+
+    // Notify if significant emission
+    if (result.calculation?.calculatedValue && result.calculation.calculatedValue >= 0.1) {
       createNotification(
         req.user.id, 'EMISSION', '🌿 Emission Logged',
-        `${cleanActivity} — ${cleanQty} ${cleanUnit || ''} = ${cleanCo2e.toFixed(4)} tCO₂e (Scope ${cleanScope})`,
+        `${cleanActivity} — ${cleanQty} ${cleanUnit || ''} = ${result.calculation.calculatedValue.toFixed(4)} tCO₂e (Scope ${cleanScope})`,
         '/emission-tracking',
-        { activity: cleanActivity, co2e: cleanCo2e, scope: cleanScope, date: cleanDate }
+        { activity: cleanActivity, co2e: result.calculation.calculatedValue, scope: cleanScope, date: cleanDate }
       ).catch(() => {});
     }
 
-    res.status(201).json({ message: 'Activity logged', activity: rows[0] });
+    // Build response with canonical calculation data
+    const response = {
+      message: 'Activity logged',
+      ingestion: {
+        jobId: result.ingestionId,
+        sourceType: 'MANUAL',
+        status: 'COMPLETED'
+      },
+      calculation: {
+        calculationId: result.calculation?.calculationId,
+        calculatedValue: result.calculation?.calculatedValue,
+        calculatedUnit: result.calculation?.calculatedUnit,
+        factorVersionId: result.calculation?.factorVersionId,
+        methodologyVersion: result.calculation?.methodologyVersion,
+        formulaId: result.calculation?.formulaId,
+        formulaVersion: result.calculation?.formulaVersion,
+        engineVersion: result.calculation?.engineVersion,
+        inputHash: result.inputHash,
+        calculationHash: result.calculationHash,
+        provenance: result.calculation?.provenance
+      },
+      activity: {
+        activityId: result.activity?.activityId,
+        activityType: req.body.activity,
+        quantity: req.body.quantity,
+        unit: req.body.unit,
+        activityDate: req.body.date,
+        scope: req.body.scope,
+        category: req.body.category,
+        factor: req.body.factor,
+        co2e: result.calculation?.calculatedValue
+      }
+    };
+
+    res.status(201).json(response);
     
     // Invalidate emissions log cache for the org/user
     require('../services/cacheStrategy').invalidate(`emissions:log:${req.user.org_id || req.user.id}`);
-  } catch (err) { dbErr(res, 'Log emission', err); }
+  } catch (err) { 
+    dbErr(res, 'Log emission', err); 
+  }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/emissions/bulk
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/bulk', authenticate, requirePlan('growth'), writeLimiter, async (req, res) => {
