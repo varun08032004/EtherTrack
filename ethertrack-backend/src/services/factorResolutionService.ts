@@ -670,6 +670,26 @@ export class FactorResolutionService {
     }
 
     /**
+     * Initialize the service (test database connection, etc.)
+     */
+    static async initialize(): Promise<void> {
+        // Test database connection
+        try {
+            const { Pool } = await import('pg');
+            const pool = new (await import('pg')).Pool({
+                connectionString: process.env.DATABASE_URL,
+                ssl: { rejectUnauthorized: false }
+            });
+            await new (await import('pg')).Pool({
+                connectionString: process.env.DATABASE_URL,
+                ssl: { rejectUnauthorized: false }
+            }).query('SELECT 1');
+        } catch (error: any) {
+            console.warn('FactorResolutionService: Database connection test failed:', error.message);
+        }
+    }
+
+    /**
      * Resolve factor for historical calculation (allows SUPERSEDED factors)
      */
     static async resolveFactorForHistorical(input: FactorResolutionInput): Promise<FactorResolutionResult> {

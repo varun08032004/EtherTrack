@@ -157,13 +157,12 @@ async function runTests() {
 
   // Test 6: IngestionEngine instantiation
   await runAsyncTest('IngestionEngine: instantiation', async () => {
-    const engine = new (await import('./ingestionEngine')).IngestionEngine();
+    const engine = new IngestionEngine();
     if (!engine) throw new Error('Engine not created');
   });
 
   // Test 7: Request validation in engine
   await runAsyncTest('IngestionEngine: validateRequest', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const valid = engine.validateRequest({
       organizationId: 'org1',
@@ -176,7 +175,6 @@ async function runTests() {
 
   // Test 8: IngestionEngine validateRequest rejects invalid
   await runAsyncTest('IngestionEngine: validateRequest rejects invalid', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const valid = engine.validateRequest({
       sourceType: 'MANUAL',
@@ -188,7 +186,6 @@ async function runTests() {
 
   // Test 9: Raw record creation
   await runAsyncTest('IngestionEngine: createRawRecord', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const record = engine.createRawRecord('ingestion-1', 'CSV', { col1: 'val1', col2: 'val2' }, {
       rowNumber: 1,
@@ -203,7 +200,6 @@ async function runTests() {
 
   // Test 10: Parsed candidate creation
   await runAsyncTest('IngestionEngine: createParsedCandidate', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const candidate = engine.createParsedCandidate('ingestion-1', 'record-1', {
       activityType: 'ELECTRICITY',
@@ -217,7 +213,6 @@ async function runTests() {
 
   // Test 10b: Field mapping creation
   await runAsyncTest('IngestionEngine: createFieldMapping', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const mapping = engine.createFieldMapping('qty', 'quantity', 0.95, 'ALIAS', true);
     if (mapping.sourceField !== 'qty') throw new Error('Wrong sourceField');
@@ -228,7 +223,6 @@ async function runTests() {
 
   // Test 11: Candidate validation
   await runAsyncTest('IngestionEngine: validateCandidate valid', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const candidate = engine.createParsedCandidate('ingestion-1', 'record-1', {
       activityType: 'ELECTRICITY',
@@ -241,7 +235,6 @@ async function runTests() {
   });
 
   await runAsyncTest('IngestionEngine: validateCandidate invalid - missing activityType', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const candidate = engine.createParsedCandidate('ingestion-1', 'record-1', {
       quantity: 1000,
@@ -253,7 +246,6 @@ async function runTests() {
   });
 
   await runAsyncTest('IngestionEngine: validateCandidate invalid - invalid quantity', async () => {
-    const { IngestionEngine } = await import('./ingestionEngine');
     const engine = new IngestionEngine();
     const candidate = engine.createParsedCandidate('ingestion-1', 'record-1', {
       activityType: 'ELECTRICITY',

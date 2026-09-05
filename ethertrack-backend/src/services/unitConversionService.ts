@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import 'dotenv/config';
 import { Decimal, createDecimal, roundForStorage, PrecisionPolicy, RoundingMode, verifyDecimalConfig } from './calculationEngine/decimalConfig';
+import { CompoundUnitService } from './compoundUnitService';
 
 export interface ConversionOptions {
   methodology?: string;
@@ -17,7 +18,7 @@ export interface ConvertParams {
   date?: string;
 }
 
-export class UnitConversionService {
+class UnitConversionService {
   private pool: Pool;
   private cache: Map<string, any>;
 
@@ -316,6 +317,19 @@ export class UnitConversionService {
   }
 
   /**
+   * Initialize the service (load reference data, etc.)
+   */
+  async initialize(): Promise<void> {
+    // Pre-load common units or perform any async initialization
+    // For now, just ensure the pool is connected
+    try {
+      await this.pool.query('SELECT 1');
+    } catch (error) {
+      console.warn('UnitConversionService: Database connection test failed:', error.message);
+    }
+  }
+
+  /**
    * Clear cache (useful for testing or after migrations)
    */
   clearCache() {
@@ -323,4 +337,5 @@ export class UnitConversionService {
   }
 }
 
+export { UnitConversionService, CompoundUnitService };
 export default UnitConversionService;

@@ -227,3 +227,23 @@ export const INGESTION_ERROR_CODES: IngestionErrorCode[] = [
 export function isIngestionErrorCode(code: string): code is IngestionErrorCode {
   return INGESTION_ERROR_CODES.includes(code as IngestionErrorCode);
 }
+// Individual exports for direct access
+export const invalidRequest = IngestionErrors.invalidRequest;
+export const unsupportedSourceType = IngestionErrors.unsupportedSourceType;
+export const invalidPayload = IngestionErrors.invalidPayload;
+export const missingOrganization = IngestionErrors.missingOrganization;
+export const missingRequiredField = IngestionErrors.missingRequiredField;
+export const invalidFieldValue = IngestionErrors.invalidFieldValue;
+export const ambiguousFieldMapping = IngestionErrors.ambiguousFieldMapping;
+export const ambiguousDateFormat = IngestionErrors.ambiguousDateFormat;
+export const invalidDate = IngestionErrors.invalidDate;
+export const invalidUnit = IngestionErrors.invalidUnit;
+export const unknownActivity = IngestionErrors.unknownActivity;
+export const ambiguousActivity = IngestionErrors.ambiguousActivity;
+export const invalidQuantity = IngestionErrors.invalidQuantity;
+export const duplicateRecord = IngestionErrors.duplicateRecord;
+export const lowConfidenceData = IngestionErrors.lowConfidenceData;
+export const requiresUserReview = IngestionErrors.requiresUserReview;
+export const normalizationFailed = IngestionErrors.normalizationFailed;
+export const calculationFailed = IngestionErrors.calculationFailed;
+export const ingestionFailed = IngestionErrors.ingestionFailed;

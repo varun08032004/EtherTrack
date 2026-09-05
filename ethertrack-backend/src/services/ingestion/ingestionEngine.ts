@@ -216,15 +216,14 @@ export class IngestionEngine {
       requiresConfirmation
     };
   }
-
-  /**
+/**
    * Validate a parsed activity candidate
    */
   validateCandidate(candidate: ParsedActivityCandidate): { valid: boolean; errors: string[] } {
     const errors: string[] = [];
 
-    if (!candidate.fields.activityType && !candidate.fields.activityDate) {
-      errors.push('At least one of activityType or activityDate must be provided');
+    if (!candidate.fields.activityType) {
+      errors.push('activityType is required');
     }
 
     if (candidate.fields.quantity !== undefined) {
@@ -240,7 +239,8 @@ export class IngestionEngine {
 
     if (!candidate.fields.activityDate) {
       errors.push('activityDate is required');
-    } else if (typeof candidate.fields.activityDate === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(candidate.fields.activityDate)) {
+    } else if (typeof candidate.fields.activityDate === 'string' && 
+!/^\d{4}-\d{2}-\d{2}$/.test(candidate.fields.activityDate)) {
       errors.push('activityDate must be in YYYY-MM-DD format');
     }
 
