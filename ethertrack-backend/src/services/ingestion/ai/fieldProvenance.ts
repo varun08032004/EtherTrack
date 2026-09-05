@@ -224,8 +224,39 @@ export class FieldProvenanceTracker {
     return this.fieldLineage.get(`${activityId}:${fieldName}`);
   }
 
-  getAllActivityProvenance(): ActivityProvenance[] {
+getAllActivityProvenance(): ActivityProvenance[] {
     return Array.from(this.activities.values());
+  }
+
+  // Public method for integrity verification
+  verifyIntegrity(activityId: string): { valid: boolean; issues: string[] } {
+    const activity = this.activities.get(activityId);
+    if (!activity) {
+      return { valid: false, issues: ['Activity provenance not found'] };
+    }
+
+    const issues: string[] = [];
+
+    for (const field of activity.fields) {
+      // Verify hash integrity
+      const expectedHash = this.computeFieldHash(field.fieldName, field.value, field.extractionMethod);
+      if (field.hash !== expectedHash) {
+        issues.push(`Hash mismatch for field ${field.fieldName}`);
+      }
+
+      // Check confidence bounds
+      if (field.confidence < 0 || field.confidence > 1) {
+        issues.push(`Invalid confidence for field ${field.fieldName}: ${field.confidence}`);
+      }
+    }
+
+    // Verify overall hash
+    const expectedOverallHash = this.computeOverallHash(activity.fields);
+    if (activity.overallHash !== expectedOverallHash) {
+      issues.push('Overall hash mismatch');
+    }
+
+    return { valid: issues.length === 0, issues };
   }
 
   exportProvenanceReport(activityId: string): {
@@ -383,33 +414,7 @@ export function verifyProvenanceIntegrity(activityId: string, tracker: FieldProv
   valid: boolean;
   issues: string[];
 } {
-  const activity = tracker.getActivityProvenance(activityId);
-  if (!activity) {
-    return { valid: false, issues: ['Activity provenance not found'] };
-  }
-
-  const issues: string[] = [];
-
-  for (const field of activity.fields) {
-    // Verify hash integrity
-    const expectedHash = tracker['computeFieldHash'](field.fieldName, field.value, field.extractionMethod);
-    if (field.hash !== expectedHash) {
-      issues.push(`Hash mismatch for field ${field.fieldName}`);
-    }
-
-    // Check confidence bounds
-    if (field.confidence < 0 || field.confidence > 1) {
-      issues.push(`Invalid confidence for field ${field.fieldName}: ${field.confidence}`);
-    }
-  }
-
-  // Verify overall hash
-  const expectedOverallHash = tracker['computeOverallHash'](activity.fields);
-  if (activity.overallHash !== expectedOverallHash) {
-    issues.push('Overall hash mismatch');
-  }
-
-  return { valid: issues.length === 0, issues };
+  return tracker.verifyIntegrity(activityId);
 }
 
 export function auditProvenanceChain(

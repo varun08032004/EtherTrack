@@ -418,8 +418,8 @@ export function validateExtractionOutput(output: import('./types').CarbonAIExtra
     }
   }
 
-  if (!output.activities || !Array.isArray(output.activities)) {
-    errors.push('Missing or invalid activities array');
+  if (!output.activities || !Array.isArray(output.activities) || output.activities.length === 0) {
+    errors.push('Missing or empty activities array');
   } else {
     for (let i = 0; i < output.activities.length; i++) {
       const activity = output.activities[i];

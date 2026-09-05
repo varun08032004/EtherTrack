@@ -164,13 +164,18 @@ const TIME_PATTERNS = [
 const QUANTITY_PARSER = /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)/g;
 
 const FACILITY_PATTERNS = [
-  /\b(?:at|in|from)\s+(?:our|the|my)\s+([A-Za-z\s]+?)(?:\s+plant|\s+facility|\s+factory|\s+office|\s+site)/gi,
+  // Pattern 1: "at|in Mumbai plant" - most specific, should match first
+  /\b(?:at|in)\s+([A-Za-z\s]+?)\s+(?:plant|facility|factory|office|site)\b/gi,
+  // Pattern 2: "plant: Mumbai" or "facility: Mumbai"
   /\b(?:plant|facility|factory|office|site)\s*[:\-]?\s*([A-Za-z\s]+?)(?:\.|,|\s+(?:in|at|for))/gi,
+  // Pattern 3: "at|in|from our|the|my Mumbai plant"
+  /\b(?:at|in|from)\s+(?:our|the|my)\s+([A-Za-z\s]+?)(?:\s+plant|\s+facility|\s+factory|\s+office|\s+site)/gi,
+  // Pattern 4: City list fallback
   /\b(?:mumbai|delhi|bangalore|hyderabad|chennai|kolkata|pune|ahmedabad|surat|jaipur|lucknow|kanpur|nagpur|indore|thane|bhopal|visakhapatnam|pimpri|patna|vadodara|ghaziabad|ludhiana|agra|nashik|faridabad|meerut|rajkot|kalyan|vasai|varanasi|srinagar|aurangabad|dhanbad|amritsar|navi mumbai|allahabad|ranchi|howrah|coimbatore|jabalpur|gwalior|vijayawada|jodhpur|madurai|raipur|kota|guwahati|chandigarh|solapur|hubli|tiruchirappalli|bareilly|mysore|trivandrum|bhubaneswar|salem|mira|warangal|guntur|bhiwandi|saharanpur|gorakhpur|bikaner|amravati|noida|jamshedpur|bhilai|cuttack|kochi|bhavnagar|dehradun|durgapur|asansol|rourkela|nanded|kolhapur|ajmer|akola|gulbarga|jamnagar|uttam nagar|sangli|latur|dhule|ahmednagar|kurnool|rajahmundry|bokaro|south dumdum|bellary|patiala|gaya|bhagalpur|muzaffarpur|rohtak|shillong|panipat|durg|imphal|siliguri|hapur|ambala|bathinda|kakinada|nizamabad|kozhikode|ratlam|khandwa|davangere|bharuch|anantapur|ichalkaranji|ujjain|sangli miraj|tumkur|belgaum|malegaon|panvel|bidar|hospet|gandhidham|nadiad|sawai madhopur|eluru|tenali|nandyal|vellore|sagar|ambattur|avadi|tiruvottiyur|tiruppur|moradabad|ulhasnagar|dahanu|darbhanga|panchkula|kharagpur|nagercoil|bhusawal|ongole|pondicherry|sikar|thanjavur|rae bareli|jhansi|parbhani|bharatpur|hajipur|haldwani|chhindwara|bhimavaram|gandhinagar|alwar|gondia|santipur|habra|mathura|dharwad|pali|bijnor|sitapur|karawal nagar|beawar|panihati|kharar|damoh|barasat|uttarpara|morena|amroha|ankleshwar|nandyal|shimla|bharatpur|hindupur|sambalpur|fazilka|janjgir|sultanpur|satna|dibrugarh|veraval|bathinda|jalgaon|sasaram|pudukkottai|nandurbar|alipurduar|bongaigaon|raiganj|koraon|nagar|lakhimpur|gondia|hindupur|khargone|baran|ganganagar|damoh|nawada|purulia|jharsuguda|karauli|budaun|bahraich|mainpuri|banda|balasore|buxar|moga|hindaun|fatehpur|deoria|mahbubnagar|godhra|mahasamund|katihar|saharsa|suryapet|sidhi|mahasamund|yavatmal|palanpur|navsari|botad|ambikapur|raiganj|seoni|seoni|shahdol|mahasamund|khurja)\b/gi,
 ];
 
 const SUPPLIER_PATTERNS = [
-  /\b(?:from|by|supplier|vendor)\s+([A-Za-z\s&.]+?)(?:\.|,|\s+(?:for|on|dated))/gi,
+  /\b(?:from|by|supplier|vendor)\s+([A-Za-z\s&.]+?)(?:\.|,|\s+(?:for|on|dated)|$)/gi,
   /\b(?:supplier|vendor)\s*[:\-]?\s*([A-Za-z\s&.]+)/gi,
 ];
 
@@ -538,6 +543,8 @@ export function identifyEntities(text: string): {
 export function getActivityKeywords(): Record<string, { type: string; scope: 1 | 2 | 3; confidence: number }> {
   return ACTIVITY_KEYWORDS;
 }
+
+export { FACILITY_PATTERNS, SUPPLIER_PATTERNS };
 
 export function addActivityKeyword(
   keyword: string,

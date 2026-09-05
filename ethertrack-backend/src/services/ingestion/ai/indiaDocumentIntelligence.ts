@@ -28,6 +28,8 @@ const DISCOMS: Record<string, { code: string; name: string; state: string; consu
 
 const FUEL_SUPPLIERS: Record<string, { code: string; name: string; fuelTypes: string[] }> = {
   'iocl': { code: 'IOCL', name: 'Indian Oil Corporation Ltd', fuelTypes: ['diesel', 'petrol', 'lpg', 'cng', 'png', 'atf', 'lubricants'] },
+  'indian oil corporation': { code: 'IOCL', name: 'Indian Oil Corporation Ltd', fuelTypes: ['diesel', 'petrol', 'lpg', 'cng', 'png', 'atf', 'lubricants'] },
+  'indian oil': { code: 'IOCL', name: 'Indian Oil Corporation Ltd', fuelTypes: ['diesel', 'petrol', 'lpg', 'cng', 'png', 'atf', 'lubricants'] },
   'bpcl': { code: 'BPCL', name: 'Bharat Petroleum Corporation Ltd', fuelTypes: ['diesel', 'petrol', 'lpg', 'cng', 'png', 'atf', 'lubricants'] },
   'hpcl': { code: 'HPCL', name: 'Hindustan Petroleum Corporation Ltd', fuelTypes: ['diesel', 'petrol', 'lpg', 'cng', 'png', 'atf', 'lubricants'] },
   'reliance': { code: 'RELIANCE', name: 'Reliance Industries Ltd', fuelTypes: ['diesel', 'petrol', 'cng', 'png', 'atf', 'lubricants', 'jet fuel'] },
@@ -46,13 +48,13 @@ const GST_STATE_CODES: Record<string, string> = {
   '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh',
   '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan',
   '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh',
-  '13': 'Nagaland', '14': 'Manipur', '14': 'Mizoram', '15': 'Tripura', '16': 'Meghalaya',
-  '17': 'Assam', '18': 'West Bengal', '19': 'Jharkhand', '20': 'Odisha',
-  '21': 'Chhattisgarh', '22': 'Madhya Pradesh', '23': 'Gujarat', '24': 'Daman & Diu',
-  '25': 'Dadra & Nagar Haveli', '26': 'Maharashtra', '27': 'Andhra Pradesh (old)',
-  '28': 'Karnataka', '29': 'Goa', '30': 'Lakshadweep', '31': 'Kerala',
-  '32': 'Tamil Nadu', '33': 'Puducherry', '34': 'Andaman & Nicobar',
-  '35': 'Telangana', '36': 'Andhra Pradesh (new)', '37': 'Ladakh',
+  '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya',
+  '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha',
+  '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '25': 'Daman & Diu',
+  '26': 'Dadra & Nagar Haveli', '27': 'Maharashtra', '28': 'Andhra Pradesh (old)',
+  '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala',
+  '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman & Nicobar',
+  '36': 'Telangana', '37': 'Andhra Pradesh (new)', '38': 'Ladakh',
   '97': 'Other Territory', '98': 'Center Jurisdiction',
 };
 

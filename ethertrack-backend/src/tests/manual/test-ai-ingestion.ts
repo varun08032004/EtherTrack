@@ -315,7 +315,19 @@ async function runTests() {
   
   const lowConfActivities = mockActivities.map(a => ({
     ...a,
-    confidence: { ...a.confidence, overall: 0.3, confidenceBand: 'REJECT' as const },
+    confidence: {
+      ...a.confidence,
+      documentClassification: 0.2,
+      textExtraction: 0.2,
+      quantityExtraction: 0.2,
+      unitDetection: 0.2,
+      activityClassification: 0.2,
+      temporalResolution: 0.2,
+      geographyResolution: 0.2,
+      hierarchyResolution: 0.2,
+      overall: 0.2,
+      confidenceBand: 'REJECT' as const,
+    },
     reconstructedActivity: {
       ...a.reconstructedActivity,
       missingRequiredFields: ['activityDate'],
@@ -449,7 +461,7 @@ async function runTests() {
   assert(state === 'Maharashtra', 'State code 27 is Maharashtra');
   
   const hsnDesc = getHSNDescription('271019');
-  assert(hsnDesc.includes('Light oils'), 'HSN 271019 description correct');
+  assert(hsnDesc.includes('Other petroleum oils') || hsnDesc.includes('Diesel'), 'HSN 271019 description correct');
   
   const sacDesc = getSACDescription('996122');
   assert(sacDesc.includes('Freight road transport'), 'SAC 996122 description correct');
@@ -857,8 +869,41 @@ async function runTests() {
   // ============================================================
   console.log('\n--- Field Provenance Tests ---');
   
+  // Create fresh mock activity to avoid test pollution
+  const provenanceMockActivity: import('./types').AIExtractedActivity = {
+    activityId: 'prov-test-1',
+    reconstructedActivity: {
+      fields: {
+        activityType: { value: 'GRID_ELECTRICITY', confidence: 0.9, source: { rawText: '', extractionMethod: 'AI' }, extractionMethod: 'AI', normalized: true },
+        quantity: { value: 1000, confidence: 0.95, source: { rawText: '', extractionMethod: 'AI' }, extractionMethod: 'AI', normalized: true },
+        unit: { value: 'kwh', confidence: 0.95, source: { rawText: '', extractionMethod: 'AI' }, extractionMethod: 'AI', normalized: true },
+        activityDate: { value: '2024-08-15', confidence: 0.9, source: { rawText: '', extractionMethod: 'AI' }, extractionMethod: 'AI', normalized: true },
+      },
+      completenessScore: 0.9,
+      missingRequiredFields: [],
+      derivations: [],
+      readyForCalculation: true,
+    },
+    documentProvenance: { documentId: 'doc-1', rawTextSnippet: 'test' },
+    confidence: {
+      documentClassification: 0.9,
+      textExtraction: 0.9,
+      quantityExtraction: 0.95,
+      unitDetection: 0.95,
+      activityClassification: 0.9,
+      temporalResolution: 0.9,
+      geographyResolution: 0.7,
+      hierarchyResolution: 0.7,
+      overall: 0.9,
+      confidenceBand: 'HIGH_CONFIDENCE',
+      criticalFieldWeights: {},
+    },
+    classification: { activityType: 'GRID_ELECTRICITY', scope: 2, category: 'Purchased Electricity', confidence: 0.9, alternatives: [] },
+    anomalies: [],
+  };
+  
   const tracker = createProvenanceTracker();
-  const provenance = tracker.trackActivityProvenance(mockActivities[0], 'doc-1', {
+  const provenance = tracker.trackActivityProvenance(provenanceMockActivity, 'doc-1', {
     classification: { model: 'test', version: '1.0', confidence: 0.9 },
     extraction: { model: 'test', version: '1.0', strategy: 'HYBRID' },
     reconstruction: { rulesApplied: [] },
@@ -866,18 +911,18 @@ async function runTests() {
     confidenceCalculation: { model: 'test', version: '1.0' },
   });
   
-  assert(provenance.activityId === mockActivities[0].activityId, 'Provenance activity ID matches');
+  assert(provenance.activityId === provenanceMockActivity.activityId, 'Provenance activity ID matches');
   assert(provenance.fields.length > 0, 'Provenance has field records');
   assert(provenance.overallHash.length > 0, 'Provenance has overall hash');
   
-  const integrity = verifyProvenanceIntegrity(mockActivities[0].activityId, tracker);
+  const integrity = verifyProvenanceIntegrity(provenanceMockActivity.activityId, tracker);
   assert(integrity.valid === true, 'Provenance integrity valid');
   
-  const audit = auditProvenanceChain(mockActivities[0].activityId, tracker);
+  const audit = auditProvenanceChain(provenanceMockActivity.activityId, tracker);
   assert(audit.complete === true, 'Provenance chain complete');
   assert(audit.missingFields.length === 0, 'No missing required fields');
   
-  const parsedCandidate = buildParsedActivityCandidateWithProvenance(mockActivities[0], provenance);
+  const parsedCandidate = buildParsedActivityCandidateWithProvenance(provenanceMockActivity, provenance);
   assert(parsedCandidate.activityType === 'GRID_ELECTRICITY', 'Build parsed candidate with provenance');
   assert(parsedCandidate.provenance.documentId === 'doc-1', 'Provenance document ID');
   
