@@ -1,0 +1,31 @@
+{
+  "documentType": "ELECTRICITY_BILL",
+  "activities": [
+    {
+      "activityType": "GRID_ELECTRICITY",
+      "quantity": 3087,
+      "unit": "kWh",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Karnataka",
+      "city": "Bangalore",
+      "scope": 2,
+      "category": "Purchased Electricity",
+      "supplier": "BESCOM",
+      "confidence": 0.93,
+      "evidence": {
+        "quantitySpan": "3,087 Units",
+        "unitSpan": "Units",
+        "dateSpan": "August 2026",
+        "activitySpan": "Units Consumed",
+        "facilitySpan": null,
+        "supplierSpan": "BESCOM"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.93, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

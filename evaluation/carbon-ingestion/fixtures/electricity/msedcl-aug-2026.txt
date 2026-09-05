@@ -1,0 +1,12 @@
+MSEDCL Electricity Bill
+Consumer No: 9876543210
+Billing Period: 01/08/2026 to 31/08/2026
+Current Reading: 89456
+Previous Reading: 86234
+Consumption: 3,222 Units
+Contract Demand: 100 KVA
+Maximum Demand: 88 KVA
+Energy Charges: Rs 2,57,760
+Demand Charges: Rs 2,20,000
+Electricity Duty: Rs 25,776
+Total Amount: Rs 5,03,536

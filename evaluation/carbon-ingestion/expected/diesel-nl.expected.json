@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 2400,
+      "unit": "L",
+      "activityDate": null,
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": null,
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.88,
+      "evidence": {
+        "quantitySpan": "2,400 litres",
+        "unitSpan": "litres",
+        "dateSpan": null,
+        "activitySpan": "Diesel",
+        "facilitySpan": null,
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.88, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": true,
+  "warnings": ["Missing date", "Missing facility", "Missing supplier"]
+}

@@ -1,0 +1,31 @@
+{
+  "documentType": "TRAVEL_DOCUMENT",
+  "activities": [
+    {
+      "activityType": "BUSINESS_TRAVEL_AIR",
+      "quantity": 1150,
+      "unit": "KM",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Maharashtra",
+      "city": "Mumbai",
+      "scope": 3,
+      "category": "Category 6: Business Travel",
+      "supplier": "Air India",
+      "confidence": 0.93,
+      "evidence": {
+        "quantitySpan": "1,150 KM",
+        "unitSpan": "KM",
+        "dateSpan": "15/08/2026",
+        "activitySpan": "BOM -> DEL",
+        "facilitySpan": null,
+        "supplierSpan": "Air India"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.93, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

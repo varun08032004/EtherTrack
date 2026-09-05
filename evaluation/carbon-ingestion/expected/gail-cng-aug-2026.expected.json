@@ -1,0 +1,31 @@
+{
+  "documentType": "FUEL_INVOICE",
+  "activities": [
+    {
+      "activityType": "CNG_COMBUSTION",
+      "quantity": 12500,
+      "unit": "SCM",
+      "activityDate": "2026-08-25",
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Uttar Pradesh",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "GAIL",
+      "confidence": 0.93,
+      "evidence": {
+        "quantitySpan": "12,500 SCM",
+        "unitSpan": "SCM",
+        "dateSpan": "25/08/2026",
+        "activitySpan": "CNG",
+        "facilitySpan": null,
+        "supplierSpan": "GAIL (India) Ltd"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.93, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

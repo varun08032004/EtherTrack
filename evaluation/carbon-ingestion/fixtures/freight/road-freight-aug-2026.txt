@@ -1,0 +1,17 @@
+ABC Logistics Pvt Ltd
+Invoice No: ALPL/2026/001122
+Date: 18/08/2026
+GSTIN: 27AABCA1234E1ZN
+State: Maharashtra (27)
+
+From: Mumbai Plant
+To: Delhi Warehouse
+Distance: 1,450 KM
+Weight: 18 Tonnes
+Rate: Rs 12.50/Tonne-KM
+Freight Charges: Rs 3,26,250
+CGST (9%): Rs 29,362.50
+SGST (9%): Rs 29,362.50
+Total: Rs 3,84,975
+
+HSN/SAC: 996511

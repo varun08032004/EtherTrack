@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "GRID_ELECTRICITY",
+      "quantity": 12500,
+      "unit": "kWh",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Pune facility",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 2,
+      "category": "Purchased Electricity",
+      "supplier": null,
+      "confidence": 0.85,
+      "evidence": {
+        "quantitySpan": "12,500 units",
+        "unitSpan": "units",
+        "dateSpan": "August 2026",
+        "activitySpan": "electricity",
+        "facilitySpan": "Pune facility",
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.85, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": ["Unit 'units' normalized to kWh based on context"]
+}

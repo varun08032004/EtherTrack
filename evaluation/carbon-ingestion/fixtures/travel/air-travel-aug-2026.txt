@@ -1,0 +1,11 @@
+Air India
+Booking Reference: AI20260815001
+Date: 15/08/2026
+Passenger: John Doe
+Route: BOM -> DEL
+Class: Economy
+Distance: 1,150 KM
+Base Fare: Rs 8,500
+Taxes: Rs 3,200
+Total: Rs 11,700
+GSTIN: 07AAACA1234G1ZP

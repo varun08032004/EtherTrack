@@ -1,0 +1,31 @@
+{
+  "documentType": "WASTE_MANIFEST",
+  "activities": [
+    {
+      "activityType": "WASTE_INCINERATION",
+      "quantity": 2500,
+      "unit": "KG",
+      "activityDate": "2026-08-22",
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Maharashtra",
+      "city": null,
+      "scope": 3,
+      "category": "Category 5: Waste Generated in Operations",
+      "supplier": "EcoWaste Management",
+      "confidence": 0.91,
+      "evidence": {
+        "quantitySpan": "2,500 KG",
+        "unitSpan": "KG",
+        "dateSpan": "22/08/2026",
+        "activitySpan": "Hazardous Waste (Spent Solvent)",
+        "facilitySpan": null,
+        "supplierSpan": "EcoWaste Management Ltd"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.91, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

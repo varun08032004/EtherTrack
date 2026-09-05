@@ -1,0 +1,31 @@
+{
+  "documentType": "ELECTRICITY_BILL",
+  "activities": [
+    {
+      "activityType": "GRID_ELECTRICITY",
+      "quantity": 3222,
+      "unit": "kWh",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Maharashtra",
+      "city": null,
+      "scope": 2,
+      "category": "Purchased Electricity",
+      "supplier": "MSEDCL",
+      "confidence": 0.94,
+      "evidence": {
+        "quantitySpan": "3,222 Units",
+        "unitSpan": "Units",
+        "dateSpan": "01/08/2026 to 31/08/2026",
+        "activitySpan": "Consumption",
+        "facilitySpan": null,
+        "supplierSpan": "MSEDCL"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.94, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

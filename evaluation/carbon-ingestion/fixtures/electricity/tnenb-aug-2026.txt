@@ -1,0 +1,14 @@
+TNEB Electricity Bill
+Consumer No: 1234567890
+Meter No: 9876543210
+Billing Period: August 2026
+Current Reading: 125430
+Previous Reading: 112887
+Consumption: 1,25,430 Units
+Contract Demand: 50 KVA
+Maximum Demand: 42 KVA
+Energy Charges: Rs 8,78,010
+Demand Charges: Rs 1,25,000
+Electricity Duty: Rs 43,900
+Fuel Surcharge: Rs 62,715
+Total Amount: Rs 11,09,625

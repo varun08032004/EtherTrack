@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "PETROL_COMBUSTION",
+      "quantity": 1000,
+      "unit": "L",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": "Pune plant",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.75,
+      "evidence": {
+        "quantitySpan": "1,000 L",
+        "unitSpan": "L",
+        "dateSpan": "2026-08-15",
+        "activitySpan": "Petrol",
+        "facilitySpan": "Pune plant",
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.75, "band": "REVIEW_RECOMMENDED" },
+  "shouldRouteToReview": true,
+  "warnings": ["Missing supplier"]
+}

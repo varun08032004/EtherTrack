@@ -1,0 +1,31 @@
+{
+  "documentType": "FUEL_INVOICE",
+  "activities": [
+    {
+      "activityType": "LPG_COMBUSTION",
+      "quantity": 500,
+      "unit": "KG",
+      "activityDate": "2026-08-10",
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "HPCL",
+      "confidence": 0.94,
+      "evidence": {
+        "quantitySpan": "500 KG",
+        "unitSpan": "KG",
+        "dateSpan": "10/08/2026",
+        "activitySpan": "LPG",
+        "facilitySpan": null,
+        "supplierSpan": "Hindustan Petroleum Corporation Ltd"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.94, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

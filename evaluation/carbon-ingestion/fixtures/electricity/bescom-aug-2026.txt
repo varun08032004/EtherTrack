@@ -1,0 +1,13 @@
+BESCOM Electricity Bill
+RR No: 123456789
+Billing Month: August 2026
+Present Reading: 54321
+Previous Reading: 51234
+Units Consumed: 3,087 Units
+Tariff: LT2(a)
+Sanctioned Load: 15 KW
+Recorded MD: 12 KW
+Energy Charges: Rs 21,609
+Fixed Charges: Rs 1,800
+Tax: Rs 1,170
+Total: Rs 24,579

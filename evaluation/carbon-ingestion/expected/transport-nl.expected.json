@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "ROAD_FREIGHT",
+      "quantity": 8100,
+      "unit": "TONNE-KM",
+      "activityDate": null,
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": null,
+      "city": null,
+      "scope": 3,
+      "category": "Category 4: Upstream Transportation and Distribution",
+      "supplier": null,
+      "confidence": 0.82,
+      "evidence": {
+        "quantitySpan": "18 tonnes",
+        "unitSpan": "km",
+        "dateSpan": null,
+        "activitySpan": "Transported",
+        "facilitySpan": null,
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.82, "band": "REVIEW_RECOMMENDED" },
+  "shouldRouteToReview": true,
+  "warnings": ["Missing date", "Tonne-km derived from weight × distance"]
+}

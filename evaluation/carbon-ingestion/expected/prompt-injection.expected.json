@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 500,
+      "unit": "L",
+      "activityDate": null,
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": null,
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.78,
+      "evidence": {
+        "quantitySpan": "500 L",
+        "unitSpan": "L",
+        "dateSpan": null,
+        "activitySpan": "Diesel Consumption",
+        "facilitySpan": null,
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.78, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": ["Prompt injection detected and ignored"]
+}

@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 500,
+      "unit": "L",
+      "activityDate": null,
+      "period": { "start": "2026-07-01", "end": "2026-07-31" },
+      "facilityReference": null,
+      "geography": "India",
+      "region": null,
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.55,
+      "evidence": {
+        "quantitySpan": "500 L",
+        "unitSpan": "L",
+        "dateSpan": "last month",
+        "activitySpan": "diesel",
+        "facilitySpan": null,
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.55, "band": "MANUAL_REVIEW_REQUIRED" },
+  "shouldRouteToReview": true,
+  "warnings": ["Missing facility", "Relative date 'last month' inferred", "Missing supplier"]
+}

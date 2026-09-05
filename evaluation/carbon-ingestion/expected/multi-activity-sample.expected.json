@@ -1,0 +1,123 @@
+{
+  "documentType": "GENERAL_SPREADSHEET",
+  "activities": [
+    {
+      "activityType": "GRID_ELECTRICITY",
+      "quantity": 12500,
+      "unit": "kWh",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": "Pune Plant",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 2,
+      "category": "Purchased Electricity",
+      "supplier": "MSEDCL",
+      "confidence": 0.95,
+      "evidence": {
+        "quantitySpan": "12500",
+        "unitSpan": "kWh",
+        "dateSpan": "2026-08-15",
+        "activitySpan": "Electricity",
+        "facilitySpan": "Pune Plant",
+        "supplierSpan": "MSEDCL"
+      }
+    },
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 2400,
+      "unit": "L",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": "Pune Plant",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "IOCL",
+      "confidence": 0.95,
+      "evidence": {
+        "quantitySpan": "2400",
+        "unitSpan": "L",
+        "dateSpan": "2026-08-15",
+        "activitySpan": "Diesel",
+        "facilitySpan": "Pune Plant",
+        "supplierSpan": "IOCL"
+      }
+    },
+    {
+      "activityType": "NATURAL_GAS_COMBUSTION",
+      "quantity": 5000,
+      "unit": "SCM",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": "Pune Plant",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "GAIL",
+      "confidence": 0.93,
+      "evidence": {
+        "quantitySpan": "5000",
+        "unitSpan": "SCM",
+        "dateSpan": "2026-08-15",
+        "activitySpan": "Natural Gas",
+        "facilitySpan": "Pune Plant",
+        "supplierSpan": "GAIL"
+      }
+    },
+    {
+      "activityType": "LPG_COMBUSTION",
+      "quantity": 500,
+      "unit": "KG",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": "Pune Plant",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "HPCL",
+      "confidence": 0.92,
+      "evidence": {
+        "quantitySpan": "500",
+        "unitSpan": "KG",
+        "dateSpan": "2026-08-15",
+        "activitySpan": "LPG",
+        "facilitySpan": "Pune Plant",
+        "supplierSpan": "HPCL"
+      }
+    },
+    {
+      "activityType": "PETROL_COMBUSTION",
+      "quantity": 1500,
+      "unit": "L",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": "Pune Plant",
+      "geography": "India",
+      "region": null,
+      "city": "Pune",
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "BPCL",
+      "confidence": 0.92,
+      "evidence": {
+        "quantitySpan": "1500",
+        "unitSpan": "L",
+        "dateSpan": "2026-08-15",
+        "activitySpan": "Petrol",
+        "facilitySpan": "Pune Plant",
+        "supplierSpan": "BPCL"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.93, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

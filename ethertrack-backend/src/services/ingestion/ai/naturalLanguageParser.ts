@@ -72,6 +72,7 @@ const ACTIVITY_KEYWORDS: Record<string, { type: string; scope: 1 | 2 | 3; confid
 
   // Scope 2
   electricity: { type: 'GRID_ELECTRICITY', scope: 2, confidence: 0.95 },
+  kwh: { type: 'GRID_ELECTRICITY', scope: 2, confidence: 0.95 },
   power: { type: 'GRID_ELECTRICITY', scope: 2, confidence: 0.85 },
   'grid electricity': { type: 'GRID_ELECTRICITY', scope: 2, confidence: 0.95 },
   'purchased electricity': { type: 'GRID_ELECTRICITY', scope: 2, confidence: 0.95 },
@@ -164,32 +165,37 @@ const TIME_PATTERNS = [
 const QUANTITY_PARSER = /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)/g;
 
 const FACILITY_PATTERNS = [
-  // Pattern 1: "at|in Mumbai plant" - most specific, should match first
-  /\b(?:at|in)\s+([A-Za-z\s]+?)\s+(?:plant|facility|factory|office|site)\b/gi,
-  // Pattern 2: "plant: Mumbai" or "facility: Mumbai"
-  /\b(?:plant|facility|factory|office|site)\s*[:\-]?\s*([A-Za-z\s]+?)(?:\.|,|\s+(?:in|at|for))/gi,
-  // Pattern 3: "at|in|from our|the|my Mumbai plant"
+  // Pattern 1: "at|in|from our|the|my Pune facility" - most specific
   /\b(?:at|in|from)\s+(?:our|the|my)\s+([A-Za-z\s]+?)(?:\s+plant|\s+facility|\s+factory|\s+office|\s+site)/gi,
+  // Pattern 2: "at|in Pune plant|facility" 
+  /\b(?:at|in)\s+([A-Za-z\s]+?)(?:\s+plant|\s+facility|\s+factory|\s+office|\s+site)\b/gi,
+  // Pattern 3: "plant|facility: Pune"
+  /\b(?:plant|facility|factory|office|site)\s*[:\-]?\s*([A-Za-z\s]+?)(?:\.|,|\s+(?:in|at|for|from|$))/gi,
   // Pattern 4: City list fallback
   /\b(?:mumbai|delhi|bangalore|hyderabad|chennai|kolkata|pune|ahmedabad|surat|jaipur|lucknow|kanpur|nagpur|indore|thane|bhopal|visakhapatnam|pimpri|patna|vadodara|ghaziabad|ludhiana|agra|nashik|faridabad|meerut|rajkot|kalyan|vasai|varanasi|srinagar|aurangabad|dhanbad|amritsar|navi mumbai|allahabad|ranchi|howrah|coimbatore|jabalpur|gwalior|vijayawada|jodhpur|madurai|raipur|kota|guwahati|chandigarh|solapur|hubli|tiruchirappalli|bareilly|mysore|trivandrum|bhubaneswar|salem|mira|warangal|guntur|bhiwandi|saharanpur|gorakhpur|bikaner|amravati|noida|jamshedpur|bhilai|cuttack|kochi|bhavnagar|dehradun|durgapur|asansol|rourkela|nanded|kolhapur|ajmer|akola|gulbarga|jamnagar|uttam nagar|sangli|latur|dhule|ahmednagar|kurnool|rajahmundry|bokaro|south dumdum|bellary|patiala|gaya|bhagalpur|muzaffarpur|rohtak|shillong|panipat|durg|imphal|siliguri|hapur|ambala|bathinda|kakinada|nizamabad|kozhikode|ratlam|khandwa|davangere|bharuch|anantapur|ichalkaranji|ujjain|sangli miraj|tumkur|belgaum|malegaon|panvel|bidar|hospet|gandhidham|nadiad|sawai madhopur|eluru|tenali|nandyal|vellore|sagar|ambattur|avadi|tiruvottiyur|tiruppur|moradabad|ulhasnagar|dahanu|darbhanga|panchkula|kharagpur|nagercoil|bhusawal|ongole|pondicherry|sikar|thanjavur|rae bareli|jhansi|parbhani|bharatpur|hajipur|haldwani|chhindwara|bhimavaram|gandhinagar|alwar|gondia|santipur|habra|mathura|dharwad|pali|bijnor|sitapur|karawal nagar|beawar|panihati|kharar|damoh|barasat|uttarpara|morena|amroha|ankleshwar|nandyal|shimla|bharatpur|hindupur|sambalpur|fazilka|janjgir|sultanpur|satna|dibrugarh|veraval|bathinda|jalgaon|sasaram|pudukkottai|nandurbar|alipurduar|bongaigaon|raiganj|koraon|nagar|lakhimpur|gondia|hindupur|khargone|baran|ganganagar|damoh|nawada|purulia|jharsuguda|karauli|budaun|bahraich|mainpuri|banda|balasore|buxar|moga|hindaun|fatehpur|deoria|mahbubnagar|godhra|mahasamund|katihar|saharsa|suryapet|sidhi|mahasamund|yavatmal|palanpur|navsari|botad|ambikapur|raiganj|seoni|seoni|shahdol|mahasamund|khurja)\b/gi,
 ];
 
 const SUPPLIER_PATTERNS = [
-  /\b(?:from|by|supplier|vendor)\s+([A-Za-z\s&.]+?)(?:\.|,|\s+(?:for|on|dated)|$)/gi,
+  // Pattern 1: Company names directly in text (most specific)
+  /\b(indian oil|bpcl|hpcl|reliance|shell|ongc|gail|mahadiscom|tneb|mseb|tata power|adani|torrent power|cesc|bescom|mescom|hescom|gvp|tpddl|byd|ndpl)\b/gi,
+  // Pattern 2: "from Indian Oil" or "by Indian Oil" or "supplier Indian Oil"
+  /\b(?:from|by|supplier|vendor)\s+([A-Za-z\s&.]+?)(?:\.|,|\s+(?:for|on|dated|at|in|$))/gi,
+  // Pattern 3: "supplier: Indian Oil"
   /\b(?:supplier|vendor)\s*[:\-]?\s*([A-Za-z\s&.]+)/gi,
 ];
 
 const QUANTITY_UNIT_PATTERNS = [
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:litres?|liters?|l\b|kl|ml)\b/gi, unit: 'l' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:kwh|kwhr|kwhs|units?)\b/gi, unit: 'kwh' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:mwh|megawatt\s+hours?)\b/gi, unit: 'mwh' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:gwh|gigawatt\s+hours?)\b/gi, unit: 'gwh' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:kg|kilograms?)\b/gi, unit: 'kg' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:tonnes?|t|mt|metric\s+tons?)\b/gi, unit: 't' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:km|kilometers?|kilometres?)\b/gi, unit: 'km' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:m3|m³|cubic\s+meters?|cubic\s+metres?)\b/gi, unit: 'm3' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:scm|standard\s+cubic\s+meters?)\b/gi, unit: 'scm' },
-  { regex: /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d+)?)\s*(?:nm3|normal\s+cubic\s+meters?)\b/gi, unit: 'nm3' },
+  // Handle both Indian format (1,25,430) and plain numbers (5000)
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:litres?|liters?|l\b|kl|ml)\b/gi, unit: 'l' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:kwh|kwhr|kwhs|units?)\b/gi, unit: 'kwh' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:mwh|megawatt\s+hours?)\b/gi, unit: 'mwh' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:gwh|gigawatt\s+hours?)\b/gi, unit: 'gwh' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:kg|kilograms?)\b/gi, unit: 'kg' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:tonnes?|t|mt|metric\s+tons?)\b/gi, unit: 't' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:km|kilometers?|kilometres?)\b/gi, unit: 'km' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:m3|m³|cubic\s+meters?|cubic\s+metres?)\b/gi, unit: 'm3' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:scm|standard\s+cubic\s+meters?)\b/gi, unit: 'scm' },
+  { regex: /(?<!\d)(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:nm3|normal\s+cubic\s+meters?)\b/gi, unit: 'nm3' },
 ];
 
 function normalizeText(text: string): string {
@@ -197,6 +203,8 @@ function normalizeText(text: string): string {
 }
 
 function parseIndianNumber(str: string): number | null {
+  // Handle Indian number format: 1,25,430 = 125430 (1 lakh 25 thousand 430)
+  // Also handles standard format: 125,430 = 125430
   const cleaned = str.replace(/[,\s]/g, '');
   const num = parseFloat(cleaned);
   return isNaN(num) ? null : num;
@@ -321,7 +329,20 @@ function extractFacility(text: string): { facility?: string; confidence: number 
     let match;
     while ((match = pattern.exec(text)) !== null) {
       if (match[1]) {
-        return { facility: match[1].trim(), confidence: 0.7 };
+        const facilityName = match[1].trim();
+        // Check if the match includes a facility type suffix
+        const fullMatch = match[0].toLowerCase();
+        let facilityType = '';
+        if (fullMatch.includes('plant')) facilityType = 'plant';
+        else if (fullMatch.includes('facility')) facilityType = 'facility';
+        else if (fullMatch.includes('factory')) facilityType = 'factory';
+        else if (fullMatch.includes('office')) facilityType = 'office';
+        else if (fullMatch.includes('site')) facilityType = 'site';
+        
+        return { 
+          facility: facilityType ? `${facilityName} ${facilityType}` : facilityName, 
+          confidence: 0.7 
+        };
       }
     }
   }
@@ -373,6 +394,9 @@ export async function parseNaturalLanguage(
         keyword,
       });
     }
+  }
+  
+  if (matchedActivities.length === 0) {
   }
 
   // Sort by confidence

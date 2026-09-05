@@ -1,0 +1,15 @@
+Indian Oil Corporation Ltd
+Invoice No: IOCL/2026/001234
+Date: 15/08/2026
+GSTIN: 27AAACI1681G1ZJ
+State: Maharashtra (27)
+
+Product: Diesel (HSD)
+Quantity: 2,400 L
+Rate: Rs 89.50/L
+Amount: Rs 2,14,800
+CGST (9%): Rs 19,332
+SGST (9%): Rs 19,332
+Total: Rs 2,53,464
+
+Vehicle No: MH12AB1234

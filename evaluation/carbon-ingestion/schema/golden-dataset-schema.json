@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Carbon Ingestion Golden Dataset Schema",
+  "version": "1.0.0",
+  "description": "Schema for golden dataset fixtures used to evaluate carbon ingestion accuracy",
+  "type": "object",
+  "properties": {
+    "datasetVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "modelVersion": { "type": "string" },
+    "promptVersion": { "type": "string" },
+    "parserVersion": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "fixtures": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/fixture" }
+    }
+  },
+  "required": ["datasetVersion", "modelVersion", "promptVersion", "parserVersion", "createdAt", "fixtures"],
+  "definitions": {
+    "fixture": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string", "enum": ["electricity", "fuel", "invoice", "freight", "waste", "travel", "production", "utility", "spreadsheet", "natural-language", "multilingual", "ambiguous", "adversarial"] },
+        "sourceFormat": { "type": "string", "enum": ["pdf-text", "image-ocr", "csv", "xlsx", "natural-language", "json"] },
+        "language": { "type": "string", "default": "en" },
+        "input": { "type": "string" },
+        "expected": { "$ref": "#/definitions/expectedOutput" },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "difficulty": { "type": "string", "enum": ["easy", "medium", "hard", "adversarial"] },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "notes": { "type": "string" }
+          }
+        }
+      },
+      "required": ["id", "category", "sourceFormat", "input", "expected"]
+    },
+    "expectedOutput": {
+      "type": "object",
+      "properties": {
+        "documentType": { "type": "string" },
+        "activities": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/expectedActivity" }
+        },
+        "confidence": {
+          "type": "object",
+          "properties": {
+            "overall": { "type": "number", "minimum": 0, "maximum": 1 },
+            "band": { "type": "string", "enum": ["AUTO_APPROVE", "HIGH_CONFIDENCE", "REVIEW_RECOMMENDED", "MANUAL_REVIEW_REQUIRED", "REJECT"] }
+          }
+        },
+        "shouldRouteToReview": { "type": "boolean" },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["documentType", "activities"]
+    },
+    "expectedActivity": {
+      "type": "object",
+      "properties": {
+        "activityType": { "type": "string" },
+        "quantity": { "type": ["number", "null"] },
+        "unit": { "type": ["string", "null"] },
+        "activityDate": { "type": ["string", "null"], "format": "date" },
+        "period": { "type": ["object", "null"] },
+        "facilityReference": { "type": ["string", "null"] },
+        "geography": { "type": ["string", "null"] },
+        "region": { "type": ["string", "null"] },
+        "city": { "type": ["string", "null"] },
+        "scope": { "type": ["integer", "null"], "minimum": 1, "maximum": 3 },
+        "category": { "type": ["string", "null"] },
+        "supplier": { "type": ["string", "null"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "quantitySpan": { "type": ["string", "null"] },
+            "unitSpan": { "type": ["string", "null"] },
+            "dateSpan": { "type": ["string", "null"] },
+            "activitySpan": { "type": ["string", "null"] },
+            "facilitySpan": { "type": ["string", "null"] },
+            "supplierSpan": { "type": ["string", "null"] }
+          }
+        }
+      },
+      "required": ["activityType"]
+    }
+  }
+}

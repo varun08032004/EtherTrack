@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 500,
+      "unit": null,
+      "activityDate": null,
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": null,
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.45,
+      "evidence": {
+        "quantitySpan": "500",
+        "unitSpan": null,
+        "dateSpan": null,
+        "activitySpan": "Diesel Consumption",
+        "facilitySpan": null,
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.45, "band": "MANUAL_REVIEW_REQUIRED" },
+  "shouldRouteToReview": true,
+  "warnings": ["Missing unit", "Missing date", "Missing facility", "Missing supplier"]
+}

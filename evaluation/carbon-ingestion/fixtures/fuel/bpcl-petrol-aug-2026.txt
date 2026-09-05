@@ -1,0 +1,13 @@
+Bharat Petroleum Corporation Ltd
+Invoice No: BPCL/2026/005678
+Date: 20/08/2026
+GSTIN: 29AAACB1234B1ZK
+State: Karnataka (29)
+
+Product: Petrol (MS)
+Quantity: 1,500 L
+Rate: Rs 102.30/L
+Amount: Rs 1,53,450
+CGST (9%): Rs 13,810.50
+SGST (9%): Rs 13,810.50
+Total: Rs 1,81,071

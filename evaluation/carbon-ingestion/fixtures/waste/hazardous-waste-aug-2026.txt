@@ -1,0 +1,17 @@
+EcoWaste Management Ltd
+Invoice No: EWML/2026/004455
+Date: 22/08/2026
+GSTIN: 27AAACE1234F1ZO
+State: Maharashtra (27)
+
+Client: XYZ Chemicals Ltd
+Waste Type: Hazardous Waste (Spent Solvent)
+Quantity: 2,500 KG
+Disposal Method: Incineration
+Rate: Rs 45/KG
+Amount: Rs 1,12,500
+CGST (9%): Rs 10,125
+SGST (9%): Rs 10,125
+Total: Rs 1,32,750
+
+Manifest No: MW/2026/008899

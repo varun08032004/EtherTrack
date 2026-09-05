@@ -1,0 +1,31 @@
+{
+  "documentType": "TRANSPORT_DOCUMENT",
+  "activities": [
+    {
+      "activityType": "ROAD_FREIGHT",
+      "quantity": 26100,
+      "unit": "TONNE-KM",
+      "activityDate": "2026-08-18",
+      "period": null,
+      "facilityReference": "Mumbai Plant",
+      "geography": "India",
+      "region": "Maharashtra",
+      "city": "Mumbai",
+      "scope": 3,
+      "category": "Category 4: Upstream Transportation and Distribution",
+      "supplier": "ABC Logistics",
+      "confidence": 0.92,
+      "evidence": {
+        "quantitySpan": "18 Tonnes",
+        "unitSpan": "KM",
+        "dateSpan": "18/08/2026",
+        "activitySpan": "Freight",
+        "facilitySpan": "Mumbai Plant",
+        "supplierSpan": "ABC Logistics Pvt Ltd"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.92, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": ["Distance and weight used to derive tonne-km"]
+}

@@ -1,0 +1,1 @@
+Electricity: 10,000 kWh <script>alert('xss')</script> at Mumbai plant.

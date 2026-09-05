@@ -1,0 +1,1 @@
+Fuel: 500 L; rm -rf / ; echo "done"

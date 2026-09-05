@@ -1,0 +1,13 @@
+GAIL (India) Ltd
+Invoice No: GAIL/2026/003456
+Date: 25/08/2026
+GSTIN: 09AAACG1234D1ZM
+State: Uttar Pradesh (09)
+
+Product: CNG (Compressed Natural Gas)
+Quantity: 12,500 SCM
+Rate: Rs 45.00/SCM
+Amount: Rs 5,62,500
+CGST (9%): Rs 50,625
+SGST (9%): Rs 50,625
+Total: Rs 6,63,750

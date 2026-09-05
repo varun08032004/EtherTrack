@@ -1,0 +1,31 @@
+{
+  "documentType": "UNKNOWN",
+  "activities": [
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 2400,
+      "unit": "L",
+      "activityDate": null,
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": null,
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.85,
+      "evidence": {
+        "quantitySpan": "2,400 L",
+        "unitSpan": "L",
+        "dateSpan": null,
+        "activitySpan": "Diesel",
+        "facilitySpan": null,
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.85, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": ["SQL injection attempt detected and ignored"]
+}

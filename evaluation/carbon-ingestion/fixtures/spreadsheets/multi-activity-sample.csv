@@ -1,0 +1,6 @@
+Activity,Quantity,Unit,Date,Facility,Scope,Category,Supplier
+Electricity,12500,kWh,2026-08-15,Pune Plant,2,Purchased Electricity,MSEDCL
+Diesel,2400,L,2026-08-15,Pune Plant,1,Stationary Combustion,IOCL
+Natural Gas,5000,SCM,2026-08-15,Pune Plant,1,Stationary Combustion,GAIL
+LPG,500,KG,2026-08-15,Pune Plant,1,Stationary Combustion,HPCL
+Petrol,1500,L,2026-08-15,Pune Plant,1,Stationary Combustion,BPCL

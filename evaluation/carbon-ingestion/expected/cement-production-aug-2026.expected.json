@@ -1,0 +1,146 @@
+{
+  "documentType": "PRODUCTION_REPORT",
+  "activities": [
+    {
+      "activityType": "CEMENT_PRODUCTION",
+      "quantity": 52000,
+      "unit": "TONNE",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Gujarat Cement Works",
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 1,
+      "category": "Process Emissions",
+      "supplier": "UltraTech Cement",
+      "confidence": 0.94,
+      "evidence": {
+        "quantitySpan": "52,000 Tonnes",
+        "unitSpan": "Tonnes",
+        "dateSpan": "August 2026",
+        "activitySpan": "Cement Production",
+        "facilitySpan": "Gujarat Cement Works",
+        "supplierSpan": "UltraTech Cement Ltd"
+      }
+    },
+    {
+      "activityType": "COAL_COMBUSTION",
+      "quantity": 8500,
+      "unit": "TONNE",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Gujarat Cement Works",
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.92,
+      "evidence": {
+        "quantitySpan": "8,500 Tonnes",
+        "unitSpan": "Tonnes",
+        "dateSpan": "August 2026",
+        "activitySpan": "Coal Consumption",
+        "facilitySpan": "Gujarat Cement Works",
+        "supplierSpan": null
+      }
+    },
+    {
+      "activityType": "PETCOKE_COMBUSTION",
+      "quantity": 3200,
+      "unit": "TONNE",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Gujarat Cement Works",
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.90,
+      "evidence": {
+        "quantitySpan": "3,200 Tonnes",
+        "unitSpan": "Tonnes",
+        "dateSpan": "August 2026",
+        "activitySpan": "Pet Coke Consumption",
+        "facilitySpan": "Gujarat Cement Works",
+        "supplierSpan": null
+      }
+    },
+    {
+      "activityType": "BIOMASS_COMBUSTION",
+      "quantity": 1800,
+      "unit": "TONNE",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Gujarat Cement Works",
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.88,
+      "evidence": {
+        "quantitySpan": "1,800 Tonnes",
+        "unitSpan": "Tonnes",
+        "dateSpan": "August 2026",
+        "activitySpan": "Alternative Fuel (Biomass)",
+        "facilitySpan": "Gujarat Cement Works",
+        "supplierSpan": null
+      }
+    },
+    {
+      "activityType": "GRID_ELECTRICITY",
+      "quantity": 38000,
+      "unit": "MWH",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Gujarat Cement Works",
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 2,
+      "category": "Purchased Electricity",
+      "supplier": null,
+      "confidence": 0.93,
+      "evidence": {
+        "quantitySpan": "38,000 MWh",
+        "unitSpan": "MWh",
+        "dateSpan": "August 2026",
+        "activitySpan": "Electricity Consumption",
+        "facilitySpan": "Gujarat Cement Works",
+        "supplierSpan": null
+      }
+    },
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 12000,
+      "unit": "L",
+      "activityDate": "2026-08-31",
+      "period": { "start": "2026-08-01", "end": "2026-08-31" },
+      "facilityReference": "Gujarat Cement Works",
+      "geography": "India",
+      "region": "Gujarat",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": null,
+      "confidence": 0.91,
+      "evidence": {
+        "quantitySpan": "12,000 L",
+        "unitSpan": "L",
+        "dateSpan": "August 2026",
+        "activitySpan": "Diesel Consumption",
+        "facilitySpan": "Gujarat Cement Works",
+        "supplierSpan": null
+      }
+    }
+  ],
+  "confidence": { "overall": 0.91, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

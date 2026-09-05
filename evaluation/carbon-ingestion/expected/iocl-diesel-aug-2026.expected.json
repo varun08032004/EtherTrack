@@ -1,0 +1,31 @@
+{
+  "documentType": "FUEL_INVOICE",
+  "activities": [
+    {
+      "activityType": "DIESEL_COMBUSTION",
+      "quantity": 2400,
+      "unit": "L",
+      "activityDate": "2026-08-15",
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Maharashtra",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "IOCL",
+      "confidence": 0.96,
+      "evidence": {
+        "quantitySpan": "2,400 L",
+        "unitSpan": "L",
+        "dateSpan": "15/08/2026",
+        "activitySpan": "Diesel (HSD)",
+        "facilitySpan": null,
+        "supplierSpan": "Indian Oil Corporation Ltd"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.96, "band": "AUTO_APPROVE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

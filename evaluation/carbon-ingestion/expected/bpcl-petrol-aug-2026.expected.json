@@ -1,0 +1,31 @@
+{
+  "documentType": "FUEL_INVOICE",
+  "activities": [
+    {
+      "activityType": "PETROL_COMBUSTION",
+      "quantity": 1500,
+      "unit": "L",
+      "activityDate": "2026-08-20",
+      "period": null,
+      "facilityReference": null,
+      "geography": "India",
+      "region": "Karnataka",
+      "city": null,
+      "scope": 1,
+      "category": "Stationary Combustion",
+      "supplier": "BPCL",
+      "confidence": 0.95,
+      "evidence": {
+        "quantitySpan": "1,500 L",
+        "unitSpan": "L",
+        "dateSpan": "20/08/2026",
+        "activitySpan": "Petrol (MS)",
+        "facilitySpan": null,
+        "supplierSpan": "Bharat Petroleum Corporation Ltd"
+      }
+    }
+  ],
+  "confidence": { "overall": 0.95, "band": "HIGH_CONFIDENCE" },
+  "shouldRouteToReview": false,
+  "warnings": []
+}

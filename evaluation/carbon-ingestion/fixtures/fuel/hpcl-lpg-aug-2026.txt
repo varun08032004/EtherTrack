@@ -1,0 +1,13 @@
+Hindustan Petroleum Corporation Ltd
+Invoice No: HPCL/2026/009012
+Date: 10/08/2026
+GSTIN: 24AAACH1234C1ZL
+State: Gujarat (24)
+
+Product: LPG (Domestic/Commercial)
+Quantity: 500 KG
+Rate: Rs 85.00/KG
+Amount: Rs 42,500
+CGST (9%): Rs 3,825
+SGST (9%): Rs 3,825
+Total: Rs 50,150

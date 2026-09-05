@@ -1,0 +1,13 @@
+UltraTech Cement Ltd
+Production Report
+Plant: Gujarat Cement Works
+Month: August 2026
+GSTIN: 24AAACU1234H1ZQ
+
+Clinker Production: 45,000 Tonnes
+Cement Production: 52,000 Tonnes
+Coal Consumption: 8,500 Tonnes
+Pet Coke Consumption: 3,200 Tonnes
+Alternative Fuel (Biomass): 1,800 Tonnes
+Electricity Consumption: 38,000 MWh
+Diesel Consumption: 12,000 L
