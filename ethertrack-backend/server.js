@@ -306,11 +306,13 @@ app.use(cors({
   origin: (origin, cb) => {
     if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
     console.warn(`[CORS] Blocked origin: ${origin}`);
-    cb(new Error(`CORS blocked: ${origin}`));
+    cb(null, false);
   },
   credentials    : true,
   methods        : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders : ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key', 'X-Service-Token'],
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
 }));
 
 if (Sentry?.Handlers) app.use(Sentry.Handlers.requestHandler());
