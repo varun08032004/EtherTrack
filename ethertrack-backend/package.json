@@ -5,7 +5,7 @@
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "tsx server.js",
     "dev": "nodemon server.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
@@ -89,6 +89,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.5",
     "@types/supertest": "^7.2.1",
     "@types/xlsx": "^0.0.35",
     "jest": "^30.4.2",

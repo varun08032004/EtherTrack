@@ -9,9 +9,11 @@
 //
 // NEW STRUCTURE (2026-10-12):
 // - ALL 4 TIERS: Annual ONLY (no monthly)
-// - Each tier has: annual_paise (base price), platform_fee_bps (editable fee)
-// - Free: ₹0 base, platform_fee_bps editable
-// - Starter/Growth/Corporate: base price + platform_fee_bps from etpl_ops
+// - Each tier has: annual_paise (base price), buyer_fee_bps, seller_fee_bps
+// - Free: ₹0 base, buyer: 200bps (2%), seller: 0bps
+// - Starter: base price + buyer: 100bps (1%), seller: 100bps (1%)
+// - Growth: base price + buyer: 75bps (0.75%), seller: 75bps (0.75%)
+// - Corporate: base price + buyer: 50bps (0.5%), seller: 50bps (0.5%)
 
 const { safeQuery: query } = require('../db/pool');
 
@@ -20,14 +22,18 @@ const { safeQuery: query } = require('../db/pool');
 // push), so a short cache is a fine tradeoff. Cleared automatically on
 // expiry; also bypassed entirely by clearPricingCache() right after an ERP
 // push so the new price is visible immediately rather than up to 60s late.
-let cache = null;       // Map<"plan:cycle", {annual_paise, platform_fee_bps}>
+let cache = null;       // Map<"plan:cycle", {annual_paise, buyer_fee_bps, seller_fee_bps}>
 let cacheAt = 0;
 const CACHE_MS = 60 * 1000;
 
 async function loadPrices() {
-  const { rows } = await query(`SELECT plan, cycle, annual_paise, platform_fee_bps FROM plan_prices`);
+  const { rows } = await query(`SELECT plan, cycle, annual_paise, buyer_fee_bps, seller_fee_bps FROM plan_prices`);
   const map = new Map();
-  for (const r of rows) map.set(`${r.plan}:${r.cycle}`, { annual_paise: Number(r.annual_paise), platform_fee_bps: Number(r.platform_fee_bps) });
+  for (const r of rows) map.set(`${r.plan}:${r.cycle}`, { 
+    annual_paise: Number(r.annual_paise), 
+    buyer_fee_bps: Number(r.buyer_fee_bps), 
+    seller_fee_bps: Number(r.seller_fee_bps) 
+  });
   return map;
 }
 
@@ -68,8 +74,8 @@ async function getEffectivePricePaise(plan, cycle, PLAN_CONFIG) {
   return cfg.annual_paise;
 }
 
-// getEffectivePlatformFeeBps(plan, cycle, PLAN_CONFIG) — returns platform fee in bps
-async function getEffectivePlatformFeeBps(plan, cycle, PLAN_CONFIG) {
+// getEffectiveBuyerFeeBps(plan, cycle, PLAN_CONFIG) — returns buyer platform fee in bps
+async function getEffectiveBuyerFeeBps(plan, cycle, PLAN_CONFIG) {
   const cfg = PLAN_CONFIG[plan];
   if (!cfg) return null;
 
@@ -77,13 +83,27 @@ async function getEffectivePlatformFeeBps(plan, cycle, PLAN_CONFIG) {
 
   const overrides = await getOverridesMap();
   const override = overrides.get(`${plan}:${cycle}`);
-  if (override !== undefined) return override.platform_fee_bps;
+  if (override !== undefined) return override.buyer_fee_bps;
 
-  return cfg.platform_fee_bps;
+  return cfg.buyer_fee_bps;
+}
+
+// getEffectiveSellerFeeBps(plan, cycle, PLAN_CONFIG) — returns seller platform fee in bps
+async function getEffectiveSellerFeeBps(plan, cycle, PLAN_CONFIG) {
+  const cfg = PLAN_CONFIG[plan];
+  if (!cfg) return null;
+
+  if (cycle === 'monthly') return null;
+
+  const overrides = await getOverridesMap();
+  const override = overrides.get(`${plan}:${cycle}`);
+  if (override !== undefined) return override.seller_fee_bps;
+
+  return cfg.seller_fee_bps;
 }
 
 // getAllEffectivePrices(PLAN_CONFIG) — used by GET /api/subscription/prices
-// Returns: { free: {annual: 0, platform_fee_bps: 150}, starter: {annual, platform_fee_bps}, growth: {annual, platform_fee_bps}, corporate: {annual, platform_fee_bps, isStartingFrom: true} }
+// Returns: { free: {annual: 0, buyer_fee_bps: 200, seller_fee_bps: 0}, ... }
 async function getAllEffectivePrices(PLAN_CONFIG) {
   const overrides = await getOverridesMap();
   const out = {};
@@ -91,7 +111,8 @@ async function getAllEffectivePrices(PLAN_CONFIG) {
     const annualOverride = overrides.get(`${key}:annual`);
     out[key] = {
       annual: annualOverride !== undefined ? annualOverride.annual_paise / 100 : (cfg.annual_paise || 0) / 100,
-      platform_fee_bps: annualOverride !== undefined ? annualOverride.platform_fee_bps : (cfg.platform_fee_bps || 0),
+      buyer_fee_bps: annualOverride !== undefined ? annualOverride.buyer_fee_bps : (cfg.buyer_fee_bps || 0),
+      seller_fee_bps: annualOverride !== undefined ? annualOverride.seller_fee_bps : (cfg.seller_fee_bps || 0),
       isStartingFrom: key === 'corporate',
     };
   }
@@ -100,8 +121,8 @@ async function getAllEffectivePrices(PLAN_CONFIG) {
 
 // setPrice — called by routes/opsIntegrationPricing.js when the ERP pushes
 // an update. Upserts and immediately busts the cache.
-// Accepts both annual_paise and platform_fee_bps
-async function setPrice(plan, cycle, annualPaise, { platformFeeBps = null, updatedBy = null, updatedFrom = 'erp' } = {}) {
+// Accepts both annual_paise and separate buyer/seller fee bps
+async function setPrice(plan, cycle, annualPaise, { buyerFeeBps = null, sellerFeeBps = null, updatedBy = null, updatedFrom = 'erp' } = {}) {
   // Validate plan/cycle combination - ALL tiers annual only
   const validCombinations = {
     free: ['annual'],
@@ -114,28 +135,35 @@ async function setPrice(plan, cycle, annualPaise, { platformFeeBps = null, updat
     throw new Error(`Invalid plan/cycle combination: ${plan}/${cycle}. Valid: annual only for all tiers.`);
   }
 
-  const feeBps = platformFeeBps !== null ? platformFeeBps : 0;
+  const buyerFeeBps = buyerFeeBps !== null ? buyerFeeBps : 0;
+  const sellerFeeBps = sellerFeeBps !== null ? sellerFeeBps : 0;
 
   await query(
-    `INSERT INTO plan_prices (plan, cycle, annual_paise, platform_fee_bps, updated_by, updated_from, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,NOW())
+    `INSERT INTO plan_prices (plan, cycle, annual_paise, buyer_fee_bps, seller_fee_bps, updated_by, updated_from, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
      ON CONFLICT (plan, cycle) DO UPDATE SET
        annual_paise = EXCLUDED.annual_paise,
-       platform_fee_bps = EXCLUDED.platform_fee_bps,
+       buyer_fee_bps = EXCLUDED.buyer_fee_bps,
+       seller_fee_bps = EXCLUDED.seller_fee_bps,
        updated_by = EXCLUDED.updated_by,
        updated_from = EXCLUDED.updated_from,
        updated_at = NOW()`,
-    [plan, cycle, annualPaise, feeBps, updatedBy, updatedFrom]
+    [plan, cycle, annualPaise, buyerFeeBps, sellerFeeBps, updatedBy, updatedFrom]
   );
   clearPricingCache();
 }
 
 async function listPrices() {
-  const { rows } = await query(`SELECT plan, cycle, annual_paise, platform_fee_bps, updated_by, updated_from, updated_at FROM plan_prices ORDER BY plan, cycle`);
+  const { rows } = await query(`SELECT plan, cycle, annual_paise, buyer_fee_bps, seller_fee_bps, updated_by, updated_from, updated_at FROM plan_prices ORDER BY plan, cycle`);
   return rows;
 }
 
 module.exports = {
-  getEffectivePricePaise, getEffectivePlatformFeeBps, getAllEffectivePrices,
-  setPrice, listPrices, clearPricingCache,
+  getEffectivePricePaise, 
+  getEffectiveBuyerFeeBps, 
+  getEffectiveSellerFeeBps, 
+  getAllEffectivePrices,
+  setPrice, 
+  listPrices, 
+  clearPricingCache,
 };

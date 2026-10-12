@@ -4,6 +4,10 @@
 import { safeQuery as query, withTransaction } from '../../../db/pool.js';
 import { v4 as uuidv4 } from 'uuid';
 
+// Use require for CommonJS modules at runtime
+const { getEffectiveBuyerFeeBps, getEffectiveSellerFeeBps } = require('../../services/pricing.js');
+const { PLAN_CONFIG } = require('../../routes/subscription.js');
+
 declare const process: {
   env: {
     COMPANY_USER_ID: string;
@@ -348,9 +352,9 @@ export class OrderBookService {
         const sellerPlan = seller?.subscription_plan || 'free';
         const sellerCycle = seller?.subscription_cycle || 'annual';
 
-        // Get dynamic platform fees from plan_prices table (includes GST in platform_fee_bps)
-        const buyerFeeBps = await this.getPlatformFeeBps(buyerPlan, buyerCycle);
-        const sellerFeeBps = await this.getPlatformFeeBps(sellerPlan, sellerCycle);
+        // Get dynamic platform fees from pricing service (separate buyer/seller fees)
+        const buyerFeeBps = await getEffectiveBuyerFeeBps(buyerPlan, buyerCycle, PLAN_CONFIG);
+        const sellerFeeBps = await getEffectiveSellerFeeBps(sellerPlan, sellerCycle, PLAN_CONFIG);
 
         // Calculate fees (platform fee includes 18% GST)
         const buyer_fee_inr = Math.round(total_price_inr * buyerFeeBps / 10000);
@@ -425,32 +429,6 @@ export class OrderBookService {
         });
 
         return { trade_id: uuidv4(), total_price_inr, buyer_fee_inr, seller_fee_inr };
-    }
-
-    /**
-     * Get platform fee in bps for a given plan and cycle
-     * Fetches from plan_prices table via pricing service logic
-     */
-    static async getPlatformFeeBps(plan: string, cycle: string): Promise<number> {
-        try {
-            const { rows } = await query(
-                `SELECT platform_fee_bps FROM plan_prices WHERE plan = $1 AND cycle = $2`,
-                [plan, cycle]
-            );
-            if (rows.length > 0 && rows[0].platform_fee_bps !== null) {
-                return rows[0].platform_fee_bps;
-            }
-        } catch (e: unknown) {
-            console.warn('[getPlatformFeeBps] Failed to fetch platform fee, using default:', e instanceof Error ? e.message : String(e));
-        }
-        // Default fees based on tier
-        const defaults: Record<string, number> = {
-            free: 150,
-            starter: 100,
-            growth: 75,
-            corporate: 50,
-        };
-        return defaults[plan] || 150;
     }
 
     /**
