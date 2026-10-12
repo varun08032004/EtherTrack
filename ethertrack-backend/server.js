@@ -475,11 +475,7 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 
-const ALLOWED_ORIGINS = [
-  'http://localhost:3000',
-  app.use(cookieParser(process.env.COOKIE_SECRET));
-
-app.use('/api/wallet/webhook',                express.raw({ type: 'application/json' }));
+app.use(cookieParser(process.env.COOKIE_SECRET));
 app.use('/api/subscription/webhook/razorpay', express.raw({ type: 'application/json' }));
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
