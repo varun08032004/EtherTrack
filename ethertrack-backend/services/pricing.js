@@ -135,8 +135,8 @@ async function setPrice(plan, cycle, annualPaise, { buyerFeeBps = null, sellerFe
     throw new Error(`Invalid plan/cycle combination: ${plan}/${cycle}. Valid: annual only for all tiers.`);
   }
 
-  const buyerFeeBps = buyerFeeBps !== null ? buyerFeeBps : 0;
-  const sellerFeeBps = sellerFeeBps !== null ? sellerFeeBps : 0;
+  const buyerFee = buyerFeeBps !== null ? buyerFeeBps : 0;
+  const sellerFee = sellerFeeBps !== null ? sellerFeeBps : 0;
 
   await query(
     `INSERT INTO plan_prices (plan, cycle, annual_paise, buyer_fee_bps, seller_fee_bps, updated_by, updated_from, updated_at)
@@ -148,7 +148,7 @@ async function setPrice(plan, cycle, annualPaise, { buyerFeeBps = null, sellerFe
        updated_by = EXCLUDED.updated_by,
        updated_from = EXCLUDED.updated_from,
        updated_at = NOW()`,
-    [plan, cycle, annualPaise, buyerFeeBps, sellerFeeBps, updatedBy, updatedFrom]
+    [plan, cycle, annualPaise, buyerFee, sellerFee, updatedBy, updatedFrom]
   );
   clearPricingCache();
 }
