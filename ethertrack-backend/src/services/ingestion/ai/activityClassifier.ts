@@ -812,37 +812,96 @@ export async function classifyActivities(
       }
     }
 
-    if (bestMatch && bestMatch.score > 0.3) {
+    // ACTIVITY CLASSIFICATION HARDENING: Stricter confidence thresholds
+    const HIGH_CONFIDENCE_THRESHOLD = 0.75;  // Only classify with high confidence
+    const AMBIGUITY_THRESHOLD = 0.15;        // Ambiguity if top-2 within 0.15
+    const MINIMUM_CLASSIFICATION_THRESHOLD = 0.4;  // Below this = REVIEW_REQUIRED
+
+    if (bestMatch && bestMatch.score > HIGH_CONFIDENCE_THRESHOLD) {
+      // Check for ambiguity
+      let secondBestScore = 0;
+      for (const canonical of ACTIVITY_TAXONOMY) {
+        if (canonical.code === bestMatch.activity.code) continue;
+        const { score } = calculateMatchScore(text, canonical, undefined, unit, supplier);
+        if (score > secondBestScore) {
+          secondBestScore = score;
+        }
+      }
+
+      const isAmbiguous = (bestMatch.score - secondBestScore) < AMBIGUITY_THRESHOLD;
+
+      if (isAmbiguous) {
+        // Ambiguous - route to review
+        activity.classification = {
+          activityType: 'AMBIGUOUS_ACTIVITY',
+          scope: activity.reconstructedActivity.fields.scope?.value as 1 | 2 | 3 || 1,
+          category: 'Ambiguous',
+          confidence: bestMatch.score,
+          alternatives: getAlternatives(bestMatch.activity, ACTIVITY_TAXONOMY, text, unit, supplier).slice(0, 3),
+          ambiguityReason: `Top-2 activities within ${AMBIGUITY_THRESHOLD} confidence (${bestMatch.score.toFixed(2)} vs ${secondBestScore.toFixed(2)})`
+        };
+
+        activity.reconstructedActivity.fields.activityType = {
+          value: 'AMBIGUOUS_ACTIVITY',
+          confidence: bestMatch.score,
+          source: { rawText: text.substring(0, 500), extractionMethod: 'AI' },
+          extractionMethod: 'AI',
+          normalized: true,
+          normalizationDetails: `Ambiguous: ${bestMatch.activity.code} vs alternatives`,
+        };
+      } else {
+        // High confidence classification
+        activity.classification = {
+          activityType: bestMatch.activity.code,
+          scope: bestMatch.activity.scope,
+          category: bestMatch.activity.category,
+          confidence: bestMatch.score,
+          alternatives: getAlternatives(bestMatch.activity, ACTIVITY_TAXONOMY, text, unit, supplier).slice(0, 3),
+        };
+
+        // Update activity type in reconstructed fields
+        activity.reconstructedActivity.fields.activityType = {
+          value: bestMatch.activity.code,
+          confidence: bestMatch.score,
+          source: { rawText: text.substring(0, 500), extractionMethod: 'AI' },
+          extractionMethod: 'AI',
+          normalized: true,
+          normalizationDetails: `Classified as ${bestMatch.activity.code} (${bestMatch.signals.join(', ')})`,
+        };
+      }
+    } else if (bestMatch && bestMatch.score >= MINIMUM_CLASSIFICATION_THRESHOLD) {
+      // Medium confidence - route to review
       activity.classification = {
         activityType: bestMatch.activity.code,
         scope: bestMatch.activity.scope,
         category: bestMatch.activity.category,
         confidence: bestMatch.score,
         alternatives: getAlternatives(bestMatch.activity, ACTIVITY_TAXONOMY, text, unit, supplier).slice(0, 3),
+        reviewReason: `Medium confidence (${bestMatch.score.toFixed(2)}) - below high confidence threshold`
       };
 
-      // Update activity type in reconstructed fields
       activity.reconstructedActivity.fields.activityType = {
         value: bestMatch.activity.code,
         confidence: bestMatch.score,
         source: { rawText: text.substring(0, 500), extractionMethod: 'AI' },
         extractionMethod: 'AI',
         normalized: true,
-        normalizationDetails: `Classified as ${bestMatch.activity.code} (${bestMatch.signals.join(', ')})`,
+        normalizationDetails: `Classified as ${bestMatch.activity.code} with medium confidence`,
       };
     } else {
-      // No confident match
+      // No confident match - route to review
       activity.classification = {
         activityType: 'UNKNOWN_ACTIVITY',
         scope: activity.reconstructedActivity.fields.scope?.value as 1 | 2 | 3 || 1,
         category: 'Unknown',
-        confidence: 0.1,
-        alternatives: [],
+        confidence: bestMatch?.score || 0.1,
+        alternatives: getAlternatives(bestMatch?.activity || ACTIVITY_TAXONOMY[0], ACTIVITY_TAXONOMY, text, unit, supplier).slice(0, 3),
+        reviewReason: `Low classification confidence (${(bestMatch?.score || 0).toFixed(2)}) - below minimum threshold`
       };
 
       activity.reconstructedActivity.fields.activityType = {
         value: 'UNKNOWN_ACTIVITY',
-        confidence: 0.1,
+        confidence: bestMatch?.score || 0.1,
         source: { rawText: text, extractionMethod: 'AI' },
         extractionMethod: 'AI',
         normalized: false,
@@ -924,6 +983,47 @@ export function validateActivityScopeCategory(
     expectedScope: activity.scope,
     expectedCategory: activity.category,
   };
+}
+
+/**
+ * ADVISORY CLASSIFICATION - Does NOT override model extraction
+ * Returns classifier predictions for comparison/review routing
+ */
+export async function classifyActivitiesAdvisory(
+  activities: AIExtractedActivity[],
+  context?: import('./types').AIExtractionContext
+): Promise<Array<{ activityId: string; predictedType: string; confidence: number; agreement: boolean }>> {
+  const predictions: Array<{ activityId: string; predictedType: string; confidence: number; agreement: boolean }> = [];
+
+  for (const activity of activities) {
+    const text = activity.documentProvenance.rawTextSnippet || '';
+    const unit = String(activity.reconstructedActivity.fields.unit?.value || '');
+    const supplier = String(activity.reconstructedActivity.fields.supplier?.value || '');
+    const modelPrediction = activity.classification.activityType;
+
+    let bestMatch: { activity: CanonicalActivity; score: number; signals: string[] } | null = null;
+
+    for (const canonical of ACTIVITY_TAXONOMY) {
+      const { score, matchedSignals } = calculateMatchScore(text, canonical, undefined, unit, supplier);
+
+      if (score > (bestMatch?.score || 0)) {
+        bestMatch = { activity: canonical, score, signals: matchedSignals };
+      }
+    }
+
+    const classifierPrediction = bestMatch?.activity.code || 'UNKNOWN_ACTIVITY';
+    const classifierConfidence = bestMatch?.score || 0;
+    const agreement = modelPrediction === classifierPrediction;
+
+    predictions.push({
+      activityId: activity.activityId,
+      predictedType: classifierPrediction,
+      confidence: classifierConfidence,
+      agreement,
+    });
+  }
+
+  return predictions;
 }
 
 export { calculateMatchScore };

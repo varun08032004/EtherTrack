@@ -3,7 +3,7 @@
 
 import { Router, Request, Response } from 'express';
 import { WhiteLabelSaaSService } from '../services/saas/whiteLabelSaaS.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../../middleware/auth';
 import { query } from '../db/pool.js';
 
 const router = Router();

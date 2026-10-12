@@ -154,6 +154,13 @@ export const apiFetch = async (path, options = {}, retry = true) => {
     }
   }
 
+  // Handle 403 (CSRF token invalid/expired) - clear CSRF cache and retry once
+  if (res.status === 403 && retry && !isAuthRoute) {
+    _csrfTokenMemory = ''; // Clear cached CSRF token
+    _csrfPromise = null;
+    return apiFetch(path, options, false);
+  }
+
   if (res.status === 404) return null;
 
   let data = {};
@@ -362,6 +369,11 @@ export const authAPI = {
   logout : async () => {
     try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
     tokenStorage.clear();
+    // Force clear httpOnly cookies client-side (backup)
+    ['et_access', 'et_refresh'].forEach(name => {
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/api/auth/refresh;`;
+    });
   },
   setup2FA       : ()                    => apiFetch('/api/auth/2fa/setup',        { method: 'POST' }),
   verifySetup2FA : (token)               => apiFetch('/api/auth/2fa/verify-setup', { method: 'POST', body: JSON.stringify({ token }) }),
@@ -812,12 +824,24 @@ export const notificationsAPI = {
 // SUPPORT
 // ══════════════════════════════════════════════════════════════════════════════
 export const supportAPI = {
-  raiseTicket    : (body) => apiFetch('/api/support/tickets',    { method: 'POST', body: JSON.stringify(body) }),
-  logFeedback    : (body) => apiFetch('/api/support/feedback',   { method: 'POST', body: JSON.stringify(body) }),
-  logUnanswered  : (body) => apiFetch('/api/support/unanswered', { method: 'POST', body: JSON.stringify(body) }),
-  getTickets     : (p = {})   => apiFetch(`/api/support/tickets${qs(p)}`),
-  updateTicket   : (id, body) => apiFetch(`/api/support/tickets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  getAnalytics   : ()         => apiFetch('/api/support/analytics'),
+  raiseTicket         : (body) => apiFetch('/api/support/tickets',              { method: 'POST', body: JSON.stringify(body) }),
+  raiseTicketWithContext : (body) => apiFetch('/api/support/tickets/with-context', { method: 'POST', body: JSON.stringify(body) }),
+  logFeedback         : (body) => apiFetch('/api/support/feedback',             { method: 'POST', body: JSON.stringify(body) }),
+  logUnanswered       : (body) => apiFetch('/api/support/unanswered',           { method: 'POST', body: JSON.stringify(body) }),
+  getTickets          : (p = {})   => apiFetch(`/api/support/tickets${qs(p)}`),
+  getTicket           : (id)     => apiFetch(`/api/support/tickets/${id}`),
+  updateTicket        : (id, body) => apiFetch(`/api/support/tickets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  addReply            : (id, body) => apiFetch(`/api/support/tickets/${id}/replies`, { method: 'POST', body: JSON.stringify(body) }),
+  uploadAttachment    : (id, body) => apiFetch(`/api/support/tickets/${id}/attachments`, { method: 'POST', body: JSON.stringify(body) }),
+  rateTicket          : (id, body) => apiFetch(`/api/support/tickets/${id}/satisfaction`, { method: 'PATCH', body: JSON.stringify(body) }),
+  getSlaConfig        : ()       => apiFetch('/api/support/sla-config'),
+  updateSlaConfig     : (priority, body) => apiFetch(`/api/support/sla-config/${priority}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  getKbSuggestions    : (query)  => apiFetch(`/api/support/kb-suggestions${qs({ query })}`),
+  getAnalytics        : ()       => apiFetch('/api/support/analytics'),
+  getTicketSentiment  : (id)     => apiFetch(`/api/support/tickets/${id}/sentiment`),
+  analyzeSentiment    : (text)   => apiFetch('/api/support/sentiment', { method: 'POST', body: JSON.stringify({ text }) }),
+  getSentimentStats   : (days)   => apiFetch(`/api/support/sentiment/stats${qs({ days })}`),
+  getCustomerContext  : (id)     => apiFetch(`/api/support/tickets/${id}/customer-context`),
 };
 
 export default apiFetch;

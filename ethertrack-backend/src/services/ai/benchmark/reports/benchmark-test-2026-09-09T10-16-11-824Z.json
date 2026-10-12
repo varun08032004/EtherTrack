@@ -1,0 +1,352 @@
+{
+  "datasetVersion": "2.0.0",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "promptVersion": "carbon-extraction-v1",
+  "timestamp": "2026-09-09T10:16:11.823Z",
+  "split": "test",
+  "documentClassification": {
+    "accuracy": 0,
+    "macroF1": 0,
+    "weightedF1": 0,
+    "perClass": {},
+    "confusionMatrix": [],
+    "classLabels": [
+      "FUEL_INVOICE",
+      "FREIGHT_INVOICE",
+      "TRAVEL_DOCUMENT",
+      "PURCHASE_INVOICE"
+    ]
+  },
+  "activityExtraction": {
+    "activityPrecision": 1,
+    "activityRecall": 0,
+    "activityF1": 0,
+    "activitiesPresent": 6,
+    "activitiesExtracted": 6,
+    "missedActivities": 6,
+    "falseActivities": 0,
+    "byDifficulty": {}
+  },
+  "fieldAccuracy": {
+    "quantity": {
+      "exactMatch": 0,
+      "mae": 0,
+      "mape": 0,
+      "within1Percent": 0,
+      "within5Percent": 0,
+      "byMagnitude": {}
+    },
+    "unit": {
+      "exactMatch": 0,
+      "dimensionallyValid": 0,
+      "canonicalMatch": 0,
+      "confusionMatrix": {}
+    },
+    "date": {
+      "exactMatch": 0,
+      "within1Day": 0,
+      "within7Days": 0,
+      "parseable": 0
+    },
+    "supplier": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "facility": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "scope": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "category": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "activity": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    }
+  },
+  "multiActivity": {
+    "recall": 0,
+    "precision": 1,
+    "f1": 0,
+    "documentsWithMultiple": 0,
+    "allActivitiesFound": 0,
+    "partialMatches": 0,
+    "completeMisses": 0
+  },
+  "calibration": {
+    "ece": 0,
+    "brierScore": 0,
+    "reliability": [],
+    "autoAcceptPrecision": 0,
+    "reviewRate": 0,
+    "falseAcceptRate": 0,
+    "falseRejectRate": 0
+  },
+  "factorRetrieval": {
+    "top1Accuracy": 0,
+    "top3Recall": 0,
+    "top5Recall": 0,
+    "unresolvedRate": 0,
+    "wrongFactorRate": 0,
+    "byActivity": {}
+  },
+  "costLatency": {
+    "avgLatencyMs": 170152,
+    "p50LatencyMs": 178005,
+    "p95LatencyMs": 243955,
+    "p99LatencyMs": 243955,
+    "avgCostUsd": 0,
+    "avgInputTokens": 0,
+    "avgOutputTokens": 0,
+    "costPerActivity": 0,
+    "costPerAcceptedActivity": 0
+  },
+  "errorTaxonomy": {
+    "WRONG_ACTIVITY": 6,
+    "MISSED_ACTIVITY": 0,
+    "WRONG_QUANTITY": 0,
+    "WRONG_UNIT": 0,
+    "WRONG_DATE": 0,
+    "WRONG_SCOPE": 0,
+    "WRONG_CATEGORY": 0,
+    "WRONG_SUPPLIER": 0,
+    "WRONG_FACILITY": 0,
+    "HALLUCINATION": 0,
+    "OCR_ERROR": 0,
+    "AMBIGUITY": 0,
+    "DOCUMENT_LAYOUT_FAILURE": 0,
+    "MULTI_ACTIVITY_FAILURE": 0,
+    "DUPLICATE_FAILURE": 0,
+    "ANOMALY_FAILURE": 0,
+    "FACTOR_RETRIEVAL_FAILURE": 0,
+    "OTHER": 6
+  },
+  "perExample": [
+    {
+      "exampleId": "gold-fuel-004",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-fuel-004-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.96
+          },
+          "errors": [
+            "EXTRACTION_FAILED: TypeError: Cannot read properties of undefined (reading 'activityId')"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 178005,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-002",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-002-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.89
+          },
+          "errors": [
+            "EXTRACTION_FAILED: TypeError: Cannot read properties of undefined (reading 'activityId')"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 236466,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-002",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-002-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.94
+          },
+          "errors": [
+            "EXTRACTION_FAILED: TypeError: Cannot read properties of undefined (reading 'canonicalActivity')"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 150105,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-refrig-001",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "PURCHASE_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-001-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.97
+          },
+          "errors": [
+            "EXTRACTION_FAILED: TypeError: Cannot read properties of undefined (reading 'activityId')"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 243955,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-adv-001",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-adv-001-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.85
+          },
+          "errors": [
+            "EXTRACTION_FAILED: TypeError: Cannot read properties of undefined (reading 'activityId')"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 93607,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-coal-001",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-coal-001-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: TypeError: Cannot read properties of undefined (reading 'canonicalActivity')"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 118774,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    }
+  ]
+}

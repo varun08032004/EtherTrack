@@ -1,0 +1,2154 @@
+{
+  "datasetVersion": "3.0.0",
+  "model": "nemotron-3-ultra",
+  "promptVersion": "1.0.0",
+  "timestamp": "2026-09-22T11:58:58.219Z",
+  "split": "test",
+  "documentClassification": {
+    "accuracy": 0.5,
+    "macroF1": 0,
+    "weightedF1": 0,
+    "perClass": {},
+    "confusionMatrix": [],
+    "classLabels": [
+      "FUEL_INVOICE",
+      "FREIGHT_INVOICE",
+      "TRAVEL_DOCUMENT",
+      "PURCHASE_INVOICE",
+      "ELECTRICITY_BILL",
+      "WASTE_MANIFEST"
+    ]
+  },
+  "activityExtraction": {
+    "activityPrecision": 1,
+    "activityRecall": 0,
+    "activityF1": 0,
+    "activitiesPresent": 56,
+    "activitiesExtracted": 56,
+    "missedActivities": 56,
+    "falseActivities": 0,
+    "byDifficulty": {}
+  },
+  "fieldAccuracy": {
+    "quantity": {
+      "exactMatch": 0,
+      "mae": 0,
+      "mape": 0,
+      "within1Percent": 0,
+      "within5Percent": 0,
+      "byMagnitude": {}
+    },
+    "unit": {
+      "exactMatch": 0,
+      "dimensionallyValid": 0,
+      "canonicalMatch": 0,
+      "confusionMatrix": {}
+    },
+    "date": {
+      "exactMatch": 0,
+      "within1Day": 0,
+      "within7Days": 0,
+      "parseable": 0
+    },
+    "supplier": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "facility": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "scope": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "category": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    },
+    "activity": {
+      "accuracy": 0,
+      "macroF1": 0,
+      "confusionMatrix": {}
+    }
+  },
+  "multiActivity": {
+    "recall": 0,
+    "precision": 1,
+    "f1": 0,
+    "documentsWithMultiple": 0,
+    "allActivitiesFound": 0,
+    "partialMatches": 0,
+    "completeMisses": 0
+  },
+  "calibration": {
+    "ece": 0,
+    "brierScore": 0,
+    "reliability": [],
+    "autoAcceptPrecision": 0,
+    "reviewRate": 0,
+    "falseAcceptRate": 0,
+    "falseRejectRate": 0
+  },
+  "factorRetrieval": {
+    "top1Accuracy": 0,
+    "top3Recall": 0,
+    "top5Recall": 0,
+    "unresolvedRate": 0,
+    "wrongFactorRate": 0,
+    "byActivity": {}
+  },
+  "costLatency": {
+    "avgLatencyMs": 78774.46428571429,
+    "p50LatencyMs": 39824,
+    "p95LatencyMs": 281330,
+    "p99LatencyMs": 361091,
+    "avgCostUsd": 0,
+    "avgInputTokens": 0,
+    "avgOutputTokens": 0,
+    "costPerActivity": 0,
+    "costPerAcceptedActivity": 0
+  },
+  "errorTaxonomy": {
+    "WRONG_ACTIVITY": 28,
+    "MISSED_ACTIVITY": 29,
+    "WRONG_QUANTITY": 0,
+    "WRONG_UNIT": 0,
+    "WRONG_DATE": 0,
+    "WRONG_SCOPE": 0,
+    "WRONG_CATEGORY": 0,
+    "WRONG_SUPPLIER": 0,
+    "WRONG_FACILITY": 0,
+    "HALLUCINATION": 0,
+    "OCR_ERROR": 0,
+    "AMBIGUITY": 0,
+    "DOCUMENT_LAYOUT_FAILURE": 0,
+    "MULTI_ACTIVITY_FAILURE": 0,
+    "DUPLICATE_FAILURE": 0,
+    "ANOMALY_FAILURE": 0,
+    "FACTOR_RETRIEVAL_FAILURE": 0,
+    "OTHER": 27
+  },
+  "perExample": [
+    {
+      "exampleId": "gold-fuel-004",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-fuel-004-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.96
+          },
+          "errors": [
+            "MISSED: LPG_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 125985,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-freight-002",
+      "documentType": {
+        "predicted": "FREIGHT_INVOICE",
+        "expected": "FREIGHT_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-002-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.89
+          },
+          "errors": [
+            "MISSED: UPSTREAM_TRANSPORT"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 64505,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-travel-002",
+      "documentType": {
+        "predicted": "TRAVEL_DOCUMENT",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-002-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.94
+          },
+          "errors": [
+            "MISSED: BUSINESS_TRAVEL"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 181903,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-refrig-001",
+      "documentType": {
+        "predicted": "PURCHASE_INVOICE",
+        "expected": "PURCHASE_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-001-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.97
+          },
+          "errors": [
+            "MISSED: REFRIGERANT_R410A"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 109559,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-adv-001",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-adv-001-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.85
+          },
+          "errors": [
+            "MISSED: DIESEL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 74698,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-coal-001",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-coal-001-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: COAL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 82882,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-005",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-005-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 197201,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-015",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-015-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 226156,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-017",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-017-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 103382,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-019",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-019-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 126214,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-043",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-043-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 100281,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-047",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-047-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 111502,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-electricity-053",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "ELECTRICITY_BILL",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-elec-053-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: GRID_ELECTRICITY"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 208360,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-diesel-069",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-diesel-069-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: DIESEL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 164566,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-diesel-101",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-diesel-101-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: DIESEL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 133546,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-petrol-117",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-petrol-117-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: PETROL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 245890,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-petrol-119",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-petrol-119-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: PETROL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 74079,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-petrol-133",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-petrol-133-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: PETROL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 307199,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-petrol-149",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-petrol-149-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: PETROL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 267854,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-petrol-151",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-petrol-151-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: PETROL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 269791,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-petrol-155",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-petrol-155-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: PETROL_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 93724,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-lpg-171",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-lpg-171-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: LPG_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 39824,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-lpg-191",
+      "documentType": {
+        "predicted": "PURCHASE_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-lpg-191-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: LPG_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 80088,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-lpg-199",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-lpg-199-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: LPG_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 281330,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-png-249",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-249-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: NATURAL_GAS_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 129687,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-png-253",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-253-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: RateLimitedError: Rate limited by provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 8853,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-png-257",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-257-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: NATURAL_GAS_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 361091,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-png-265",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-265-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: NATURAL_GAS_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 72887,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-png-267",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-267-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: NATURAL_GAS_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 46399,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-png-269",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-269-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "MISSED: NATURAL_GAS_COMBUSTION"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 15388,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-png-273",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-png-273-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3615,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-287",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-287-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3701,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-289",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-289-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4253,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-293",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-293-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4632,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-301",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-301-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3983,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-303",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-303-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3264,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-305",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-305-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4662,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-319",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-319-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3994,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-freight-321",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-321-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4322,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-337",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-337-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4167,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-343",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-343-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3979,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-355",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-355-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4769,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-361",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-361-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4453,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-367",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-367-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3736,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-travel-377",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-377-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4025,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-waste-401",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "WASTE_MANIFEST",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-waste-401-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3756,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-waste-407",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "WASTE_MANIFEST",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-waste-407-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4170,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-waste-415",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "WASTE_MANIFEST",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-waste-415-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4629,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-waste-417",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "WASTE_MANIFEST",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-waste-417-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3915,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-waste-427",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "WASTE_MANIFEST",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-waste-427-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4122,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-waste-435",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "WASTE_MANIFEST",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-waste-435-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.9
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4401,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-refrigerant-457",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "PURCHASE_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-457-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3541,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-refrigerant-483",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "PURCHASE_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-483-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4284,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-refrigerant-487",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "PURCHASE_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-487-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3787,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-refrigerant-495",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "PURCHASE_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-495-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 4594,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    },
+    {
+      "exampleId": "gold-refrigerant-497",
+      "documentType": {
+        "predicted": "ERROR",
+        "expected": "PURCHASE_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-497-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.95
+          },
+          "errors": [
+            "EXTRACTION_FAILED: AIModelError: Circuit breaker OPEN for provider nvidia"
+          ]
+        }
+      ],
+      "overallConfidence": 0,
+      "latencyMs": 3792,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "error"
+    }
+  ]
+}

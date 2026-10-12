@@ -1,0 +1,9 @@
+{
+  "temperature": 0.1,
+  "validationNLL": 0.29033141583642347,
+  "validationECE": 0.21811692076609318,
+  "validationBrier": 0.10989615646547005,
+  "testECE": 0.16698124441062606,
+  "testBrier": 0.06349690820984864,
+  "timestamp": "2026-09-21T04:45:34.112Z"
+}

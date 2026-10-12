@@ -1,11 +1,14 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, useContext } from "react";
 import { KNOWLEDGE_BASE, INTENT_PATTERNS, BOT_PERSONA } from "./knowledgeBase";
+import { io } from "socket.io-client";
+import { AuthContext } from "../App";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
-import { supportAPI } from "../services/api"; // adjust relative path if SupportWidget.jsx lives elsewhere
+import { supportAPI } from "../services/api";
 const STORAGE_KEY   = "et_support_chat_v1";
-const MAX_HISTORY   = 60; // max messages to persist
-const STUCK_THRESHOLD = 3; // consecutive no-results before auto-escalate
+const MAX_HISTORY   = 60;
+const STUCK_THRESHOLD = 3;
+const SOCKET_URL = process.env.REACT_APP_API_URL || "";
 
 // ─── COMMAND SHORTCUTS ────────────────────────────────────────────────────────
 const COMMANDS = {
@@ -462,7 +465,7 @@ function AutocompleteDropdown({ suggestions, onSelect, visible }) {
 }
 
 // ─── TICKET FORM ─────────────────────────────────────────────────────────────
-function TicketForm({ onClose, prefillSubject }) {
+function TicketForm({ onClose, prefillSubject, messages, pageCtx, lastTopicId }) {
   const [form, setForm] = useState({ name: "", email: "", subject: prefillSubject || "", message: "" });
   const [loading, setLoading] = useState(false);
   const [done, setDone]       = useState(false);
@@ -485,12 +488,25 @@ function TicketForm({ onClose, prefillSubject }) {
     setLoading(true);
     setSubmitError("");
     try {
-      const data = await supportAPI.raiseTicket({
+      const data = await supportAPI.raiseTicketWithContext({
         name: form.name,
         email: form.email,
         subject: form.subject,
         message: form.message,
         page: window.location.pathname,
+        chatContext: {
+          messages: messages.filter(m => m.type === 'user' || m.type === 'bot').map(m => ({
+            type: m.type,
+            text: m.text,
+            moduleLabel: m.moduleLabel,
+            questionAsked: m.questionAsked,
+            timestamp: m._id
+          })),
+          currentPage: window.location.pathname,
+          pageContext: pageCtx?.label,
+          lastTopicId
+        },
+        priority: 'normal'
       });
       if (!data) throw new Error("Failed to submit ticket. Please try again.");
       setTicketId(data.ticketId);
@@ -567,9 +583,11 @@ function MinimizedBar({ unreadCount, onClick }) {
 
 // ─── MAIN WIDGET ─────────────────────────────────────────────────────────────
 export default function SupportWidget() {
+  const { dbUser } = useContext(AuthContext);
+  const token = localStorage.getItem('et_access');
   const saved = useMemo(() => loadHistory(), []);
 
-  const [panelState, setPanelState] = useState("closed"); // closed | open | minimized
+  const [panelState, setPanelState] = useState("closed"); // closed | open | minimized | ticket-history | ticket-detail
   const [messages, setMessages]     = useState(() => {
     if (saved?.messages?.length) return [{ id:"init", type:"topics" }, ...saved.messages];
     return [{ id:"init", type:"topics" }];
@@ -584,11 +602,27 @@ export default function SupportWidget() {
   const [lastTopicId, setLastTopicId] = useState(saved?.lastTopicId || null);
   const [noResultStreak, setNoResultStreak] = useState(0);
   const [animated, setAnimated]     = useState(false);
+  
+  // New states for ticket history & threading
+  const [showHistory, setShowHistory] = useState(false);
+  const [userTickets, setUserTickets] = useState([]);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [ticketReplies, setTicketReplies] = useState([]);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [replyInput, setReplyInput] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+  const [kbSuggestions, setKbSuggestions] = useState([]);
+  const [showKbSuggestions, setShowKbSuggestions] = useState(false);
+  const [socket, setSocket] = useState(null);
+  const [connected, setConnected] = useState(false);
+  
   const bottomRef = useRef(null);
   const inputRef  = useRef(null);
   const pageCtx   = useMemo(() => getPageContext(), []);
   const isOpen    = panelState === "open";
   const isMin     = panelState === "minimized";
+  const isHistory = panelState === "ticket-history";
+  const isDetail  = panelState === "ticket-detail";
 
   // Scroll to bottom
   useEffect(() => {
@@ -608,6 +642,62 @@ export default function SupportWidget() {
   useEffect(() => {
     if (messages.length > 1) saveHistory(messages, lastTopicId);
   }, [messages, lastTopicId]);
+
+  // Socket.io connection for real-time updates
+  useEffect(() => {
+    if (!dbUser || !token) return;
+    
+    const newSocket = io(SOCKET_URL, {
+      auth: { token },
+      transports: ['websocket', 'polling'],
+    });
+    
+    newSocket.on('connect', () => {
+      setConnected(true);
+      newSocket.emit('join:support');
+      if (dbUser.id) newSocket.emit('join:org', { orgId: dbUser.organizationId || 'support' });
+    });
+    
+    newSocket.on('disconnect', () => setConnected(false));
+    
+    // New ticket notification (for admins)
+    newSocket.on('ticket:new', (data) => {
+      console.log('New ticket:', data);
+      // Could show a toast notification here
+    });
+    
+    // Ticket reply notification
+    newSocket.on('ticket:reply', (data) => {
+      if (selectedTicket && data.ticketDbId === selectedTicket.id) {
+        setTicketReplies(prev => [...prev, data.reply]);
+      }
+      // Show notification if not viewing this ticket
+      if (panelState !== "ticket-detail" || !selectedTicket || data.ticketDbId !== selectedTicket.id) {
+        // Could show a toast or update unread count
+        console.log('New reply on ticket:', data.ticketId);
+      }
+    });
+    
+    setSocket(newSocket);
+    
+    return () => {
+      newSocket.close();
+    };
+  }, [dbUser, token]);
+
+  // Load user tickets when history view opens
+  useEffect(() => {
+    if (isHistory && dbUser) {
+      loadUserTickets();
+    }
+  }, [isHistory, dbUser]);
+
+  // Load ticket detail when selected
+  useEffect(() => {
+    if (isDetail && selectedTicket) {
+      loadTicketDetail(selectedTicket.id);
+    }
+  }, [isDetail, selectedTicket]);
 
   const pushMsg = useCallback((msg) => {
     setMessages(prev => [...prev, { ...msg, _id: Date.now() + Math.random() }]);
@@ -799,6 +889,265 @@ export default function SupportWidget() {
     localStorage.removeItem(STORAGE_KEY);
   };
 
+  // ─── NEW: Ticket History & Threading Functions ───────────────────────────────
+  
+  const loadUserTickets = async () => {
+    if (!dbUser) return;
+    try {
+      const data = await supportAPI.getTickets({ page: 1, limit: 20 });
+      setUserTickets(data?.tickets || []);
+    } catch (err) {
+      console.error('Failed to load tickets:', err);
+    }
+  };
+
+  const loadTicketDetail = async (ticketId) => {
+    setTicketLoading(true);
+    try {
+      const data = await supportAPI.getTicket(ticketId);
+      setSelectedTicket(data?.ticket || null);
+      setTicketReplies(data?.replies || []);
+      setKbSuggestions(data?.suggestions || []);
+    } catch (err) {
+      console.error('Failed to load ticket detail:', err);
+    } finally {
+      setTicketLoading(false);
+    }
+  };
+
+  const sendReply = async () => {
+    if (!replyInput.trim() || !selectedTicket || sendingReply) return;
+    setSendingReply(true);
+    const message = replyInput.trim();
+    setReplyInput("");
+    try {
+      await supportAPI.addReply(selectedTicket.id, { message });
+      // Reply will come via socket, but also add optimistically
+      setTicketReplies(prev => [...prev, {
+        id: `temp-${Date.now()}`,
+        message,
+        is_admin: false,
+        created_at: new Date().toISOString(),
+        user_name: dbUser?.full_name || 'You'
+      }]);
+    } catch (err) {
+      console.error('Failed to send reply:', err);
+      // Revert on error
+      setReplyInput(message);
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const openTicketHistory = () => {
+    setShowTicket(false);
+    setPanelState("ticket-history");
+  };
+
+  const openTicketDetail = (ticket) => {
+    setSelectedTicket(ticket);
+    setPanelState("ticket-detail");
+  };
+
+  const closeTicketDetail = () => {
+    setSelectedTicket(null);
+    setTicketReplies([]);
+    setPanelState("ticket-history");
+  };
+
+  const closeHistory = () => {
+    setPanelState("open");
+    setUserTickets([]);
+  };
+
+  const createTicketWithContext = async (formData) => {
+    const chatContext = {
+      messages: messages.filter(m => m.type === 'user' || m.type === 'bot').map(m => ({
+        type: m.type,
+        text: m.text,
+        moduleLabel: m.moduleLabel,
+        questionAsked: m.questionAsked,
+        timestamp: m._id
+      })),
+      currentPage: window.location.pathname,
+      pageContext: pageCtx?.label,
+      lastTopicId
+    };
+    
+    try {
+      const data = await supportAPI.raiseTicketWithContext({
+        ...formData,
+        chatContext,
+        priority: 'normal'
+      });
+      setShowTicket(false);
+      pushMsg({
+        type: "bot",
+        text: `✅ Ticket **${data.ticketId}** created successfully! Our team will respond within 24 hours. You can check status in "My Tickets".`,
+        followUps: ["View my tickets", "Start new chat"]
+      });
+      return data;
+    } catch (err) {
+      throw err;
+    }
+  };
+
+  const fetchKbSuggestions = async (query) => {
+    if (!query || query.length < 3) {
+      setKbSuggestions([]);
+      setShowKbSuggestions(false);
+      return;
+    }
+    try {
+      const data = await supportAPI.getKbSuggestions(query);
+      setKbSuggestions(data?.suggestions || []);
+      setShowKbSuggestions(true);
+    } catch (err) {
+      console.error('Failed to fetch KB suggestions:', err);
+    }
+  };
+
+  // ─── NEW: Ticket History & Detail Components ────────────────────────────────
+  
+  function TicketHistoryView() {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ ...s.header, borderBottom: "1px solid #2a2a2a" }}>
+          <button style={s.hdrBtn} onClick={closeHistory} title="Back">←</button>
+          <div style={s.headerTitle}>My Tickets</div>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 14px" }}>
+          {userTickets.length === 0 ? (
+            <div style={{ textAlign: "center", padding: 40, color: "#6b7280" }}>
+              <div style={{ fontSize: 32, marginBottom: 12 }}>📭</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>No tickets yet</div>
+              <div style={{ fontSize: 13, color: "#9ca3af" }}>Your support tickets will appear here</div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {userTickets.map(t => (
+                <button
+                  key={t.id}
+                  style={{
+                    ...s.ticketCard,
+                    borderLeft: `4px solid ${
+                      t.status === 'open' ? '#22c55e' :
+                      t.status === 'in_progress' ? '#f59e0b' :
+                      t.status === 'resolved' ? '#3b82f6' : '#6b7280'
+                    }`
+                  }}
+                  onClick={() => openTicketDetail(t)}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <div style={{ fontWeight: 600, color: "#fff", fontSize: 12 }}>{t.ticket_number}</div>
+                    <div style={{
+                      fontSize: 10,
+                      fontWeight: 600,
+                      padding: "2px 8px",
+                      borderRadius: 10,
+                      background: `${t.status === 'open' ? '#22c55e22' : t.status === 'in_progress' ? '#f59e0b22' : t.status === 'resolved' ? '#3b82f622' : '#6b728022'}`,
+                      color: `${t.status === 'open' ? '#22c55e' : t.status === 'in_progress' ? '#f59e0b' : t.status === 'resolved' ? '#3b82f6' : '#6b7280'}`
+                    }}>
+                      {t.status.replace('_', ' ').toUpperCase()}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 12, color: "#d1d5db", marginBottom: 4 }}>{t.subject || t.message?.slice(0, 60)}</div>
+                  <div style={{ fontSize: 10, color: "#6b7280" }}>Submitted {new Date(t.created_at).toLocaleDateString()}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function TicketDetailView() {
+    const formatTime = (ts) => new Date(ts).toLocaleString([], { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' });
+    
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ ...s.header, borderBottom: "1px solid #2a2a2a" }}>
+          <button style={s.hdrBtn} onClick={closeTicketDetail} title="Back">←</button>
+          <div style={{ flex: 1 }}>
+            <div style={s.headerTitle}>{selectedTicket?.ticket_number}</div>
+            <div style={{ fontSize: 10, color: "#86efac" }}>
+              {selectedTicket?.status?.replace('_', ' ').toUpperCase()} • {formatTime(selectedTicket?.created_at)}
+            </div>
+          </div>
+        </div>
+        
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 14px", display: "flex", flexDirection: "column" }}>
+          {/* Initial message */}
+          <div style={s.botRow}>
+            <EthiAvatar />
+            <div style={{ maxWidth: "85%" }}>
+              <div style={{ ...s.bubble, ...s.botBubble }}>
+                <p style={s.msgText}>{selectedTicket?.message}</p>
+                <div style={{ fontSize: 10, color: "#6b7280", marginTop: 8 }}>
+                  From: {selectedTicket?.name} ({selectedTicket?.email})
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          {/* Replies */}
+          {ticketReplies.map((reply, i) => (
+            <div key={reply.id} style={s.botRow}>
+              {reply.is_admin ? <EthiAvatar /> : (
+                <div style={{ width: 28, height: 28, borderRadius: 8.4, background: "linear-gradient(135deg,#166534,#14532d)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 2, fontSize: 12 }}>👤</div>
+              )}
+              <div style={{ maxWidth: "85%" }}>
+                <div style={{ ...s.bubble, ...(reply.is_admin ? s.botBubble : s.userBubble) }}>
+                  <p style={{ ...s.msgText, color: reply.is_admin ? "#d1d5db" : "#fff" }}>{reply.message}</p>
+<div style={{ fontSize: 10, color: reply.is_admin ? "#6b7280" : "#86efac", marginTop: 4 }}>
+                    {reply.is_admin ? '👨‍💼 Support Team' : `👤 ${reply.user_name || 'You'} • {formatTime(reply.created_at)}`}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+          
+          {ticketLoading && (
+            <div style={s.botRow}>
+              <EthiAvatar />
+              <div style={{ ...s.bubble, ...s.botBubble, padding: "12px 16px" }}>
+                <div style={s.typing}>
+                  <span style={{ ...s.dot, animationDelay: "0ms" }} />
+                  <span style={{ ...s.dot, animationDelay: "160ms" }} />
+                  <span style={{ ...s.dot, animationDelay: "320ms" }} />
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <div ref={bottomRef} />
+        </div>
+        
+        {/* Reply Input */}
+        <div style={{ borderTop: "1px solid #1a1a1a", padding: "10px 14px", background: "#111" }}>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              style={{ ...s.input, flex: 1 }}
+              placeholder="Type your reply..."
+              value={replyInput}
+              onChange={e => setReplyInput(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), sendReply())}
+              disabled={sendingReply}
+            />
+            <button
+              style={{ ...s.sendBtn, opacity: replyInput.trim() && !sendingReply ? 1 : 0.4 }}
+              onClick={sendReply}
+              disabled={!replyInput.trim() || sendingReply}
+            >
+              {sendingReply ? '⏳' : '➤'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Render
   return (
     <>
@@ -822,8 +1171,8 @@ export default function SupportWidget() {
         </button>
       )}
 
-      {/* Panel */}
-      {isOpen && (
+      {/* Panel - handles all states */}
+      {(isOpen || isHistory || isDetail) && (
         <div style={{ ...s.panel, ...(animated ? s.panelIn : s.panelOut) }}>
           {/* Header */}
           <div style={s.header}>
@@ -831,21 +1180,32 @@ export default function SupportWidget() {
               <EthiAvatar size={38} />
               <div>
                 <div style={s.headerTitle}>{BOT_PERSONA.name} · EtherTrack Support</div>
-                <div style={s.headerSub}><span style={s.onlineDot} /> Online · Usually replies instantly</div>
+                <div style={s.headerSub}>
+                  <span style={s.onlineDot} /> 
+                  {connected ? 'Online · Real-time' : 'Online · Usually replies instantly'}
+                </div>
               </div>
             </div>
             <div style={{ display: "flex", gap: 2 }}>
-              <button style={s.hdrBtn} onClick={resetChat} title="New chat">↺</button>
-              <button style={s.hdrBtn} onClick={() => setPanelState("minimized")} title="Minimize">—</button>
-              <button style={s.hdrBtn} onClick={() => setPanelState("closed")} title="Close">✕</button>
+              {(isHistory || isDetail) && (
+                <button style={s.hdrBtn} onClick={isDetail ? closeTicketDetail : closeHistory} title="Back">←</button>
+              )}
+              {!isHistory && !isDetail && (
+                <>
+                  <button style={s.hdrBtn} onClick={resetChat} title="New chat">↺</button>
+                  <button style={s.hdrBtn} onClick={openTicketHistory} title="My Tickets">📋</button>
+                  <button style={s.hdrBtn} onClick={() => setPanelState("minimized")} title="Minimize">—</button>
+                  <button style={s.hdrBtn} onClick={() => setPanelState("closed")} title="Close">✕</button>
+                </>
+              )}
             </div>
           </div>
 
           {/* Body */}
           <div style={s.body}>
-            {showTicket ? (
-              <TicketForm onClose={() => setShowTicket(false)} prefillSubject={ticketSubject} />
-            ) : (
+            {isHistory && <TicketHistoryView />}
+            {isDetail && <TicketDetailView />}
+            {isOpen && !showTicket && (
               <>
                 {messages.map((msg, i) => {
                   if (msg.type === "topics")    return <TopicMenu    key={i} onSelect={handleTopicMenuSelect} onTicket={() => setShowTicket(true)} pageCtx={pageCtx} />;
@@ -859,10 +1219,13 @@ export default function SupportWidget() {
                 <div ref={bottomRef} />
               </>
             )}
+            {isOpen && showTicket && (
+              <TicketForm onClose={() => setShowTicket(false)} prefillSubject={ticketSubject} messages={messages} pageCtx={pageCtx} lastTopicId={lastTopicId} />
+            )}
           </div>
 
-          {/* Input */}
-          {!showTicket && (
+          {/* Input - only for main chat */}
+          {isOpen && !showTicket && (
             <div style={s.inputArea}>
               <AutocompleteDropdown suggestions={acSuggestions} visible={acVisible}
                 onSelect={text => { setInput(text); setAcVisible(false); inputRef.current?.focus(); }}
@@ -888,15 +1251,7 @@ export default function SupportWidget() {
         </div>
       )}
 
-      <style>{`
-        @keyframes et-blink { 0%,80%,100%{opacity:0.2;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
-        @keyframes et-ping   { 0%{transform:scale(1);opacity:1} 100%{transform:scale(2.2);opacity:0} }
-        @keyframes et-slide-in { from{opacity:0;transform:translateY(16px) scale(0.97)} to{opacity:1;transform:translateY(0) scale(1)} }
-        @media (max-width: 480px) {
-          .et-panel { width: 100vw !important; height: 100dvh !important; bottom: 0 !important; right: 0 !important; border-radius: 0 !important; max-height: 100dvh !important; }
-          .et-bubble { bottom: 16px !important; right: 16px !important; }
-        }
-      `}</style>
+      <style>{"@keyframes et-blink { 0%,80%,100%{opacity:0.2;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }@keyframes et-ping { 0%{transform:scale(1);opacity:1} 100%{transform:scale(2.2);opacity:0} }@keyframes et-slide-in { from{opacity:0;transform:translateY(16px) scale(0.97)} to{opacity:1;transform:translateY(0) scale(1)} }@media (max-width: 480px) { .et-panel { width: 100vw !important; height: 100dvh !important; bottom: 0 !important; right: 0 !important; border-radius: 0 !important; max-height: 100dvh !important; } .et-bubble { bottom: 16px !important; right: 16px !important; } }"}</style>
     </>
   );
 }
@@ -1086,5 +1441,11 @@ const s = {
     background: "transparent", border: "1px solid #2a2a2a",
     borderRadius: 8, color: "#22c55e",
     padding: "7px 16px", fontSize: 12, cursor: "pointer", fontWeight: 600,
+  },
+  ticketCard: {
+    width: "100%", padding: "12px 14px", background: "#161616",
+    border: "1px solid #2a2a2a", borderRadius: 10,
+    color: "#d1d5db", fontSize: 12, cursor: "pointer",
+    textAlign: "left", transition: "border-color 0.15s, background 0.15s",
   },
 };

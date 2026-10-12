@@ -13,3 +13,5 @@ export * from './reviewQueue';
 export * from './organizationSemanticMemory';
 export * from './naturalLanguageParser';
 export * from './security';
+export * from './aiExtractionPipelineAdapter';
+export * from '../reconciliationService';

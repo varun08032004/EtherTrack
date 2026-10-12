@@ -8,15 +8,19 @@ import {
   AIDocumentJob,
   AIExtractedActivity,
   ParsedActivityCandidate,
+  DocumentClassification,
 } from './types';
-import { classifyDocument, getDefaultExtractionStrategy } from './documentClassifier';
+import { classifyDocumentML } from './mlDocumentClassifier';
 import { extractCarbonActivities } from './carbonSemanticExtractor';
 import { reconstructActivities } from './activityReconstructionEngine';
 import { calculateConfidence, getConfidenceBand } from './confidenceEngine';
-import { classifyActivities } from './activityClassifier';
+import { classifyActivitiesAdvisory } from './activityClassifier';
 import { detectAnomalies } from './anomalyDetector';
 import { detectDuplicates } from './duplicateDetector';
 import { validateExtractionOutput } from './security';
+import { aiModelGateway } from '../../ai/modelGateway.mts';
+import { scanInput } from '../../ai/modelSecurity';
+import { TwoPassExtractor, createTwoPassExtractor, TwoPassExtractionResult } from './twoPassExtractor';
 
 export interface ExtractionPipelineOptions {
   enableOCR?: boolean;
@@ -41,6 +45,7 @@ export interface PipelineStageResult {
 
 export class AIExtractionOrchestrator {
   private options: Required<ExtractionPipelineOptions>;
+  private twoPassExtractor: TwoPassExtractor;
 
   constructor(options: ExtractionPipelineOptions = {}) {
     this.options = {
@@ -54,6 +59,14 @@ export class AIExtractionOrchestrator {
       maxRetries: options.maxRetries ?? 2,
       timeoutMs: options.timeoutMs ?? 300000,
     };
+    this.twoPassExtractor = createTwoPassExtractor({
+      enablePass1Discovery: true,
+      enablePass2Extraction: true,
+      enableValidation: true,
+      enableRetry: true,
+      maxRetries: 1,
+      retryOnIncomplete: true,
+    });
   }
 
   async processDocument(
@@ -66,9 +79,9 @@ export class AIExtractionOrchestrator {
     const startTime = Date.now();
 
     try {
-      // Stage 1: Document Classification
+      // Stage 1: Document Classification (ML-based)
       const classificationStage = await this.runStage('classification', async () => {
-        return classifyDocument(textContent, mimeType, {
+        return classifyDocumentML(textContent, mimeType, {
           hasText: textContent.length > 0,
           fileName: job.fileName,
         });
@@ -82,9 +95,8 @@ export class AIExtractionOrchestrator {
       const classification = classificationStage.output as DocumentClassification;
       job.documentClassification = classification;
 
-      // Determine extraction strategy
-      const extractionStrategy = classification.extractionStrategy ||
-        getDefaultExtractionStrategy(classification.documentType, mimeType);
+      // Determine extraction strategy (provided by ML classifier)
+      const extractionStrategy = classification.extractionStrategy;
 
       // Stage 2: Content Extraction (based on strategy)
       const extractionStage = await this.runStage('extraction', async () => {
@@ -104,62 +116,83 @@ export class AIExtractionOrchestrator {
 
       const extractedData = extractionStage.output as { activities: AIExtractedActivity[]; rawText: string; tables: unknown[] };
 
-      // Stage 3: Semantic Extraction
-      let semanticOutput: { activities: AIExtractedActivity[] } = { activities: [] };
-      if (this.options.enableSemanticExtraction && this.options.enableReconstruction) {
-        const semanticStage = await this.runStage('semantic_extraction', async () => {
-          return await extractCarbonActivities(
+      // NEW: Two-Pass AI Extraction (replaces semantic + LLM + reconstruction)
+      let twoPassResult: TwoPassExtractionResult;
+      if (this.options.enableSemanticExtraction && this.options.enableReconstruction && extractionStrategy !== 'STRUCTURED_FILE') {
+        const twoPassStage = await this.runStage('two_pass_extraction', async () => {
+          return await this.twoPassExtractor.extract(textContent, classification, context);
+        });
+        stages.push(twoPassStage);
+
+        if (!twoPassStage.success || !twoPassStage.output) {
+          throw new Error('Two-pass extraction failed');
+        }
+
+        twoPassResult = twoPassStage.output as TwoPassExtractionResult;
+      } else {
+        // Fallback for structured files: use existing pipeline
+        const fallbackStage = await this.runStage('fallback_extraction', async () => {
+          const semanticOutput = await extractCarbonActivities(
             extractedData.rawText,
             extractedData.tables,
             classification,
             context
           );
+          return { activities: semanticOutput.activities };
         });
-        stages.push(semanticStage);
+        stages.push(fallbackStage);
 
-        if (semanticStage.success && semanticStage.output) {
-          semanticOutput = semanticStage.output as { activities: AIExtractedActivity[] };
+        if (!fallbackStage.success || !fallbackStage.output) {
+          throw new Error('Fallback extraction failed');
         }
+
+        // Wrap fallback result in two-pass format
+        twoPassResult = {
+          pass1: { activities: [], documentStructure: { totalPages: 1, hasTables: false, sections: [] }, warnings: [] },
+          pass2: [],
+          validation: { isComplete: true, missingCandidates: [], orphanedExtractions: [], duplicates: [], contradictions: [], fieldCoverage: {}, criticalFieldsMissing: [], recommendation: 'ACCEPT' },
+          evidenceValidation: { isValid: true, fieldValidations: [], unsupportedFields: [] },
+          contradictions: [],
+          finalActivities: fallbackStage.output.activities,
+          metadata: { totalLatencyMs: 0, pass1LatencyMs: 0, pass2LatencyMs: 0, totalTokens: 0, pass1Tokens: 0, pass2Tokens: 0, retryCount: 0, timestamp: new Date().toISOString() }
+        };
       }
 
-      // Stage 4: Activity Reconstruction
-      let reconstructedActivities: AIExtractedActivity[] = [];
-      if (this.options.enableReconstruction) {
-        const reconstructionStage = await this.runStage('reconstruction', async () => {
-          const baseActivities = semanticOutput.activities.length > 0
-            ? semanticOutput.activities
-            : extractedData.activities;
+      let reconstructedActivities = twoPassResult.finalActivities;
 
-          return await reconstructActivities(baseActivities, context);
-        });
-        stages.push(reconstructionStage);
-
-        if (reconstructionStage.success && reconstructionStage.output) {
-          reconstructedActivities = reconstructionStage.output as AIExtractedActivity[];
-        } else {
-          reconstructedActivities = semanticOutput.activities.length > 0
-            ? semanticOutput.activities
-            : extractedData.activities;
-        }
-      } else {
-        reconstructedActivities = semanticOutput.activities.length > 0
-          ? semanticOutput.activities
-          : extractedData.activities;
-      }
-
-      // Stage 5: Activity Classification
+      // Stage 3: Activity Classification (ADVISORY ONLY - does not override model extraction)
+      let classifierPredictions: Array<{ activityId: string; predictedType: string; confidence: number; agreement: boolean }> = [];
       if (this.options.enableClassification && reconstructedActivities.length > 0) {
         const classificationStage = await this.runStage('activity_classification', async () => {
-          return classifyActivities(reconstructedActivities, context);
+          return classifyActivitiesAdvisory(reconstructedActivities, context);
         });
         stages.push(classificationStage);
 
         if (classificationStage.success && classificationStage.output) {
-          reconstructedActivities = classificationStage.output as AIExtractedActivity[];
+          // Store classifier predictions for comparison/review, but DO NOT overwrite model extraction
+          classifierPredictions = classificationStage.output as Array<{ activityId: string; predictedType: string; confidence: number; agreement: boolean }>;
+          
+          // Add classifier predictions to activity metadata for review routing
+          for (const activity of reconstructedActivities) {
+            const classifierPred = classifierPredictions.find(p => p.activityId === activity.activityId);
+            if (classifierPred) {
+              activity.classification = {
+                ...activity.classification,
+                classifierPrediction: classifierPred.predictedType,
+                classifierConfidence: classifierPred.confidence,
+                classifierAgreement: classifierPred.agreement,
+                classifierDisagreement: !classifierPred.agreement ? {
+                  modelPrediction: activity.classification.activityType,
+                  classifierPrediction: classifierPred.predictedType,
+                  reason: 'Classifier disagrees with model extraction',
+                } : undefined,
+              };
+            }
+          }
         }
       }
 
-      // Stage 6: Confidence Calculation
+      // Stage 4: Confidence Calculation
       const confidenceStage = await this.runStage('confidence_calculation', async () => {
         return this.calculateOverallConfidence(reconstructedActivities, classification);
       });
@@ -171,7 +204,7 @@ export class AIExtractionOrchestrator {
         criticalFieldWeights: Record<string, number>;
       } || { overall: 0.5, confidenceBand: 'REVIEW_RECOMMENDED', criticalFieldWeights: {} };
 
-      // Stage 7: Anomaly Detection
+      // Stage 5: Anomaly Detection
       let anomalies: import('./types').AIExtractionWarning[] = [];
       if (this.options.enableAnomalyDetection && reconstructedActivities.length > 0) {
         const anomalyStage = await this.runStage('anomaly_detection', async () => {
@@ -184,7 +217,7 @@ export class AIExtractionOrchestrator {
         }
       }
 
-      // Stage 8: Duplicate Detection
+      // Stage 6: Duplicate Detection
       let duplicateResult: import('./types').DuplicateDetectionResult | null = null;
       if (this.options.enableDuplicateDetection && reconstructedActivities.length > 0) {
         const duplicateStage = await this.runStage('duplicate_detection', async () => {
@@ -195,6 +228,31 @@ export class AIExtractionOrchestrator {
         if (duplicateStage.success && duplicateStage.output) {
           duplicateResult = duplicateStage.output as import('./types').DuplicateDetectionResult;
         }
+      }
+
+      // Add two-pass validation warnings to anomalies
+      if (twoPassResult.validation && twoPassResult.validation.recommendation !== 'ACCEPT') {
+        anomalies.push({
+          code: 'TWO_PASS_VALIDATION',
+          message: `Two-pass validation: ${twoPassResult.validation.recommendation} - ${twoPassResult.validation.missingCandidates.length} missing, ${twoPassResult.validation.orphanedExtractions.length} orphaned, ${twoPassResult.validation.contradictions.length} contradictions`,
+          severity: twoPassResult.validation.recommendation === 'HUMAN_REVIEW' ? 'ERROR' : 'WARNING'
+        });
+      }
+
+      if (twoPassResult.evidenceValidation && !twoPassResult.evidenceValidation.isValid) {
+        anomalies.push({
+          code: 'EVIDENCE_GROUNDING',
+          message: `${twoPassResult.evidenceValidation.unsupportedFields.length} fields lack evidence grounding`,
+          severity: 'WARNING'
+        });
+      }
+
+      if (twoPassResult.contradictions && twoPassResult.contradictions.length > 0) {
+        anomalies.push({
+          code: 'CONTRADICTION_DETECTED',
+          message: `${twoPassResult.contradictions.length} contradictions detected`,
+          severity: 'ERROR'
+        });
       }
 
       // Build final output
@@ -405,6 +463,177 @@ export class AIExtractionOrchestrator {
       rawText: '',
       tables: [],
     };
+  }
+
+  private async extractWithLLM(
+    textContent: string,
+    classification: DocumentClassification,
+    context: AIExtractionContext
+  ): Promise<{ activities: AIExtractedActivity[] }> {
+    // Security scan input
+    const securityScan = scanInput({
+      messages: [
+        { role: 'system', content: 'Extract carbon activity data.' },
+        { role: 'user', content: textContent }
+      ],
+      metadata: {}
+    });
+
+    if (!securityScan.safe) {
+      throw new Error(`Security scan failed: ${securityScan.threats.map(t => t.type).join(', ')}`);
+    }
+
+    // Use the production prompt from registry
+    const promptVersion = aiModelGateway.getActivePromptVersion('carbon-document-extraction');
+    
+    let result: { parsed?: unknown };
+    
+    if (promptVersion) {
+      // Use versioned prompt
+      result = await aiModelGateway.generateWithPrompt(
+        'carbon-document-extraction',
+        promptVersion.version,
+        {
+          documentText: textContent,
+          documentTypeHint: classification.documentType,
+          mimeType: 'text/plain',
+          fileName: 'document.txt',
+        },
+        {
+          responseFormat: { type: 'json_object' },
+          temperature: 0.1,
+          maxTokens: 4096,
+          routingDecision: 'llm',
+          organizationId: context.organizationId,
+          userId: context.userId,
+        }
+      );
+    } else {
+      // Fallback to inline prompt
+      const systemPrompt = `You are EtherTrack's Carbon Intelligence AI. Extract structured carbon activity data from enterprise documents.
+
+CRITICAL RULES:
+1. NEVER calculate or output authoritative CO2e values.
+2. NEVER invent emission factors, factor versions, methodology versions, or calculation hashes.
+3. ONLY extract information explicitly present in the source document with clear evidence.
+4. If a field cannot be grounded in source evidence, set value to null and confidence to low.
+5. Return ONLY valid JSON matching the specified schema.
+
+Output schema:
+{
+  "documentClassification": {
+    "documentType": "ELECTRICITY_BILL|FUEL_INVOICE|PURCHASE_INVOICE|FREIGHT_INVOICE|WASTE_MANIFEST|TRAVEL_DOCUMENT|PRODUCTION_REPORT|ERP_EXPORT|BANK_STATEMENT|UNKNOWN|MULTI_ACTIVITY_DOCUMENT",
+    "confidence": 0.0-1.0,
+    "alternativeTypes": [{"documentType": "...", "confidence": 0.0-1.0}],
+    "reasoning": ["evidence-based reasons"],
+    "detectedSignals": ["keywords/patterns found"],
+    "extractionStrategy": "TEXT|TABLE|OCR|MULTIMODAL|HYBRID|STRUCTURED_FILE"
+  },
+  "activities": [
+    {
+      "activityId": "unique-id",
+      "reconstructedActivity": {
+        "fields": {
+          "activityType": {"value": "GRID_ELECTRICITY|DIESEL_COMBUSTION|...", "confidence": 0.0-1.0, "source": {"rawText": "...", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false},
+          "quantity": {"value": 14820, "confidence": 0.0-1.0, "source": {"rawText": "14,820 kWh", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false},
+          "unit": {"value": "kWh", "confidence": 0.0-1.0, "source": {"rawText": "kWh", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false},
+          "activityDate": {"value": "2024-08-15", "confidence": 0.0-1.0, "source": {"rawText": "15/08/2024", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false},
+          "geography": {"value": "IN", "confidence": 0.0-1.0, "source": {"rawText": "Mumbai, Maharashtra", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false},
+          "region": {"value": "Maharashtra", "confidence": 0.0-1.0, "source": {...}, "extractionMethod": "AI", "normalized": false},
+          "city": {"value": "Mumbai", "confidence": 0.0-1.0, "source": {...}, "extractionMethod": "AI", "normalized": false},
+          "scope": {"value": 2, "confidence": 0.0-1.0, "source": {...}, "extractionMethod": "AI", "normalized": false},
+          "category": {"value": "Purchased Electricity", "confidence": 0.0-1.0, "source": {...}, "extractionMethod": "AI", "normalized": false},
+          "supplier": {"value": "MSEDCL", "confidence": 0.0-1.0, "source": {"rawText": "MSEDCL", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false},
+          "reportedCo2e": {"value": "12.5", "confidence": 0.0-1.0, "source": {"rawText": "12.5 tCO2e", "extractionMethod": "AI"}, "extractionMethod": "AI", "normalized": false}
+        },
+        "completenessScore": 0.0-1.0,
+        "missingRequiredFields": [],
+        "derivations": [],
+        "readyForCalculation": true
+      },
+      "documentProvenance": {
+        "documentId": "doc-123",
+        "page": 1,
+        "sheet": "Sheet1",
+        "row": 5,
+        "lineItemIndex": 0,
+        "rawTextSnippet": "relevant excerpt from document"
+      },
+      "confidence": {
+        "documentClassification": 0.9,
+        "textExtraction": 0.85,
+        "quantityExtraction": 0.95,
+        "unitDetection": 0.95,
+        "activityClassification": 0.9,
+        "temporalResolution": 0.8,
+        "geographyResolution": 0.85,
+        "hierarchyResolution": 0.7,
+        "overall": 0.87,
+        "confidenceBand": "HIGH_CONFIDENCE",
+        "criticalFieldWeights": {}
+      },
+      "classification": {
+        "activityType": "GRID_ELECTRICITY",
+        "scope": 2,
+        "category": "Purchased Electricity",
+        "confidence": 0.9,
+        "alternatives": []
+      },
+      "anomalies": [],
+      "sourceClaims": {
+        "reportedCo2e": {"value": "12.5", "unit": "tCO2e", "rawText": "12.5 tCO2e"},
+        "reportedFactor": {"value": "0.82", "unit": "kgCO2e/kWh", "rawText": "Emission factor: 0.82 kgCO2e/kWh"},
+        "reportedMethodology": "GHG Protocol",
+        "rawText": "original document text containing claims"
+      }
+    }
+  ],
+  "confidence": {
+    "documentClassification": 0.9,
+    "textExtraction": 0.85,
+    "quantityExtraction": 0.95,
+    "unitDetection": 0.95,
+    "activityClassification": 0.9,
+    "temporalResolution": 0.8,
+    "geographyResolution": 0.85,
+    "hierarchyResolution": 0.7,
+    "overall": 0.87,
+    "confidenceBand": "HIGH_CONFIDENCE",
+    "criticalFieldWeights": {}
+  },
+  "warnings": [],
+  "unresolvedAmbiguities": [],
+  "documentMetadata": {
+    "documentId": "doc-123",
+    "fileName": "electricity_bill_aug2024.pdf",
+    "mimeType": "application/pdf",
+    "fileSize": 102400,
+    "documentHash": "sha256..."
+  }
+}`;
+
+      result = await aiModelGateway.generate(
+        [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `Extract carbon activity data from this document:\n\n${textContent}` }
+        ],
+        {
+          responseFormat: { type: 'json_object' },
+          temperature: 0.1,
+          maxTokens: 4096,
+          routingDecision: 'llm',
+          organizationId: context.organizationId,
+          userId: context.userId,
+        }
+      );
+    }
+
+    if (!result.parsed) {
+      throw new Error('LLM returned invalid JSON');
+    }
+
+    const output = result.parsed as any;
+    return { activities: output.activities || [] };
   }
 
   private calculateOverallConfidence(

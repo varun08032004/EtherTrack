@@ -1,0 +1,29 @@
+{
+  "activities": [
+    {
+      "candidateId": "A1",
+      "activityHint": "freight_transport",
+      "confidence": 0.95,
+      "evidence": {
+        "text": "DESCRIPTION OF SERVICES:\nFreight Transportation Services - Mumbai to Pune\nShipment Details:\n  Origin: Mumbai (Bhiwandi Warehouse)\n  Destination: Pune (MIDC Plant)\n  Distance: 1,420 km\n  Weight: 25,000 kg (25 tonnes)\n  Shipments: 1",
+        "page": 1,
+        "section": "Services",
+        "startChar": 538,
+        "endChar": 756
+      },
+      "candidateFields": {
+        "quantity": {
+          "value": "1",
+          "unit": "shipment",
+          "rawText": "Shipments: 1"
+        },
+        "date": {
+          "value": "2024-08-15",
+          "rawText": "Date: 15-Aug-2024"
+        },
+        "supplier": {
+          "value": "Blue Dart Express Ltd",
+          "rawText": "Blue Dart Express Ltd."
+        },
+        "facility": {
+          "value": "

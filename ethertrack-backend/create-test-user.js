@@ -1,0 +1,3 @@
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: 'postgresql://postgres.pnszmtgodypwadkuecch:4g9Ea0QWIoOyeqBt@aws-1-ap-south-1.pooler.supabase.com:6543/postgres', ssl: { rejectUnauthorized: false } });
+pool.query("INSERT INTO users (id, email, full_name, is_active, password_hash, created_at) VALUES ('00000000-0000-0000-0000-000000000002', 'test@test.com', 'Test User', true, 'test_hash', NOW()) ON CONFLICT (id) DO NOTHING").then(r => { console.log('Inserted:', r.rowCount); pool.end(); }).catch(e => { console.error(e); pool.end(); });

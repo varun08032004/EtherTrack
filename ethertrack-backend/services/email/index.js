@@ -66,6 +66,10 @@ module.exports = {
 
   // ── Support tickets (support@ / admin@) ──────────────────────────────────
   sendSupportTicketReceivedEmail: (to, { name, ticketNumber }) => send('support-ticket-received', to, { name, ticketNumber }),
+  sendSupportTicketReplyEmail: (to, { name, ticketNumber, adminName, replyMessage, ticketUrl }) => send('support-ticket-reply', to, { name, ticketNumber, adminName, replyMessage, ticketUrl }),
+  sendSupportTicketResolvedEmail: (to, { name, ticketNumber, resolutionMessage, ratingUrl }) => send('support-ticket-resolved', to, { name, ticketNumber, resolutionMessage, ratingUrl }),
+  sendSupportTicketClosedEmail: (to, { name, ticketNumber, adminNote, ticketUrl }) => send('support-ticket-closed', to, { name, ticketNumber, adminNote, ticketUrl }),
+  sendSupportTicketReopenedEmail: (to, { name, ticketNumber, adminNote, ticketUrl }) => send('support-ticket-reopened', to, { name, ticketNumber, adminNote, ticketUrl }),
   sendNewTicketInternalAlert: (to, { ticketNumber, userEmail, userId, userName, type, subjectLine, page, message, adminUrl }) =>
     send('new-ticket-internal', to, { ticketNumber, userEmail, userId, userName, type, subjectLine, page, message, adminUrl }),
 

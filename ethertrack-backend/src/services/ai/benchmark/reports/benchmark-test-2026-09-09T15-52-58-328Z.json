@@ -1,0 +1,370 @@
+{
+  "datasetVersion": "2.0.0",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "promptVersion": "carbon-extraction-v1",
+  "timestamp": "2026-09-09T15:52:58.327Z",
+  "split": "test",
+  "documentClassification": {
+    "accuracy": 0.5,
+    "macroF1": 0,
+    "weightedF1": 0,
+    "perClass": {},
+    "confusionMatrix": [],
+    "classLabels": [
+      "FUEL_INVOICE",
+      "FREIGHT_INVOICE",
+      "TRAVEL_DOCUMENT",
+      "PURCHASE_INVOICE"
+    ]
+  },
+  "activityExtraction": {
+    "activityPrecision": 0.8571428571428571,
+    "activityRecall": 0.8333333333333334,
+    "activityF1": 0.8450704225352113,
+    "activitiesPresent": 6,
+    "activitiesExtracted": 7,
+    "missedActivities": 1,
+    "falseActivities": 1,
+    "byDifficulty": {}
+  },
+  "fieldAccuracy": {
+    "quantity": {
+      "exactMatch": 0.6,
+      "mae": 0,
+      "mape": 0,
+      "within1Percent": 0.6,
+      "within5Percent": 0.6,
+      "byMagnitude": {}
+    },
+    "unit": {
+      "exactMatch": 0.6,
+      "dimensionallyValid": 0,
+      "canonicalMatch": 0,
+      "confusionMatrix": {}
+    },
+    "date": {
+      "exactMatch": 1,
+      "within1Day": 0,
+      "within7Days": 0,
+      "parseable": 0
+    },
+    "supplier": {
+      "accuracy": 1,
+      "macroF1": 1,
+      "confusionMatrix": {}
+    },
+    "facility": {
+      "accuracy": 0.2,
+      "macroF1": 0.2,
+      "confusionMatrix": {}
+    },
+    "scope": {
+      "accuracy": 1,
+      "macroF1": 1,
+      "confusionMatrix": {}
+    },
+    "category": {
+      "accuracy": 1,
+      "macroF1": 1,
+      "confusionMatrix": {}
+    },
+    "activity": {
+      "accuracy": 1,
+      "macroF1": 1,
+      "confusionMatrix": {}
+    }
+  },
+  "multiActivity": {
+    "recall": 0,
+    "precision": 1,
+    "f1": 0,
+    "documentsWithMultiple": 0,
+    "allActivitiesFound": 0,
+    "partialMatches": 0,
+    "completeMisses": 0
+  },
+  "calibration": {
+    "ece": 0.9560000000000001,
+    "brierScore": 0.914,
+    "reliability": [
+      {
+        "bin": "0.95-1",
+        "predicted": 0.9560000000000001,
+        "actual": 0,
+        "count": 5
+      }
+    ],
+    "autoAcceptPrecision": 0,
+    "reviewRate": 0,
+    "falseAcceptRate": 0,
+    "falseRejectRate": 0
+  },
+  "factorRetrieval": {
+    "top1Accuracy": 0,
+    "top3Recall": 0,
+    "top5Recall": 0,
+    "unresolvedRate": 0,
+    "wrongFactorRate": 0,
+    "byActivity": {}
+  },
+  "costLatency": {
+    "avgLatencyMs": 165168,
+    "p50LatencyMs": 167470,
+    "p95LatencyMs": 250359,
+    "p99LatencyMs": 250359,
+    "avgCostUsd": 0,
+    "avgInputTokens": 0,
+    "avgOutputTokens": 0,
+    "costPerActivity": 0,
+    "costPerAcceptedActivity": 0
+  },
+  "errorTaxonomy": {
+    "WRONG_ACTIVITY": 4,
+    "MISSED_ACTIVITY": 1,
+    "WRONG_QUANTITY": 0,
+    "WRONG_UNIT": 0,
+    "WRONG_DATE": 0,
+    "WRONG_SCOPE": 0,
+    "WRONG_CATEGORY": 0,
+    "WRONG_SUPPLIER": 0,
+    "WRONG_FACILITY": 0,
+    "HALLUCINATION": 0,
+    "OCR_ERROR": 0,
+    "AMBIGUITY": 0,
+    "DOCUMENT_LAYOUT_FAILURE": 0,
+    "MULTI_ACTIVITY_FAILURE": 0,
+    "DUPLICATE_FAILURE": 0,
+    "ANOMALY_FAILURE": 0,
+    "FACTOR_RETRIEVAL_FAILURE": 0,
+    "OTHER": 0
+  },
+  "perExample": [
+    {
+      "exampleId": "gold-fuel-004",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-fuel-004-act-1",
+          "matched": true,
+          "fieldAccuracy": {
+            "activity": true,
+            "quantity": true,
+            "unit": true,
+            "date": true,
+            "supplier": true,
+            "facility": false,
+            "scope": true,
+            "category": true
+          },
+          "confidence": {
+            "predicted": 0.95,
+            "expected": 0.96
+          },
+          "errors": []
+        }
+      ],
+      "overallConfidence": 0.95,
+      "latencyMs": 180701,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-freight-002",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "FREIGHT_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-freight-002-act-1",
+          "matched": true,
+          "fieldAccuracy": {
+            "activity": true,
+            "quantity": false,
+            "unit": false,
+            "date": true,
+            "supplier": true,
+            "facility": true,
+            "scope": true,
+            "category": true
+          },
+          "confidence": {
+            "predicted": 0.95,
+            "expected": 0.89
+          },
+          "errors": []
+        }
+      ],
+      "overallConfidence": 0.95,
+      "latencyMs": 135312,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-travel-002",
+      "documentType": {
+        "predicted": "ELECTRICITY_BILL",
+        "expected": "TRAVEL_DOCUMENT",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-travel-002-act-1",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0,
+            "expected": 0.94
+          },
+          "errors": [
+            "MISSED: BUSINESS_TRAVEL"
+          ]
+        },
+        {
+          "activityId": "false-twopass-A1-1788968753690",
+          "matched": false,
+          "fieldAccuracy": {
+            "quantity": false,
+            "unit": false,
+            "date": false,
+            "supplier": false,
+            "facility": false,
+            "scope": false,
+            "category": false,
+            "activity": false
+          },
+          "confidence": {
+            "predicted": 0.95,
+            "expected": 0
+          },
+          "errors": [
+            "FALSE_POSITIVE: BUSINESS_TRAVEL_RAIL"
+          ]
+        }
+      ],
+      "overallConfidence": 0.95,
+      "latencyMs": 250359,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-refrig-001",
+      "documentType": {
+        "predicted": "PURCHASE_INVOICE",
+        "expected": "PURCHASE_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-refrig-001-act-1",
+          "matched": true,
+          "fieldAccuracy": {
+            "activity": true,
+            "quantity": true,
+            "unit": true,
+            "date": true,
+            "supplier": true,
+            "facility": false,
+            "scope": true,
+            "category": true
+          },
+          "confidence": {
+            "predicted": 0.96,
+            "expected": 0.97
+          },
+          "errors": []
+        }
+      ],
+      "overallConfidence": 0.96,
+      "latencyMs": 136296,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-adv-001",
+      "documentType": {
+        "predicted": "FUEL_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": true
+      },
+      "activities": [
+        {
+          "activityId": "gold-adv-001-act-1",
+          "matched": true,
+          "fieldAccuracy": {
+            "activity": true,
+            "quantity": true,
+            "unit": true,
+            "date": true,
+            "supplier": true,
+            "facility": false,
+            "scope": true,
+            "category": true
+          },
+          "confidence": {
+            "predicted": 0.97,
+            "expected": 0.85
+          },
+          "errors": []
+        }
+      ],
+      "overallConfidence": 0.97,
+      "latencyMs": 120870,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    },
+    {
+      "exampleId": "gold-coal-001",
+      "documentType": {
+        "predicted": "PURCHASE_INVOICE",
+        "expected": "FUEL_INVOICE",
+        "correct": false
+      },
+      "activities": [
+        {
+          "activityId": "gold-coal-001-act-1",
+          "matched": true,
+          "fieldAccuracy": {
+            "activity": true,
+            "quantity": false,
+            "unit": false,
+            "date": true,
+            "supplier": true,
+            "facility": false,
+            "scope": true,
+            "category": true
+          },
+          "confidence": {
+            "predicted": 0.95,
+            "expected": 0.95
+          },
+          "errors": []
+        }
+      ],
+      "overallConfidence": 0.95,
+      "latencyMs": 167470,
+      "tokens": 0,
+      "costUsd": 0,
+      "routingDecision": "llm"
+    }
+  ]
+}

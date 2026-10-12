@@ -109,14 +109,81 @@ export interface RowWarning {
   rawValue: unknown;
 }
 
+export type RowProcessingStatus = 
+  | 'PARSED'
+  | 'VALIDATED'
+  | 'REVIEW_REQUIRED'
+  | 'REJECTED'
+  | 'CALCULATED'
+  | 'FAILED';
+
+export interface RowProcessingError {
+  code: string;
+  message: string;
+  field?: string;
+  severity: 'ERROR' | 'WARNING';
+  stage: 'PARSING' | 'VALIDATION' | 'NORMALIZATION' | 'FACTOR_RESOLUTION' | 'CALCULATION' | 'PERSISTENCE' | 'DUPLICATE_CHECK' | 'SECURITY' | 'UNKNOWN';
+  severity: 'ERROR' | 'WARNING';
+  suggestedResolution?: string;
+  metadata?: Record<string, any>;
+}
+
+export interface RowProcessingWarning {
+  code: string;
+  message: string;
+  field?: string;
+  stage: 'PARSING' | 'VALIDATION' | 'NORMALIZATION' | 'FACTOR_RESOLUTION' | 'CALCULATION' | 'PERSISTENCE' | 'DUPLICATE_CHECK' | 'SECURITY' | 'UNKNOWN';
+  metadata?: Record<string, any>;
+}
+
+export interface RowProcessingResult {
+  jobId: string;
+  rowId: string;
+  rowNumber: number;
+  sheetName: string;
+  sourceFileName: string;
+  sourceFileHash: string;
+  ingestionSource: 'CSV' | 'EXCEL';
+  originalRawRow: Record<string, unknown>;
+  parsedFields: Record<string, unknown>;
+  normalizedActivity: any | null;
+  calculationId: string | null;
+  status: RowProcessingStatus;
+  errors: RowProcessingError[];
+  warnings: RowProcessingWarning[];
+  reviewReasons: string[];
+  provenance: {
+    fileHash: string;
+    rowNumber: number;
+    sheetName: string;
+    parsedAt: string;
+    normalizedAt?: string;
+    calculatedAt?: string;
+    reviewedAt?: string;
+  };
+  timestamps: {
+    parsedAt: string;
+    validatedAt?: string;
+    normalizedAt?: string;
+    calculatedAt?: string;
+    reviewedAt?: string;
+    completedAt: string;
+  };
+}
+
 export interface FileIngestionResult {
   jobId: string;
   totalRows: number;
-  successfulRows: number;
+  processedRows: number;
+  calculatedRows: number;
+  reviewRequiredRows: number;
+  rejectedRows: number;
   failedRows: number;
   warningRows: number;
   results: ParsedRow[];
+  rowResults: RowProcessingResult[];
   ingestionJob: FileIngestionJob;
+  calculationResults: any[];
 }
 
 export interface ParsedQuantityUnit {
@@ -137,12 +204,12 @@ export interface ParsedDate {
 export const TARGET_FIELD_ALIASES: Record<TargetField, string[]> = {
   activityType: [
     'activity', 'activity_type', 'activity type', 'source', 'emission source',
-    'fuel type', 'energy source', 'category', 'description', 'particulars',
+    'fuel type', 'energy source', 'description', 'particulars',
     'activity name', 'item', 'consumption type'
   ],
   quantity: [
     'quantity', 'qty', 'amount', 'consumption', 'usage', 'value', 'volume',
-    'units consumed', 'quantity used', 'consumption quantity'
+    'units consumed', 'quantity used', 'consumption quantity', 'rate'
   ],
   unit: [
     'unit', 'uom', 'units', 'measurement unit', 'unit of measure', 'unit_of_measure'
@@ -159,7 +226,7 @@ export const TARGET_FIELD_ALIASES: Record<TargetField, string[]> = {
   ],
   facility: [
     'facility', 'site', 'location', 'plant', 'office', 'branch', 'factory',
-    'facility name', 'site name', 'location name'
+    'facility name', 'site name', 'location name', 'supplier'
   ],
   asset: [
     'asset', 'asset name', 'equipment', 'asset_id'

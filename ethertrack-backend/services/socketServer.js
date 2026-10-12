@@ -21,6 +21,42 @@ const { safeQuery: query } = require('../db/pool');
 
 let io;
 
+// Track which admin is viewing/editing which ticket (collision detection)
+const ticketSessions = new Map(); // ticketId -> { adminId, adminName, startedAt, socketId }
+const adminTicketViews = new Map(); // adminId -> Set(ticketId)
+
+function cleanupTicketSession(adminId, ticketId) {
+  const session = ticketSessions.get(ticketId);
+  if (session && session.adminId === adminId) {
+    ticketSessions.delete(ticketId);
+  }
+  const adminViews = adminTicketViews.get(adminId);
+  if (adminViews) {
+    adminViews.delete(ticketId);
+    if (adminViews.size === 0) adminTicketViews.delete(adminId);
+  }
+}
+
+function setTicketSession(ticketId, adminId, adminName, socketId) {
+  const existing = ticketSessions.get(ticketId);
+  if (existing && existing.adminId !== adminId) {
+    // Another admin is viewing - notify both
+    return { collision: true, existingAdmin: existing };
+  }
+  ticketSessions.set(ticketId, { adminId, adminName, startedAt: Date.now(), socketId });
+  if (!adminTicketViews.has(adminId)) adminTicketViews.set(adminId, new Set());
+  adminTicketViews.get(adminId).add(ticketId);
+  return { collision: false };
+}
+
+function getTicketSession(ticketId) {
+  return ticketSessions.get(ticketId) || null;
+}
+
+function getAdminViewingTickets(adminId) {
+  return Array.from(adminTicketViews.get(adminId) || []);
+}
+
 const ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'https://ethertrackapp.vercel.app',
@@ -108,7 +144,78 @@ const init = async (httpServer) => {
       }
     });
 
+    // Join support room for admins
+    socket.on('join:support', () => {
+      if (socket.role === 'admin' || socket.role === 'superadmin') {
+        socket.join('support');
+      }
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // COLLISION DETECTION — Prevent duplicate admin replies
+    // ═══════════════════════════════════════════════════════════════════════════
+    socket.on('ticket:view', ({ ticketId }) => {
+      if (!ticketId || (socket.role !== 'admin' && socket.role !== 'superadmin')) return;
+      const result = setTicketSession(ticketId, socket.userId, socket.userName || 'Admin', socket.id);
+      if (result.collision) {
+        // Notify the incoming admin
+        socket.emit('ticket:collision', {
+          ticketId,
+          otherAdmin: result.existingAdmin.adminName,
+          otherAdminId: result.existingAdmin.adminId,
+          message: `${result.existingAdmin.adminName} is already viewing this ticket`
+        });
+        // Notify the existing admin
+        io.to(result.existingAdmin.socketId).emit('ticket:collision', {
+          ticketId,
+          otherAdmin: socket.userName || 'Admin',
+          otherAdminId: socket.userId,
+          message: `${socket.userName || 'Admin'} started viewing this ticket`
+        });
+      } else {
+        // Confirm view started
+        socket.emit('ticket:view:started', { ticketId });
+        // Notify other admins in support room
+        socket.to('support').emit('ticket:view:started', {
+          ticketId,
+          adminId: socket.userId,
+          adminName: socket.userName || 'Admin'
+        });
+      }
+    });
+
+    socket.on('ticket:unview', ({ ticketId }) => {
+      if (!ticketId) return;
+      cleanupTicketSession(socket.userId, ticketId);
+      socket.emit('ticket:view:ended', { ticketId });
+      socket.to('support').emit('ticket:view:ended', {
+        ticketId,
+        adminId: socket.userId
+      });
+    });
+
+    socket.on('ticket:typing', ({ ticketId }) => {
+      if (!ticketId || (socket.role !== 'admin' && socket.role !== 'superadmin')) return;
+      const session = getTicketSession(ticketId);
+      if (session && session.adminId !== socket.userId) {
+        io.to(session.socketId).emit('ticket:other:typing', {
+          ticketId,
+          adminName: socket.userName || 'Admin'
+        });
+      }
+    });
+    // ═══════════════════════════════════════════════════════════════════════════
+
     socket.on('disconnect', () => {
+      // Clean up all ticket sessions for this admin
+      const viewedTickets = getAdminViewingTickets(socket.userId);
+      viewedTickets.forEach(ticketId => {
+        cleanupTicketSession(socket.userId, ticketId);
+        socket.to('support').emit('ticket:view:ended', {
+          ticketId,
+          adminId: socket.userId
+        });
+      });
       // cleanup handled automatically by socket.io
     });
   });
@@ -139,4 +246,24 @@ const emitToUser = (userId, event, payload) => {
   io.to(`user:${userId}`).emit(event, payload);
 };
 
-module.exports = { init, emitToOrg, emitToUser };
+/**
+ * Emit to all admins in the support room
+ */
+const emitToSupport = (event, payload) => {
+  if (!io) return;
+  io.to('support').emit(event, payload);
+};
+
+module.exports = { 
+  init, 
+  emitToOrg, 
+  emitToUser,
+  emitToSupport,
+  // Collision detection
+  setTicketSession,
+  getTicketSession,
+  cleanupTicketSession,
+  getAdminViewingTickets,
+  ticketSessions,
+  adminTicketViews
+};

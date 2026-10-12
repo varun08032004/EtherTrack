@@ -1,0 +1,3 @@
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: 'postgresql://postgres.pnszmtgodypwadkuecch:4g9Ea0QWIoOyeqBt@aws-1-ap-south-1.pooler.supabase.com:6543/postgres', ssl: { rejectUnauthorized: false } });
+pool.query("SELECT id FROM users WHERE id = '00000000-0000-0000-0000-000000000002'").then(r => { console.log('User exists:', r.rows.length > 0); if (r.rows.length > 0) console.log(r.rows); pool.end(); }).catch(e => { console.error(e); pool.end(); });

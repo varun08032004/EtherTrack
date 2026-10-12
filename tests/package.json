@@ -1,0 +1,43 @@
+{
+  "name": "ethertrack-tests",
+  "version": "1.0.0",
+  "description": "Comprehensive test suite for EtherTrack carbon credits tokenization workflow",
+  "type": "module",
+  "scripts": {
+    "test:all": "npm run test:api && npm run test:security && npm run test:prod-readiness && npm run test:e2e",
+    "test:api": "jest --config=tests/jest.config.api.js",
+    "test:api:watch": "jest --config=tests/jest.config.api.js --watch",
+    "test:security": "jest --config=tests/jest.config.security.js",
+    "test:security:watch": "jest --config=tests/jest.config.security.js --watch",
+    "test:prod-readiness": "jest --config=tests/jest.config.prod-readiness.js",
+    "test:prod-readiness:watch": "jest --config=tests/jest.config.prod-readiness.js --watch",
+    "test:e2e": "playwright test --config=tests/e2e/playwright/playwright.config.ts",
+    "test:e2e:ui": "playwright test --config=tests/e2e/playwright/playwright.config.ts --ui",
+    "test:e2e:headed": "playwright test --config=tests/e2e/playwright/playwright.config.ts --headed",
+    "test:e2e:debug": "playwright test --config=tests/e2e/playwright/playwright.config.ts --debug",
+    "test:install-browsers": "playwright install --with-deps",
+    "test:report": "playwright show-report test-results/playwright-report",
+    "test:clean": "rm -rf test-results coverage"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^8.4.1",
+    "@playwright/test": "^1.42.1",
+    "jest": "^29.7.0",
+    "jest-junit": "^16.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.3",
+    "supertest": "^6.3.4",
+    "ts-jest": "^29.1.2"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/node": "^20.11.24",
+    "@types/pg": "^8.11.2",
+    "@types/supertest": "^6.0.2",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

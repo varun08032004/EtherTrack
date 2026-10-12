@@ -5,6 +5,7 @@ import { UnitConversionService } from '../unitConversionService';
 import { CompoundUnitService } from '../compoundUnitService';
 import { CachedFactorResolutionService } from '../cachedFactorResolutionService';
 import { GHGLedgerService } from '../ghgLedgerService';
+import { resolveConsolidationBoundary, isFacilityInBoundary } from '../consolidationBoundaryService';
 import { safeQuery, withTransaction } from '../../db/pool';
 
 import {
@@ -106,13 +107,31 @@ export class BatchCalculationEngine {
     // Validate input
     const validation = this.validateRequest(request);
     if (!validation.valid) {
-      return this.createErrorResult(request, validation.errors.join(', '), 'CALCULATION_INPUT_INVALID');
+      const err = this.createErrorResult(request, validation.errors.join(', '), 'CALCULATION_INPUT_INVALID');
+      request._calculationResult = err;
+      return err;
+    }
+
+    // Validate consolidation boundary (if facility specified and boundary provided)
+    if (request.facilityId && (request as any).consolidationBoundary) {
+      const inBoundary = await isFacilityInBoundary(request.facilityId, (request as any).consolidationBoundary);
+      if (!inBoundary) {
+        const err = this.createErrorResult(request, 
+          `Facility ${request.facilityId} is outside the consolidation boundary for organization ${request.organizationId}`,
+          'BOUNDARY_RESOLUTION_FAILED',
+          { facilityId: request.facilityId, approach: (request as any).consolidationBoundary?.approach }
+        );
+        request._calculationResult = err;
+        return err;
+      }
     }
 
     // Validate methodology version (cached)
     const methodologyValidation = await this.validateMethodologyVersion(request.methodologyId, request.methodologyVersion);
     if (!methodologyValidation.valid) {
-      return this.createErrorResult(request, methodologyValidation.error ?? 'Methodology validation failed', methodologyValidation.errorCode ?? 'METHODOLOGY_VERSION_NOT_FOUND');
+      const err = this.createErrorResult(request, methodologyValidation.error ?? 'Methodology validation failed', methodologyValidation.errorCode ?? 'METHODOLOGY_VERSION_NOT_FOUND');
+      request._calculationResult = err;
+      return err;
     }
 
     // Validate formula (cached)
@@ -120,7 +139,9 @@ export class BatchCalculationEngine {
     const calculationMethodSafe = request.calculationMethod ? String(request.calculationMethod) : 'ACTIVITY_FACTOR';
     const formulaValidation = await this.validateFormula(String(request.formulaId), formulaVersionSafe, calculationMethodSafe);
     if (!formulaValidation.valid) {
-      return this.createErrorResult(request, formulaValidation.error ?? 'Formula validation failed', formulaValidation.errorCode ?? 'FORMULA_VERSION_NOT_FOUND');
+      const err = this.createErrorResult(request, formulaValidation.error ?? 'Formula validation failed', formulaValidation.errorCode ?? 'FORMULA_VERSION_NOT_FOUND');
+      request._calculationResult = err;
+      return err;
     }
 
     // Validate factor version pinning if explicitly provided
@@ -134,13 +155,17 @@ export class BatchCalculationEngine {
       request.factorCode
     );
     if (!factorPinValidation.valid) {
-      return this.createErrorResult(request, factorPinValidation.error ?? 'Factor version pinning validation failed', factorPinValidation.errorCode ?? 'FACTOR_VERSION_NOT_FOUND');
+      const err = this.createErrorResult(request, factorPinValidation.error ?? 'Factor version pinning validation failed', factorPinValidation.errorCode ?? 'FACTOR_VERSION_NOT_FOUND');
+      request._calculationResult = err;
+      return err;
     }
 
     // Use pre-computed normalization from batch phase
     const unitResult = request._unitResult;
     if (!unitResult || !unitResult.success) {
-      return this.createErrorResult(request, unitResult?.error || 'Unit normalization failed', 'UNIT_CONVERSION_FAILED', { details: unitResult?.error });
+      const err = this.createErrorResult(request, unitResult?.error || 'Unit normalization failed', 'UNIT_CONVERSION_FAILED', { details: unitResult?.error });
+      request._calculationResult = err;
+      return err;
     }
 
     // Phase 1 idempotency check (uses batch pre-check results)
@@ -157,7 +182,7 @@ export class BatchCalculationEngine {
             existingVersions.engineVersion === ENGINE_VERSION;
           
           if (!versionsMatch) {
-            return this.createErrorResult(request, 'Calculation with this idempotency key already exists but with different versions', 'IDEMPOTENCY_VERSION_CONFLICT', { 
+            const err = this.createErrorResult(request, 'Calculation with this idempotency key already exists but with different versions', 'IDEMPOTENCY_VERSION_CONFLICT', { 
               existingCalculationId: existing,
               existingVersions,
               requestedVersions: {
@@ -167,6 +192,8 @@ export class BatchCalculationEngine {
                 engineVersion: ENGINE_VERSION
               }
             });
+            request._calculationResult = err;
+            return err;
           }
           // Duplicate - return existing
           const existingCalc = await this.getCalculationById(existing);
@@ -177,6 +204,13 @@ export class BatchCalculationEngine {
       }
 
       return null; // Continue to batch processing
+    }
+    
+    // Handle within-batch duplicates
+    if (request._duplicateOfIndex !== undefined) {
+      const firstRequest = requests[request._duplicateOfIndex];
+      // Will be handled in final results assembly
+      return null;
     }
   }
 
@@ -207,30 +241,43 @@ export class BatchCalculationEngine {
     }
     const phase1Duration = Date.now() - phase1Start;
 
+    // Create filtered array for phases 2-5 (exclude within-batch duplicates)
+    const uniqueRequests = requests.filter((_, i) => requests[i]._duplicateOfIndex === undefined);
+
     // Phase 2: Batch factor resolution
     const phase2Start = Date.now();
-    await this.resolveFactorsBatch(requests);
+    await this.resolveFactorsBatch(uniqueRequests);
     const phase2Duration = Date.now() - phase2Start;
 
     // Phase 3: Batch calculation
     const phase3Start = Date.now();
-    await this.calculateBatchItems(requests);
+    await this.calculateBatchItems(uniqueRequests);
     const phase3Duration = Date.now() - phase3Start;
 
     // Phase 4: Batch persistence
     const phase4Start = Date.now();
-    await this.persistBatch(requests);
+    await this.persistBatch(uniqueRequests);
     const phase4Duration = Date.now() - phase4Start;
 
     // Phase 5: Batch ledger posting
     const phase5Start = Date.now();
-    await this.postBatchToLedger(requests);
+    await this.postBatchToLedger(uniqueRequests);
     const phase5Duration = Date.now() - phase5Start;
 
     // Fill in successful results from _calculationResult
     for (let i = 0; i < requests.length; i++) {
       if (!results[i] && requests[i]._calculationResult) {
         results[i] = requests[i]._calculationResult;
+      }
+    }
+    
+    // Handle within-batch duplicates - copy result from first occurrence
+    for (let i = 0; i < requests.length; i++) {
+      if (requests[i]._duplicateOfIndex !== undefined) {
+        const firstIndex = requests[i]._duplicateOfIndex;
+        results[i] = results[firstIndex] 
+          ? { ...results[firstIndex], calculationId: results[firstIndex].calculationId }
+          : { status: 'DUPLICATE', error: 'Duplicate within batch' };
       }
     }
 
@@ -258,9 +305,23 @@ export class BatchCalculationEngine {
 
     if (keysWithOrg.length === 0) return;
 
-    // Group by org_id
+    // First, deduplicate within the batch itself
+    const seenInBatch = new Map<string, number>(); // key -> first index
+    for (const item of keysWithOrg) {
+      const batchKey = `${item.orgId}:${item.key}`;
+      if (seenInBatch.has(batchKey)) {
+        // Mark as duplicate of the first occurrence
+        const firstIndex = seenInBatch.get(batchKey)!;
+        requests[item.index]._duplicateOfIndex = firstIndex;
+      } else {
+        seenInBatch.set(batchKey, item.index);
+      }
+    }
+
+    // Group by org_id for database check (only for non-duplicates)
     const byOrg = new Map<string, { key: string; index: number }[]>();
     for (const item of keysWithOrg) {
+      if (requests[item.index]._duplicateOfIndex !== undefined) continue;
       if (!byOrg.has(item.orgId)) byOrg.set(item.orgId, []);
       byOrg.get(item.orgId)!.push({ key: item.key, index: item.index });
     }
@@ -289,6 +350,7 @@ export class BatchCalculationEngine {
 
   /**
    * Batch normalization - group by unique unit combinations to avoid duplicate DB queries
+   * Caches conversion factors (multiplier/offset) to avoid per-row DB queries
    */
   private async normalizeUnitsBatch(requests: ExtendedCalculationRequest[]): Promise<void> {
     // Group by unique normalization key
@@ -302,7 +364,10 @@ export class BatchCalculationEngine {
       normKeyMap.get(key)!.push(request);
     }
 
-    // Normalize each unique combination once
+    // Normalize each unique combination once to get unit conversion info
+    // Cache the conversion multiplier/offset for each unique unit combination
+    const conversionCache = new Map<string, { multiplier: Decimal; offset: Decimal; targetUnit: string; success: boolean }>();
+    
     for (const [key, reqs] of normKeyMap.entries()) {
       const request = reqs[0];
       const unitResult = await this.normalizeUnit(
@@ -313,9 +378,61 @@ export class BatchCalculationEngine {
         request.activityDate
       );
       
-      // Share result across all requests with same normalization key
+      // Cache the conversion info (multiplier/offset) for this unit combination
+      if (unitResult.unitConversion) {
+        conversionCache.set(key, {
+          multiplier: unitResult.unitConversion.multiplier,
+          offset: unitResult.unitConversion.offset,
+          targetUnit: unitResult.normalizedUnit,
+          success: true
+        });
+      } else {
+        conversionCache.set(key, {
+          multiplier: new Decimal(1),
+          offset: new Decimal(0),
+          targetUnit: unitResult.normalizedUnit,
+          success: true
+        });
+      }
+    }
+    
+    // Apply cached conversion to each request
+    for (const [key, reqs] of normKeyMap.entries()) {
+      const conversion = conversionCache.get(key);
+      const targetUnit = conversion?.targetUnit || reqs[0].unit;
+      
       for (const req of reqs) {
-        req._unitResult = unitResult;
+        if (!conversion || !conversion.success) {
+          req._unitResult = {
+            success: false,
+            normalizedQuantity: req.quantity,
+            normalizedUnit: req.unit,
+            unitConversion: null,
+            error: 'Normalization failed'
+          };
+        } else if (req.unit === conversion.targetUnit) {
+          req._unitResult = {
+            success: true,
+            normalizedQuantity: req.quantity,
+            normalizedUnit: req.unit,
+            unitConversion: null
+          };
+        } else {
+          // Apply cached conversion: normalized = quantity * multiplier + offset
+          const normalizedQuantity = req.quantity.mul(conversion.multiplier).add(conversion.offset);
+          req._unitResult = {
+            success: true,
+            normalizedQuantity,
+            normalizedUnit: conversion.targetUnit,
+            unitConversion: {
+              fromUnit: req.unit,
+              toUnit: conversion.targetUnit,
+              multiplier: conversion.multiplier,
+              offset: conversion.offset,
+              appliedAt: new Date().toISOString()
+            }
+          };
+        }
       }
     }
   }
@@ -330,7 +447,7 @@ export class BatchCalculationEngine {
     for (const request of requests) {
       const key = this.generateFactorKey({
         activityType: request.activityType,
-        unit: request.unit,
+        unit: request._unitResult?.normalizedUnit || request.unit,
         geography: request.geography || 'INDIA',
         scope: request.ghgpScope,
         calculationDate: request.activityDate,
@@ -350,11 +467,17 @@ export class BatchCalculationEngine {
     for (const [key, requests] of factorKeyMap.entries()) {
       const request = requests[0];
       
+      // Skip if already has error result from validation
+      if (request._calculationResult && request._calculationResult.status !== 'SUCCESS') {
+        continue;
+      }
+      
       try {
         const scopeNum = typeof request.ghgpScope === 'string' ? parseInt(request.ghgpScope, 10) : request.ghgpScope;
+        const normalizedUnit = request._unitResult?.normalizedUnit || request.unit;
         const factorResult = await CachedFactorResolutionService.resolveFactor({
           activityType: request.activityType,
-          unit: request.unit,
+          unit: normalizedUnit,
           geography: request.geography || 'INDIA',
           scope: scopeNum as 1 | 2 | 3,
           calculationDate: request.activityDate,
@@ -368,9 +491,21 @@ export class BatchCalculationEngine {
           for (const req of requests) {
             req._resolvedFactor = factorResult.factor;
           }
+        } else {
+          // Factor resolution failed - set error result for all requests in this group
+          for (const req of requests) {
+            req._calculationResult = this.createErrorResult(
+              req, 
+              'No active emission factor available for the requested parameters', 
+              'NO_ACTIVE_FACTOR'
+            );
+          }
         }
       } catch (e) {
         console.error(`Factor resolution failed for key ${key}:`, e);
+        for (const req of requests) {
+          req._calculationResult = this.createErrorResult(req, String(e), 'FACTOR_RESOLUTION_FAILED');
+        }
       }
     }
   }
@@ -384,7 +519,19 @@ export class BatchCalculationEngine {
       const chunk = requests.slice(i, i + 5);
       await Promise.all(chunk.map(async (request) => {
         try {
+          // Skip if already has error result from validation or factor resolution
+          if (request._calculationResult && request._calculationResult.status !== 'SUCCESS') {
+            return;
+          }
+          
           if (!request._resolvedFactor) {
+            if (!request._calculationResult) {
+              request._calculationResult = this.createErrorResult(
+                request,
+                'Factor resolution failed - no factor resolved',
+                'NO_ACTIVE_FACTOR'
+              );
+            }
             return;
           }
 
@@ -464,7 +611,7 @@ export class BatchCalculationEngine {
             co2eBasis: 'GWP100' as const,
             uncertaintyPct: new Decimal(factor.provenance?.uncertaintyPct || 0),
             gasBreakdown,
-            allocation: { method: null, factor: new Decimal(0), basis: null },
+allocation: null,
             engineVersion: '4.0.0',
             formulaId: 'ACTIVITY_FACTOR_V1',
             formulaVersion: '1.0.0',
@@ -476,10 +623,29 @@ export class BatchCalculationEngine {
             errors: [],
           };
           
+          // Generate hashes using HashService
+          const { inputHash, calculationHash } = HashService.generateHashes(request, {
+            normalizedQuantity,
+            normalizedUnit: request._unitResult?.normalizedUnit || request.unit,
+            factor,
+            unitConversion: request._unitResult?.unitConversion,
+            formulaId: 'ACTIVITY_FACTOR_V1',
+            formulaVersion: request.formulaVersion,
+            qualityTier: request.qualityTier,
+            ghgGas,
+            co2eBasis: 'GWP100',
+            allocation: null,
+          });
+          
+          result.calculationHash = calculationHash;
+          result.inputHash = inputHash;
+          
           // Store result on request object
           request._calculationResult = result;
         } catch (e) {
           console.error('Calculation failed:', e);
+          // Set error result on request so it appears in final results
+          request._calculationResult = this.createErrorResult(request, String(e), 'CALCULATION_FAILED');
         }
       }));
     }
@@ -870,6 +1036,17 @@ export class BatchCalculationEngine {
     scope: number,
     activityDate: string
   ): Promise<any> {
+    // Composite units (distance * mass/passenger) should not be normalized to base units
+    const compositeUnits = ['pkm', 'tkm', 'tonne-km', 'tonne-kilometer', 'tonne-kilometre', 'passenger-km', 'passenger-kilometer', 'passenger-kilometre'];
+    if (compositeUnits.includes(unit.toLowerCase())) {
+      return {
+        success: true,
+        normalizedQuantity: quantity,
+        normalizedUnit: unit,
+        unitConversion: null
+      };
+    }
+    
     // Use the unit service's normalizeUnit to get unit info
     const normalized = await this.unitService.normalizeUnit(unit);
     
@@ -877,6 +1054,7 @@ export class BatchCalculationEngine {
       // Try compound unit
       const compound = this.compoundService.parseCompoundUnit(unit);
       if (compound.numerator.length > 0 || compound.denominator.length > 0) {
+        // For compound units, we keep as-is if it matches factor denominator
         return {
           success: true,
           normalizedQuantity: quantity,

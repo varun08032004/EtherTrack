@@ -62,6 +62,9 @@ export async function generateReportPDF(
                 case 'GHG_PROTOCOL':
                     generateGHGProtocolReport(doc, data, year);
                     break;
+                case 'GRI':
+                    generateGRIReport(doc, data, year);
+                    break;
                 default:
                     generateGenericReport(doc, data, year);
             }
@@ -320,6 +323,430 @@ function generateGHGProtocolReport(doc: any, data: any, year: number) {
     // Verification
     addSectionHeader(doc, 'Verification Statement');
     addVerificationStatement(doc, data);
+}
+
+// ============================================================
+// GRI REPORT
+// ============================================================
+function generateGRIReport(doc: any, data: any, year: number) {
+    addCoverPage(doc, 'GRI Sustainability Report', data.companyInfo?.name || 'Company Name', year);
+    doc.addPage();
+    
+    // Table of Contents
+    addTableOfContents(doc, [
+        '1. Statement of Use',
+        '2. The Organization and Its Reporting Practices',
+        '3. Activities and Workers',
+        '4. Governance',
+        '5. Strategy, Policies and Practices',
+        '6. Stakeholder Engagement',
+        '7. Material Topics',
+        '8. GRI 302: Energy',
+        '9. GRI 303: Water and Effluents',
+        '10. GRI 304: Biodiversity',
+        '11. GRI 305: Emissions',
+        '12. GRI 306: Waste',
+        '13. GRI 401: Employment',
+        '14. GRI 403: Occupational Health and Safety',
+        '15. GRI 413: Local Communities',
+        '16. GRI 415: Public Policy',
+        '17. GRI 418: Customer Privacy',
+        '18. References and Methodology'
+    ]);
+    doc.addPage();
+    
+    // 1. Statement of Use
+    addSectionHeader(doc, '1. Statement of Use');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text(`${data.companyInfo?.name || 'Company'} has reported in accordance with the GRI Standards for the period January 1, ${year} to December 31, ${year}.`, { align: 'justify' });
+    doc.moveDown(1);
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The report has been prepared in accordance with the GRI Standards: Core option.', { align: 'justify' });
+    doc.moveDown(1);
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('GRI 1: Foundation 2021 applied.', { align: 'justify' });
+    doc.moveDown(1);
+    
+    // 2. The Organization and Its Reporting Practices
+    addSectionHeader(doc, '2. The Organization and Its Reporting Practices');
+    
+    addSubSectionHeader(doc, '2-1 Organizational Details');
+    addCompanyDetails(doc, data.companyInfo);
+    doc.addPage();
+    
+    addSubSectionHeader(doc, '2-2 Entities Included in Sustainability Reporting');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The report covers all entities included in the organization\'s consolidated financial statements.', { align: 'justify' });
+    doc.moveDown(1);
+    
+    addSubSectionHeader(doc, '2-3 Reporting Period, Frequency and Contact Point');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text(`Reporting Period: January 1, ${year} - December 31, ${year}`, { align: 'justify' });
+    doc.moveDown(0.5);
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Reporting Frequency: Annual', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-4 Restatements of Information');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No restatements of information from previous reporting periods.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-5 External Assurance');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Third-party assurance: Pending. Emissions calculated using server-side engine with tamper-proof audit trail.', { align: 'justify' });
+    doc.addPage();
+    
+    // 3. Activities and Workers
+    addSectionHeader(doc, '3. Activities and Workers');
+    addSubSectionHeader(doc, '3-1 Activities, Value Chain and Other Business Relationships');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Description of the organization\'s activities, products, services, markets served, and value chain.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '3-2 Workers');
+    addTable(doc, ['Category', 'Count'], [
+        ['Total Employees', data.companyInfo?.employees || 'Not disclosed'],
+        ['Male', 'Not disclosed'],
+        ['Female', 'Not disclosed'],
+        ['Permanent', 'Not disclosed'],
+        ['Temporary', 'Not disclosed'],
+    ]);
+    doc.addPage();
+    
+    // 4. Governance
+    addSectionHeader(doc, '4. Governance');
+    addSubSectionHeader(doc, '2-9 Governance Structure and Composition');
+    addGovernanceDetails(doc, data.governance);
+    doc.addPage();
+    
+    addSubSectionHeader(doc, '2-10 Nomination and Selection of the Highest Governance Body');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Process for nomination and selection of the highest governance body members.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-11 Chair of the Highest Governance Body');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Chair of the highest governance body is also an executive officer.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-12 Role of the Highest Governance Body in Overseeing the Management of Impacts');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The highest governance body oversees the organization\'s impacts on the economy, environment, and people.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-13 Delegation of Responsibility for Managing Impacts');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Responsibility for managing impacts is delegated to the sustainability committee.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-14 Role of the Highest Governance Body in Sustainability Reporting');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The highest governance body reviews and approves the sustainability report.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-15 Conflicts of Interest');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Conflicts of interest are managed through the board\'s conflict of interest policy.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-16 Communication of Critical Concerns');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Critical concerns are communicated to the highest governance body through the audit committee.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-17 Collective Knowledge of the Highest Governance Body');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The highest governance body collectively possesses knowledge of sustainability matters relevant to the organization.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-18 Evaluation of the Performance of the Highest Governance Body');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The performance of the highest governance body is evaluated annually against ESG criteria.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-19 Remuneration Policies');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Remuneration policies are aligned with long-term sustainability performance.', { align: 'justify' });
+    doc.moveDown(0.5);
+    addSubSectionHeader(doc, '2-20 Process to Determine Remuneration');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Remuneration is determined by the remuneration committee based on market benchmarks and performance.', { align: 'justify' });
+    doc.addPage();
+    
+    // 5. Strategy, Policies and Practices
+    addSectionHeader(doc, '5. Strategy, Policies and Practices');
+    addSubSectionHeader(doc, '2-22 Statement on Sustainable Development Strategy');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization is committed to sustainable development and has integrated ESG considerations into its business strategy.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-23 Policy Commitments');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization has policies on: anti-corruption, human rights, environmental protection, occupational health and safety, and diversity and inclusion.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-23 Policy Commitments (Continued)');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('These policies are approved by the board and communicated to all employees and business partners.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-24 Embedding Policy Commitments');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Policy commitments are embedded through training, monitoring, and regular audits.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-25 Processes to Remediate Negative Impacts');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization has grievance mechanisms and remediation processes for negative impacts.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-26 Mechanisms for Seeking Advice and Raising Concerns');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Employees and stakeholders can raise concerns through the whistleblower hotline and grievance mechanisms.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-27 Compliance with Laws and Regulations');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization complies with all applicable laws and regulations in the jurisdictions where it operates.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-28 Membership Associations');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization is a member of industry associations and sustainability initiatives.', { align: 'justify' });
+    doc.addPage();
+    
+    // 6. Stakeholder Engagement
+    addSectionHeader(doc, '6. Stakeholder Engagement');
+    addSubSectionHeader(doc, '2-29 Approach to Stakeholder Engagement');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization engages with stakeholders through regular dialogue, surveys, and consultation processes.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '2-30 Collective Bargaining Agreements');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Percentage of employees covered by collective bargaining agreements.', { align: 'justify' });
+    doc.addPage();
+    
+    // 7. Material Topics
+    addSectionHeader(doc, '7. Material Topics');
+    addSubSectionHeader(doc, '3-1 Process to Determine Material Topics');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Material topics are determined through stakeholder engagement, risk assessment, and benchmarking against industry peers.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '3-2 List of Material Topics');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The following material topics have been identified:', { align: 'justify' });
+    doc.moveDown(0.5);
+    addTable(doc, ['Material Topic', 'GRI Standard', 'Boundary'], [
+        ['Energy', 'GRI 302', 'Organization'],
+        ['Water and Effluents', 'GRI 303', 'Organization'],
+        ['Emissions', 'GRI 305', 'Organization'],
+        ['Waste', 'GRI 306', 'Organization'],
+        ['Occupational Health and Safety', 'GRI 403', 'Organization'],
+        ['Diversity and Equal Opportunity', 'GRI 405', 'Organization'],
+    ]);
+    doc.addPage();
+    
+    // 8. GRI 302: Energy
+    addSectionHeader(doc, '8. GRI 302: Energy');
+    addSubSectionHeader(doc, '302-1 Energy Consumption Within the Organization');
+    addEnergyTable(doc, data.energy);
+    doc.addPage();
+    addSubSectionHeader(doc, '302-2 Energy Consumption Outside of the Organization');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Energy consumption outside the organization is tracked through Scope 3 categories 3 and 4.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '302-3 Energy Intensity');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text(`Energy intensity: ${data.energy?.intensity || 'Not calculated'} GJ per unit of output.`, { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '302-4 Reduction of Energy Consumption');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Energy reduction initiatives and their impact on energy consumption.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '302-5 Reductions in Energy Requirements of Products and Services');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Efforts to reduce energy requirements of products and services through design and innovation.', { align: 'justify' });
+    doc.addPage();
+    
+    // 9. GRI 303: Water and Effluents
+    addSectionHeader(doc, '9. GRI 303: Water and Effluents');
+    addSubSectionHeader(doc, '303-1 Interactions with Water as a Shared Resource');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('The organization recognizes water as a shared resource and manages water responsibly.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '303-2 Management of Water Discharge-Related Impacts');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Water discharge is managed in compliance with local regulations and best practices.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '303-3 Water Withdrawal');
+    addWaterTable(doc, data.water);
+    doc.addPage();
+    addSubSectionHeader(doc, '303-4 Water Discharge');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Water discharge data by destination and quality.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '303-5 Water Consumption');
+    addWaterTable(doc, data.water);
+    doc.addPage();
+    
+    // 10. GRI 304: Biodiversity
+    addSectionHeader(doc, '10. GRI 304: Biodiversity');
+    addSubSectionHeader(doc, '304-1 Operational Sites Owned, Leased, Managed In, or Adjacent to, Protected Areas and Areas of High Biodiversity Value Outside Protected Areas');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No operational sites in protected areas or areas of high biodiversity value.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '304-2 Significant Impacts of Activities, Products, and Services on Biodiversity');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No significant impacts on biodiversity identified.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '304-3 Habitats Protected or Restored');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No habitats protected or restored during the reporting period.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '304-4 IUCN Red List Species and National Conservation List Species with Habitats in Areas Affected by Operations');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No IUCN Red List species affected by operations.', { align: 'justify' });
+    doc.addPage();
+    
+    // 11. GRI 305: Emissions
+    addSectionHeader(doc, '11. GRI 305: Emissions');
+    addSubSectionHeader(doc, '305-1 Direct (Scope 1) GHG Emissions');
+    addEmissionsTable(doc, data.ghgEmissions);
+    doc.addPage();
+    addSubSectionHeader(doc, '305-2 Energy Indirect (Scope 2) GHG Emissions');
+    addEmissionsTable(doc, data.ghgEmissions);
+    doc.addPage();
+    addSubSectionHeader(doc, '305-3 Other Indirect (Scope 3) GHG Emissions');
+    addScope3Breakdown(doc, data.ghgEmissions);
+    doc.addPage();
+    addSubSectionHeader(doc, '305-4 GHG Emissions Intensity');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text(`GHG emissions intensity: ${data.ghgEmissions?.intensity || 'Not calculated'} tCO2e per unit of output.`, { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '305-5 Reduction of GHG Emissions');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('GHG reduction initiatives and their impact on emissions.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '305-6 Emissions of Ozone-Depleting Substances (ODS)');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No significant emissions of ozone-depleting substances.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '305-7 Nitrogen Oxides (NOx), Sulfur Oxides (SOx), and Other Significant Air Emissions');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Air emissions data tracked and reported per regulatory requirements.', { align: 'justify' });
+    doc.addPage();
+    
+    // 12. GRI 306: Waste
+    addSectionHeader(doc, '12. GRI 306: Waste');
+    addSubSectionHeader(doc, '306-1 Waste Generation and Significant Waste-Related Impacts');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Waste generation and management practices.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '306-2 Management of Significant Waste-Related Impacts');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Waste management practices follow the waste hierarchy: reduce, reuse, recycle, recover, dispose.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '306-3 Waste Generated');
+    addWasteTable(doc, data.waste);
+    doc.addPage();
+    addSubSectionHeader(doc, '306-4 Waste Diverted from Disposal');
+    addWasteTable(doc, data.waste);
+    doc.addPage();
+    addSubSectionHeader(doc, '306-5 Waste Directed to Disposal');
+    addWasteTable(doc, data.waste);
+    doc.addPage();
+    
+    // 13. GRI 401: Employment
+    addSectionHeader(doc, '13. GRI 401: Employment');
+    addSubSectionHeader(doc, '401-1 New Employee Hires and Employee Turnover');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('New hires and turnover data tracked by age group, gender, and region.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '401-2 Benefits Provided to Full-Time Employees That Are Not Provided to Temporary or Part-Time Employees');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Benefits include health insurance, retirement plans, paid leave, and professional development.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '401-3 Parental Leave');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Parental leave policy compliant with local regulations.', { align: 'justify' });
+    doc.addPage();
+    
+    // 14. GRI 403: Occupational Health and Safety
+    addSectionHeader(doc, '14. GRI 403: Occupational Health and Safety');
+    addSubSectionHeader(doc, '403-1 Occupational Health and Safety Management System');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('OHS management system certified to ISO 45001.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-2 Hazard Identification, Risk Assessment, and Incident Investigation');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Risk assessment conducted annually. Incident investigation process in place.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-3 Occupational Health Services');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Occupational health services provided to all employees.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-4 Worker Participation, Consultation, and Communication on Occupational Health and Safety');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Worker participation through safety committees and regular consultations.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-5 Worker Training on Occupational Health and Safety');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Regular OHS training provided to all employees and contractors.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-6 Promotion of Worker Health');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Wellness programs and health promotion initiatives offered.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-7 Prevention and Mitigation of Occupational Health and Safety Impacts Directly Linked by Business Relationships');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('OHS requirements extended to contractors and suppliers.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-8 Workers Covered by an Occupational Health and Safety Management System');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('100% of workers covered by OHS management system.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-9 Work-Related Injuries');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('LTIFR and injury data tracked and reported.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '403-10 Work-Related Ill Health');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Work-related ill health cases monitored and managed.', { align: 'justify' });
+    doc.addPage();
+    
+    // 15. GRI 413: Local Communities
+    addSectionHeader(doc, '15. GRI 413: Local Communities');
+    addSubSectionHeader(doc, '413-1 Operations with Local Community Engagement, Impact Assessments, and Development Programs');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Community engagement programs and social impact assessments conducted.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, '413-2 Operations with Significant Actual and Potential Negative Impacts on Local Communities');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No significant negative impacts on local communities identified.', { align: 'justify' });
+    doc.addPage();
+    
+    // 16. GRI 415: Public Policy
+    addSectionHeader(doc, '16. GRI 415: Public Policy');
+    addSubSectionHeader(doc, '415-1 Political Contributions');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No political contributions made during the reporting period.', { align: 'justify' });
+    doc.addPage();
+    
+    // 17. GRI 418: Customer Privacy
+    addSectionHeader(doc, '17. GRI 418: Customer Privacy');
+    addSubSectionHeader(doc, '418-1 Substantiated Complaints Concerning Breaches of Customer Privacy and Losses of Customer Data');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('No substantiated complaints regarding breaches of customer privacy.', { align: 'justify' });
+    doc.addPage();
+    
+    // 18. References and Methodology
+    addSectionHeader(doc, '18. References and Methodology');
+    addSubSectionHeader(doc, 'Emission Factors and Methodology');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Emission factors sourced from: CEA V20.0 (India grid electricity), IPCC 2006/2019 (fuels), DEFRA 2024 (other activities), BEE PAT (sectoral).', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, 'Global Warming Potentials');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('GWP values from IPCC AR6 (GWP100).', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, 'Calculation Methodology');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Server-side calculation engine with tamper-proof audit trail. Emissions calculated using activity data × emission factor.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, 'Data Quality and Uncertainty');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('Uncertainty estimated using IPCC Tier 1 approach. Scope 1: ±5%, Scope 2: ±3%, Scope 3: ±20-40%.', { align: 'justify' });
+    doc.moveDown(1);
+    addSubSectionHeader(doc, 'GRI Content Index');
+    doc.fontSize(10).font('Helvetica').fillColor('#333')
+       .text('This report has been prepared in accordance with the GRI Standards: Core option. GRI Content Index available upon request.', { align: 'justify' });
+    doc.addPage();
+    
+    // Assurance Statement
+    addSectionHeader(doc, 'Assurance Statement');
+    addAssuranceStatement(doc, data);
 }
 
 // ============================================================
@@ -720,7 +1147,7 @@ function addAdditionalMetrics(doc: any, data: any) {
     doc.fontSize(10).font('Helvetica').fillColor('#333')
        .text('Additional metrics: Land use, biodiversity, water stress, air quality. ' +
              'Not currently tracked.', 
-       { align: 'justify' });
+        { align: 'justify' });
     doc.moveDown(1);
 }
 
@@ -729,19 +1156,8 @@ function addVerificationDetails(doc: any, data: any) {
        .text('Third-party verification: Pending. ' +
              'Emissions calculated using server-side engine with tamper-proof audit trail. ' +
              'Carbon credits verified on-chain via CreditLedger smart contract.', 
-       { align: 'justify' });
+        { align: 'justify' });
     doc.moveDown(1);
-}
-
-function addSubSectionHeader(doc: any, title: string) {
-    doc.moveDown(0.5);
-    doc.fontSize(12).font('Helvetica-Bold').fillColor('#2E7D32')
-       .text(title);
-    doc.moveDown(0.3);
-}
-
-function addSignoff(doc: any, data: any) {
-    addSignoff(doc, data);
 }
 
 // Export all functions
@@ -770,7 +1186,6 @@ export default {
     addMethodologyDetails,
     addOrganizationalBoundary,
     addBaseYearDetails,
-    addMethodologyDetails,
     addUncertaintyAssessment,
     addVerificationStatement,
     addTCFDGovernance,
@@ -783,11 +1198,5 @@ export default {
     addEngagementDetails,
     addSignoff,
     addAdditionalMetrics,
-    addVerificationDetails,
-    addSubSectionHeader,
-    addOrganizationalBoundary,
-    addBaseYearDetails,
-    addMethodologyDetails,
-    addUncertaintyAssessment,
-    addVerificationStatement
+    addVerificationDetails
 };

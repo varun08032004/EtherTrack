@@ -1,0 +1,1570 @@
+[
+  {
+    "exampleId": "gold-fuel-004",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 53641,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "Indian Oil Corporation Ltd (IOCL)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Main Kitchen",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-002",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 37896,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "Blue Dart Express Ltd",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Delhi Warehouse",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-002",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 21576,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "Indian Railways (IRCTC)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chennai Office",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-refrig-001",
+    "expectedDocType": "PURCHASE_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 15495,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "CoolTech HVAC Services",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Building A - Server Room",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-adv-001",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 17318,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "HPCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Site Office",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-coal-001",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 15956,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "Coal India Ltd (CIL)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Raichur TPP",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-005",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 44417,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Unit Nashik",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-015",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 30593,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Factory Aurangabad",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-017",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 39159,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Unit Bangalore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-019",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 46300,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Factory Trichy",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-043",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 38028,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Unit Bangalore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-047",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 33204,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Plant Madurai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-electricity-053",
+    "expectedDocType": "ELECTRICITY_BILL",
+    "predictedDocType": "ELECTRICITY_BILL",
+    "docTypeMatch": true,
+    "providerLatencyMs": 26353,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Unit Bangalore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 2,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-diesel-069",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 14233,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Works Trichy",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-diesel-101",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 59843,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Unit Nagpur",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-petrol-117",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 26875,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Plant Coimbatore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-petrol-119",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 23516,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Unit Nashik",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-petrol-133",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 17169,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Unit Hubli",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-petrol-149",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 24473,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Plant Bangalore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-petrol-151",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 17079,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Unit Hubli",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-petrol-155",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 18385,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Plant Pune",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-lpg-171",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 18030,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Unit Surat",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-lpg-191",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 22981,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Works Mangalore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-lpg-199",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 28702,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Unit Salem",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-249",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 27555,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Works Madurai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-253",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 32319,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Factory Coimbatore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-257",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 25990,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Unit Surat",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-265",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 24328,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Factory Salem",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-267",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 20161,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Unit Pune",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-269",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 25210,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Works Surat",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-png-273",
+    "expectedDocType": "FUEL_INVOICE",
+    "predictedDocType": "FUEL_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 15841,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Food Processing Works Hubli",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-287",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "FREIGHT_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 56389,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Unit Vadodara",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-289",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 13471,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Unit Vadodara",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-293",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 28216,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Works Hubli",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-301",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "FREIGHT_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 37117,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Works Nagpur",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-303",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 25640,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Food Processing Works Madurai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-305",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 17053,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Works Chennai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-319",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "FREIGHT_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 30315,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Unit Salem",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-freight-321",
+    "expectedDocType": "FREIGHT_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": false,
+    "providerLatencyMs": 28782,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Plant Hubli",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "DOCUMENT_CLASSIFICATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-337",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 12790,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Works Rajkot",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-343",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 13450,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Plant Rajkot",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-355",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 21663,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Plant Aurangabad",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-361",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 43597,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Works Surat",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-367",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 19037,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "MSEDCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Factory Pune",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-travel-377",
+    "expectedDocType": "TRAVEL_DOCUMENT",
+    "predictedDocType": "TRAVEL_DOCUMENT",
+    "docTypeMatch": true,
+    "providerLatencyMs": 17115,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Unit Surat",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-waste-401",
+    "expectedDocType": "WASTE_MANIFEST",
+    "predictedDocType": "WASTE_MANIFEST",
+    "docTypeMatch": true,
+    "providerLatencyMs": 42226,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Factory Vadodara",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-waste-407",
+    "expectedDocType": "WASTE_MANIFEST",
+    "predictedDocType": "WASTE_MANIFEST",
+    "docTypeMatch": true,
+    "providerLatencyMs": 15615,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Plant Chennai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-waste-415",
+    "expectedDocType": "WASTE_MANIFEST",
+    "predictedDocType": "WASTE_MANIFEST",
+    "docTypeMatch": true,
+    "providerLatencyMs": 18770,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Manufacturing Plant Pune",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-waste-417",
+    "expectedDocType": "WASTE_MANIFEST",
+    "predictedDocType": "WASTE_MANIFEST",
+    "docTypeMatch": true,
+    "providerLatencyMs": 16029,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "DGVCL",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Plant Salem",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-waste-427",
+    "expectedDocType": "WASTE_MANIFEST",
+    "predictedDocType": "WASTE_MANIFEST",
+    "docTypeMatch": true,
+    "providerLatencyMs": 23461,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Factory Pune",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-waste-435",
+    "expectedDocType": "WASTE_MANIFEST",
+    "predictedDocType": "WASTE_MANIFEST",
+    "docTypeMatch": true,
+    "providerLatencyMs": 31766,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "BESCOM",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Plant Hubli",
+        "predictedFacility": "MISSING",
+        "expectedScope": 3,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-refrigerant-457",
+    "expectedDocType": "PURCHASE_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 80881,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Food Processing Plant Chennai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-refrigerant-483",
+    "expectedDocType": "PURCHASE_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 11352,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Textile Unit Chennai",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-refrigerant-487",
+    "expectedDocType": "PURCHASE_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 14324,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "TANGEDCO (TNEB)",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Factory Bangalore",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-refrigerant-495",
+    "expectedDocType": "PURCHASE_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 13936,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Chemical Factory Pune",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  },
+  {
+    "exampleId": "gold-refrigerant-497",
+    "expectedDocType": "PURCHASE_INVOICE",
+    "predictedDocType": "PURCHASE_INVOICE",
+    "docTypeMatch": true,
+    "providerLatencyMs": 18434,
+    "providerFailures": 0,
+    "providerFinalSuccess": true,
+    "activities": [
+      {
+        "predictedActivity": "MISSING",
+        "predictedQuantity": 0,
+        "predictedUnit": "MISSING",
+        "predictedDate": "MISSING",
+        "expectedSupplier": "KSEB",
+        "predictedSupplier": "MISSING",
+        "expectedFacility": "Automotive Works Surat",
+        "predictedFacility": "MISSING",
+        "expectedScope": 1,
+        "predictedScope": 0,
+        "predictedCategory": "MISSING",
+        "evidenceCoverage": true,
+        "hallucination": false,
+        "firstWrongStage": "EVIDENCE_VALIDATION"
+      }
+    ],
+    "overallStatus": "SUCCESS"
+  }
+]

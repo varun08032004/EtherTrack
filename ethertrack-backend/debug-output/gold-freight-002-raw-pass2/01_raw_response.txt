@@ -1,0 +1,109 @@
+{
+  "candidateId": "A1",
+  "activityType": "UPSTREAM_TRANSPORT",
+  "quantity": {
+    "value": 1,
+    "unit": "shipment",
+    "confidence": 0.95,
+    "evidence": "Shipments: 1"
+  },
+  "unit": {
+    "value": "shipment",
+    "confidence": 0.95,
+    "evidence": "Shipments: 1"
+  },
+  "activityDate": {
+    "value": "2024-08-15",
+    "confidence": 0.95,
+    "evidence": "Date: 15-Aug-2024"
+  },
+  "supplier": {
+    "value": "Blue Dart Express Ltd",
+    "confidence": 0.95,
+    "evidence": "Blue Dart Express Ltd."
+  },
+  "facility": {
+    "value": "EtherTrack Manufacturing Pvt Ltd",
+    "confidence": 0.9,
+    "evidence": "SHIP TO: EtherTrack Manufacturing Pvt Ltd"
+  },
+  "geography": {
+    "value": "INDIA",
+    "confidence": 0.9,
+    "evidence": "Mumbai to Pune"
+  },
+  "region": {
+    "value": "MAHARASHTRA",
+    "confidence": 0.9,
+    "evidence": "State: Maharashtra (27)"
+  },
+  "city": {
+    "value": "PUNE",
+    "confidence": 0.9,
+    "evidence": "Pune"
+  },
+  "scope": {
+    "value": 3,
+    "confidence": 0.95,
+    "evidence": "Freight Transportation Services"
+  },
+  "category": {
+    "value": "TRANSPORT",
+    "confidence": 0.9,
+    "evidence": "Freight Transportation Services"
+  },
+  "extractionConfidence": 0.93,
+  "warnings": [],
+  "evidenceSpans": [
+    {
+      "field": "quantity",
+      "text": "Shipments: 1",
+      "location": "services"
+    },
+    {
+      "field": "unit",
+      "text": "Shipments: 1",
+      "location": "services"
+    },
+    {
+      "field": "activityDate",
+      "text": "Date: 15-Aug-2024",
+      "location": "header"
+    },
+    {
+      "field": "supplier",
+      "text": "Blue Dart Express Ltd.",
+      "location": "header"
+    },
+    {
+      "field": "facility",
+      "text": "SHIP TO: EtherTrack Manufacturing Pvt Ltd",
+      "location": "ship_to"
+    },
+    {
+      "field": "geography",
+      "text": "Mumbai to Pune",
+      "location": "services"
+    },
+    {
+      "field": "region",
+      "text": "State: Maharashtra (27)",
+      "location": "bill_to"
+    },
+    {
+      "field": "city",
+      "text": "Pune",
+      "location": "ship_to"
+    },
+    {
+      "field": "scope",
+      "text": "Freight Transportation Services",
+      "location": "services"
+    },
+    {
+      "field": "category",
+      "text": "Freight Transportation Services",
+      "location": "services"
+    }
+  ]
+}

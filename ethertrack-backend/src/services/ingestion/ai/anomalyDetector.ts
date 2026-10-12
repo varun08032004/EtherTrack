@@ -431,6 +431,47 @@ const ANOMALY_RULES: AnomalyRule[] = [
       return { detected: false, message: '' };
     },
   },
+  {
+    name: 'electricity_vs_dg_reconciliation',
+    type: 'QUANTITY_ANOMALY',
+    severity: 'WARNING',
+    check: (activity) => {
+      const activityType = activity.classification.activityType;
+      
+      // Check if this is diesel combustion for DG/Generator
+      const isDGActivity = activityType === 'DIESEL_COMBUSTION' && 
+        (activity.reconstructedActivity.fields.contextHints?.value as string[])?.some((h: string) => 
+          ['generator', 'dg', 'dg set', 'backup', 'standby', 'emergency'].includes(h.toLowerCase())
+        );
+      
+      // Check if this is grid electricity
+      const isGridElectricity = activityType === 'GRID_ELECTRICITY' || activityType === 'CAPTIVE_ELECTRICITY';
+      
+      if (isDGActivity) {
+        return {
+          detected: true,
+          message: `Diesel Generator (DG) activity detected. Verify this is not double-counted with grid electricity consumption for the same facility/period. DG sets typically provide backup power - ensure grid electricity and DG diesel are not both reporting the same energy consumption.`,
+          field: 'activityType',
+          rawValue: activityType,
+          suggestedResolution: 'Cross-reference with electricity bills for the same facility/period. If DG runs only during grid outages, ensure no double-counting of energy consumption.',
+          type: 'QUANTITY_ANOMALY',
+        };
+      }
+      
+      if (isGridElectricity) {
+        return {
+          detected: true,
+          message: `Grid electricity activity detected. Check if facility has on-site DG sets - diesel consumption for backup generation should be reported separately under Scope 1, not conflated with grid electricity under Scope 2.`,
+          field: 'activityType',
+          rawValue: activityType,
+          suggestedResolution: 'Verify facility has separate diesel generator fuel records. Grid electricity (Scope 2) and DG diesel (Scope 1) must be reported separately.',
+          type: 'QUANTITY_ANOMALY',
+        };
+      }
+      
+      return { detected: false, message: '' };
+    },
+  },
 ];
 
 function convertToBaseUnit(quantity: number, unit: string): number {

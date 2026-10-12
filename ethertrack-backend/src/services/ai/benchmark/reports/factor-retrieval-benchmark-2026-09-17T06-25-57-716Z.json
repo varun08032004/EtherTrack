@@ -1,0 +1,227 @@
+{
+  "timestamp": "2026-09-17T06:25:57.716Z",
+  "summary": {
+    "total": 9,
+    "resolved": 9,
+    "unresolved": 0,
+    "wrongFactor": 0,
+    "top1Accuracy": 0,
+    "wrongFactorRate": 0,
+    "unresolvedRate": 0
+  },
+  "perActivity": {
+    "LPG_COMBUSTION": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1,
+      "accuracy": 0
+    },
+    "UPSTREAM_TRANSPORT": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1,
+      "accuracy": 0
+    },
+    "BUSINESS_TRAVEL": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1,
+      "accuracy": 0
+    },
+    "REFRIGERANT_R410A": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1,
+      "accuracy": 0
+    },
+    "DIESEL_COMBUSTION": {
+      "total": 2,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 2,
+      "accuracy": 0
+    },
+    "COAL_COMBUSTION": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1,
+      "accuracy": 0
+    },
+    "GRID_ELECTRICITY": {
+      "total": 2,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 2,
+      "accuracy": 0
+    }
+  },
+  "details": [
+    {
+      "activity": "LPG_COMBUSTION",
+      "expectedFactorCode": "IN-LPG-COMMERCIAL-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "379dc32a-a218-4565-89c1-99795c518c01",
+        "factorCode": "FUEL_LPG_IPCC_2006",
+        "factorVersionId": "522f09a5-bfc3-4835-b374-d93977002339",
+        "factorValue": "2.98",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kg"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "UPSTREAM_TRANSPORT",
+      "expectedFactorCode": "IN-COURIER-LASTMILE-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "8b962d64-1339-4d41-bcb0-f50c099cc3ec",
+        "factorCode": "TRANSPORT_COURIER_IPCC_2006",
+        "factorVersionId": null,
+        "factorValue": "0.0000023",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "shipment"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "BUSINESS_TRAVEL",
+      "expectedFactorCode": "IN-RAIL-PASSENGER-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "c5c01f49-68e3-4c25-a7c1-f0a14b36ae1a",
+        "factorCode": "TRAVEL_ROAD_IPCC_2006",
+        "factorVersionId": null,
+        "factorValue": "0.000171",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "pkm"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "REFRIGERANT_R410A",
+      "expectedFactorCode": "IN-R410A-GWP-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "8180d188-bd7c-4177-861d-6b11c468ecb1",
+        "factorCode": "REFRIGERANT_R410A_IPCC_2006",
+        "factorVersionId": "87bb53a0-2971-42a2-a45a-0aeea4846e47",
+        "factorValue": "2088",
+        "unitNumerator": "tCO2e",
+        "unitDenominator": "kg"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "196c035e-f6c1-469b-9f8d-274f27295e30",
+        "factorCode": "FUEL_DIESEL_IPCC_2006",
+        "factorVersionId": "58a0692a-cc3f-49c5-8c79-dfb15fb45ec4",
+        "factorValue": "2.68",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "L"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "COAL_COMBUSTION",
+      "expectedFactorCode": "IN-COAL-BITUMINOUS-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "43c93fa2-58fc-4e1b-8744-9b044b2606b5",
+        "factorCode": "FUEL_COAL_IPCC_2006",
+        "factorVersionId": "1590ed56-545e-405b-b912-3ae973a06dc8",
+        "factorValue": "2.42",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kg"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "52f1a6c6-9072-46d8-960a-f2d7d298f92c",
+        "factorCode": "ELEC_GRID_IN_CEA_2024",
+        "factorVersionId": "f4605f01-1d66-4f3b-be55-6a9c5ae7a623",
+        "factorValue": "0.000727",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kWh"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "52f1a6c6-9072-46d8-960a-f2d7d298f92c",
+        "factorCode": "ELEC_GRID_IN_CEA_2024",
+        "factorVersionId": "f4605f01-1d66-4f3b-be55-6a9c5ae7a623",
+        "factorValue": "0.000727",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kWh"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "196c035e-f6c1-469b-9f8d-274f27295e30",
+        "factorCode": "FUEL_DIESEL_IPCC_2006",
+        "factorVersionId": "58a0692a-cc3f-49c5-8c79-dfb15fb45ec4",
+        "factorValue": "2.68",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "L"
+      },
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": 2
+    }
+  ]
+}

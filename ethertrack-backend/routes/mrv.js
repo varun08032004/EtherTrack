@@ -11,6 +11,7 @@ const { writeLimiter } = require('../middleware/rateLimit');
 const multer = require('multer');
 const MRVService = require('../src/services/mrvService').default;
 const { uploadToIPFS } = require('../services/ipfs');
+const { ipKeyGenerator } = require('express-rate-limit');
 
 const mrvService = new MRVService();
 
@@ -38,14 +39,14 @@ const upload = multer({
 const mrvWriteLimiter = require('express-rate-limit')({
     windowMs: 60 * 1000,
     max: 30,
-    keyGenerator: (req) => req.user?.id ?? req.ip,
+    keyGenerator: (req) => ipKeyGenerator(req.user?.id ?? req.ip),
     handler: (req, res) => res.status(429).json({ error: 'Too many MRV requests' })
 });
 
 const mrvReadLimiter = require('express-rate-limit')({
     windowMs: 60 * 1000,
     max: 120,
-    keyGenerator: (req) => req.user?.id ?? req.ip,
+    keyGenerator: (req) => ipKeyGenerator(req.user?.id ?? req.ip),
 });
 
 // ── Plan Management ──────────────────────────────────────────────────────────

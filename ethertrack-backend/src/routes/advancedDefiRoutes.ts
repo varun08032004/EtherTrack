@@ -2,7 +2,7 @@
 // Carbon Perpetuals, Options, Structured Products, Insurance endpoints
 
 import { Router, Request, Response } from 'express';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../../middleware/auth';
 import { query } from '../db/pool.js';
 
 const router = Router();

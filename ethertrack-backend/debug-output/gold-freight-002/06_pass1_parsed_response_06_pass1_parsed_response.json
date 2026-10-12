@@ -1,0 +1,3 @@
+{
+  "error": "Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\Users\\ASUS\\Desktop\\EtherTrack\\ethertrack-backend\\src\\services\\ingestion\\ai\\twoPassExtractor.mts' imported from C:\\Users\\ASUS\\Desktop\\EtherTrack\\ethertrack-backend\\src\\tests\\manual\\debug-freight-hallucination.ts"
+}

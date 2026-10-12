@@ -1,0 +1,193 @@
+{
+  "timestamp": "2026-09-14T17:25:46.716Z",
+  "summary": {
+    "total": 9,
+    "resolved": 9,
+    "unresolved": 0,
+    "wrongFactor": 9,
+    "top1Accuracy": 0,
+    "wrongFactorRate": 1,
+    "unresolvedRate": 0
+  },
+  "perActivity": {
+    "LPG_COMBUSTION": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1
+    },
+    "UPSTREAM_TRANSPORT": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1
+    },
+    "BUSINESS_TRAVEL": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1
+    },
+    "REFRIGERANT_R410A": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1
+    },
+    "DIESEL_COMBUSTION": {
+      "total": 2,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 2
+    },
+    "COAL_COMBUSTION": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 1
+    },
+    "GRID_ELECTRICITY": {
+      "total": 2,
+      "correct": 0,
+      "unresolved": 0,
+      "wrong": 2
+    }
+  },
+  "details": [
+    {
+      "activity": "LPG_COMBUSTION",
+      "expectedFactorCode": "IN-LPG-COMMERCIAL-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "379dc32a-a218-4565-89c1-99795c518c01",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "UPSTREAM_TRANSPORT",
+      "expectedFactorCode": "IN-COURIER-LASTMILE-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "8b962d64-1339-4d41-bcb0-f50c099cc3ec",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "BUSINESS_TRAVEL",
+      "expectedFactorCode": "IN-RAIL-PASSENGER-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "c5c01f49-68e3-4c25-a7c1-f0a14b36ae1a",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "REFRIGERANT_R410A",
+      "expectedFactorCode": "IN-R410A-GWP-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "8180d188-bd7c-4177-861d-6b11c468ecb1",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "196c035e-f6c1-469b-9f8d-274f27295e30",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "COAL_COMBUSTION",
+      "expectedFactorCode": "IN-COAL-BITUMINOUS-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "43c93fa2-58fc-4e1b-8744-9b044b2606b5",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "52f1a6c6-9072-46d8-960a-f2d7d298f92c",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "52f1a6c6-9072-46d8-960a-f2d7d298f92c",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "196c035e-f6c1-469b-9f8d-274f27295e30",
+        "factorValue": null
+      },
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": true
+    }
+  ]
+}

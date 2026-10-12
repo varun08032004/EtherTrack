@@ -71,8 +71,7 @@ export class IngestionEngine {
   constructor() {
     this.normalizationEngine = new ActivityNormalizationEngine();
     this.calculationEngine = new CalculationEngine();
-    this.factorService = require('../factorResolutionService').FactorResolutionService;
-    this.pool = require('../../db/pool').safeQuery ? require('../../db/pool') : null;
+    this.factorService = FactorResolutionService;
   }
 
   /**
@@ -81,6 +80,8 @@ export class IngestionEngine {
   async initialize(): Promise<void> {
     await this.normalizationEngine.initialize();
     await this.calculationEngine.initialize();
+    const { pool } = await import('../../db/pool.js');
+    this.pool = pool;
   }
 
   /**

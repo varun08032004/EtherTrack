@@ -1,0 +1,1 @@
+INSERT INTO schema_migrations (version, name, checksum) VALUES ('081', 'get_conversion_at_date_and_calc_immutability', '5ac55b577c2a380e') ON CONFLICT (version) DO UPDATE SET name = EXCLUDED.name, checksum = EXCLUDED.checksum, applied_at = NOW();

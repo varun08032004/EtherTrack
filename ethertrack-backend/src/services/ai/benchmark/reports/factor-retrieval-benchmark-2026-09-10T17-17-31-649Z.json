@@ -1,0 +1,166 @@
+{
+  "timestamp": "2026-09-10T17:17:31.649Z",
+  "summary": {
+    "total": 9,
+    "resolved": 0,
+    "unresolved": 9,
+    "wrongFactor": 0,
+    "top1Accuracy": 0,
+    "wrongFactorRate": 0,
+    "unresolvedRate": 1
+  },
+  "perActivity": {
+    "LPG_COMBUSTION": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 1,
+      "wrong": 0
+    },
+    "UPSTREAM_TRANSPORT": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 1,
+      "wrong": 0
+    },
+    "BUSINESS_TRAVEL": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 1,
+      "wrong": 0
+    },
+    "REFRIGERANT_R410A": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 1,
+      "wrong": 0
+    },
+    "DIESEL_COMBUSTION": {
+      "total": 2,
+      "correct": 0,
+      "unresolved": 2,
+      "wrong": 0
+    },
+    "COAL_COMBUSTION": {
+      "total": 1,
+      "correct": 0,
+      "unresolved": 1,
+      "wrong": 0
+    },
+    "GRID_ELECTRICITY": {
+      "total": 2,
+      "correct": 0,
+      "unresolved": 2,
+      "wrong": 0
+    }
+  },
+  "details": [
+    {
+      "activity": "LPG_COMBUSTION",
+      "expectedFactorCode": "IN-LPG-COMMERCIAL-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "UPSTREAM_TRANSPORT",
+      "expectedFactorCode": "IN-COURIER-LASTMILE-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "BUSINESS_TRAVEL",
+      "expectedFactorCode": "IN-RAIL-PASSENGER-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "REFRIGERANT_R410A",
+      "expectedFactorCode": "IN-R410A-GWP-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "COAL_COMBUSTION",
+      "expectedFactorCode": "IN-COAL-BITUMINOUS-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": null,
+      "topCandidates": [],
+      "top1Match": false,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": true,
+      "wrongFactor": false
+    }
+  ]
+}

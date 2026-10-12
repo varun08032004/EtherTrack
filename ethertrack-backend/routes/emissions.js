@@ -156,7 +156,7 @@ const safeUUID = (val) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Manual Entry Adapter (Canonical Ingestion Pipeline)
 // ─────────────────────────────────────────────────────────────────────────────
-let manualEntryAdapter: any = null;
+let manualEntryAdapter = null;
 
 async function getManualEntryAdapter() {
   if (!manualEntryAdapter) {
@@ -354,7 +354,7 @@ router.post('/log', authenticate, requirePlan('growth'), writeLimiter, async (re
     calculationMethod, formulaId, formulaVersion,
     geography, region, sector,
     businessUnitId, facilityId, assetId, emissionSourceId,
-    periodId, factorVersionId,
+    periodId,
     idempotencyKey,
     metadata
   } = req.body;
@@ -862,7 +862,7 @@ router.post('/import/preview', authenticate, upload.single('file'), async (req, 
 
     // Parse first selected sheet to show column mapping preview
     const previewSheet = discoveries.find(d => d.isSelected) || discoveries[0];
-    let preview: any = null;
+    let preview = null;
     
     if (previewSheet && previewSheet.rowCount > 0) {
       let sheets;
@@ -1026,6 +1026,205 @@ router.post('/profile', authenticate, writeLimiter, async (req, res) => {
     // Invalidate emissions profile cache
     require('../services/cacheStrategy').invalidate(`emissions:profile:${req.user.id}`);
   } catch (err) { dbErr(res, 'Save profile', err); }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/emissions/ledger/export — Export GHG Ledger as CSV/Excel
+// ─────────────────────────────────────────────────────────────────────────────
+router.get('/ledger/export', authenticate, async (req, res) => {
+  const { format = 'csv', startDate, endDate, facilityId, scope, includeReconciliation } = req.query;
+  
+  if (!canAccessEmissions(req, 'read')) {
+    return res.status(403).json({ error: 'Your role does not have access to emissions data' });
+  }
+
+  try {
+    const scopeFilter = scope ? `AND gl.ghg_scope = ${parseInt(scope)}` : '';
+    const facilityFilter = facilityId ? `AND gl.facility_id = '${facilityId}'` : '';
+    const orgId = req.user.org_id || req.user.id;
+    
+    let dateFilter = '';
+    if (startDate) dateFilter += ` AND gl.activity_date >= '${startDate}'`;
+    if (endDate) dateFilter += ` AND gl.activity_date <= '${endDate}'`;
+
+    const { rows } = await query(`
+      SELECT 
+        gl.ledger_id as "ledgerId",
+        gl.calculation_id as "calculationId",
+        gl.activity_date as "activityDate",
+        gl.ghg_scope as "scope",
+        gl.scope_3_category as "scope3Category",
+        gl.canonical_activity_type as "activityType",
+        gl.emission_category as "emissionCategory",
+        gl.geography,
+        gl.original_quantity as "originalQuantity",
+        gl.original_unit as "originalUnit",
+        gl.normalized_quantity as "normalizedQuantity",
+        gl.normalized_unit as "normalizedUnit",
+        gl.unit_conversion as "unitConversion",
+        gl.factor_code as "factorCode",
+        gl.factor_version_id as "factorVersionId",
+        gl.factor_value as "factorValue",
+        gl.factor_unit_numerator as "factorUnitNumerator",
+        gl.factor_unit_denominator as "factorUnitDenominator",
+        gl.factor_geography as "factorGeography",
+        gl.factor_methodology as "factorMethodology",
+        gl.factor_effective_from as "factorEffectiveFrom",
+        gl.factor_source as "factorSource",
+        gl.factor_gwp_basis as "factorGwpBasis",
+        gl.factor_uncertainty_pct as "factorUncertaintyPct",
+        gl.calculation_method as "calculationMethod",
+        gl.engine_version as "engineVersion",
+        gl.formula_id as "formulaId",
+        gl.formula_version as "formulaVersion",
+        gl.co2e,
+        gl.ghg_gas as "ghgGas",
+        gl.co2e_basis as "co2eBasis",
+        gl.uncertainty_pct as "uncertaintyPct",
+        gl.gas_breakdown as "gasBreakdown",
+        gl.allocation_method as "allocationMethod",
+        gl.allocation_factor as "allocationFactor",
+        gl.allocation_basis as "allocationBasis",
+        gl.calculation_hash as "calculationHash",
+        gl.input_hash as "inputHash",
+        gl.provenance_hash as "provenanceHash",
+        gl.calculation_details as "calculationDetails",
+        gl.state,
+        gl.posted_at as "postedAt",
+        gl.posted_by as "postedBy",
+        f.name as "facilityName",
+        f.code as "facilityCode"
+      FROM ghg_ledger gl
+      LEFT JOIN facilities f ON f.facility_id = gl.facility_id
+      WHERE gl.organization_id = $1
+        ${scopeFilter}
+        ${facilityFilter}
+        ${dateFilter}
+        AND gl.state = 'POSTED'
+      ORDER BY gl.activity_date DESC, gl.posted_at DESC
+    `, [orgId]);
+
+    if (format === 'excel') {
+      // Generate Excel using xlsx
+      const XLSX = require('xlsx');
+      
+      // Main ledger sheet
+      const ledgerData = rows.map(r => ({
+        'Ledger ID': r.ledgerId,
+        'Calculation ID': r.calculationId,
+        'Activity Date': r.activityDate,
+        'Scope': r.scope,
+        'Scope 3 Category': r.scope3Category || '',
+        'Activity Type': r.activityType,
+        'Emission Category': r.emissionCategory,
+        'Geography': r.geography || '',
+        'Facility': r.facilityName || '',
+        'Facility Code': r.facilityCode || '',
+        'Original Quantity': r.originalQuantity,
+        'Original Unit': r.originalUnit,
+        'Normalized Quantity': r.normalizedQuantity,
+        'Normalized Unit': r.normalizedUnit,
+        'Factor Code': r.factorCode,
+        'Factor Version ID': r.factorVersionId || '',
+        'Factor Value': r.factorValue,
+        'Factor Unit Numerator': r.factorUnitNumerator,
+        'Factor Unit Denominator': r.factorUnitDenominator,
+        'Factor Geography': r.factorGeography,
+        'Factor Methodology': r.factorMethodology,
+        'Factor Effective From': r.factorEffectiveFrom,
+        'Factor Source': r.factorSource,
+        'Factor GWP Basis': r.factorGwpBasis || 'GWP100',
+        'Factor Uncertainty %': r.factorUncertaintyPct || '',
+        'Calculation Method': r.calculationMethod,
+        'Engine Version': r.engineVersion,
+        'Formula ID': r.formulaId || '',
+        'Formula Version': r.formulaVersion || '',
+        'CO2e (tCO2e)': r.co2e,
+        'GHG Gas': r.ghgGas,
+        'CO2e Basis': r.co2eBasis,
+        'Uncertainty %': r.uncertaintyPct || '',
+        'Calculation Hash': r.calculationHash,
+        'Input Hash': r.inputHash,
+        'State': r.state,
+        'Posted At': r.postedAt,
+        'Posted By': r.postedBy || ''
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(ledgerData);
+      XLSX.utils.book_append_sheet(wb, ws, 'GHG Ledger');
+
+      // Add reconciliation sheet if requested
+      if (includeReconciliation === 'true') {
+        const { reconcileFacilityElectricityAndDG } = require('../src/services/reconciliationService');
+        // Get unique facilities from the data
+        const facilities = [...new Set(rows.filter(r => r.facilityName).map(r => r.facilityId))];
+        
+        for (const facId of facilities) {
+          try {
+            const recon = await reconcileFacilityElectricityAndDG(facId, startDate || '2020-01-01', endDate || new Date().toISOString().split('T')[0], orgId);
+            const reconData = recon.reconciliationItems.map(item => ({
+              'Facility': facId,
+              'Type': item.type,
+              'Severity': item.severity,
+              'Title': item.title,
+              'Description': item.description,
+              'Variance %': item.variancePct || '',
+              'Suggested Resolution': item.suggestedResolution
+            }));
+            const wsRecon = XLSX.utils.json_to_sheet(reconData);
+            XLSX.utils.book_append_sheet(wb, wsRecon, `Reconciliation_${facId.substring(0, 8)}`);
+          } catch (e) {
+            console.warn('Reconciliation failed for facility:', facId, e.message);
+          }
+        }
+      }
+
+      const excelBuffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="ghg-ledger-${new Date().toISOString().split('T')[0]}.xlsx"`);
+      res.setHeader('Content-Length', excelBuffer.length);
+      return res.send(excelBuffer);
+    } else {
+      // CSV format
+      const headers = [
+        'Ledger ID', 'Calculation ID', 'Activity Date', 'Scope', 'Scope 3 Category',
+        'Activity Type', 'Emission Category', 'Geography', 'Facility', 'Facility Code',
+        'Original Quantity', 'Original Unit', 'Normalized Quantity', 'Normalized Unit',
+        'Factor Code', 'Factor Version ID', 'Factor Value', 'Factor Unit Numerator',
+        'Factor Unit Denominator', 'Factor Geography', 'Factor Methodology',
+        'Factor Effective From', 'Factor Source', 'Factor GWP Basis', 'Factor Uncertainty %',
+        'Calculation Method', 'Engine Version', 'Formula ID', 'Formula Version',
+        'CO2e (tCO2e)', 'GHG Gas', 'CO2e Basis', 'Uncertainty %',
+        'Calculation Hash', 'Input Hash', 'State', 'Posted At', 'Posted By'
+      ];
+
+      const csvRows = [headers.join(',')];
+      
+      for (const r of rows) {
+        const row = [
+          r.ledgerId, r.calculationId, r.activityDate, r.scope, r.scope3Category || '',
+          r.activityType, r.emissionCategory, r.geography || '', r.facilityName || '', r.facilityCode || '',
+          r.originalQuantity, r.originalUnit, r.normalizedQuantity, r.normalizedUnit,
+          r.factorCode, r.factorVersionId || '', r.factorValue, r.factorUnitNumerator,
+          r.factorUnitDenominator, r.factorGeography, r.factorMethodology,
+          r.factorEffectiveFrom, r.factorSource, r.factorGwpBasis || 'GWP100', r.factorUncertaintyPct || '',
+          r.calculationMethod, r.engineVersion, r.formulaId || '', r.formulaVersion || '',
+          r.co2e, r.ghgGas, r.co2eBasis, r.uncertaintyPct || '',
+          r.calculationHash, r.inputHash, r.state, r.postedAt, r.postedBy || ''
+        ];
+        csvRows.push(row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      }
+
+      const csvContent = csvRows.join('\n');
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="ghg-ledger-${new Date().toISOString().split('T')[0]}.csv"`);
+      res.setHeader('Content-Length', Buffer.byteLength(csvContent));
+      return res.send(csvContent);
+    }
+  } catch (err) { dbErr(res, 'Export ledger', err); }
 });
 
 module.exports = router;

@@ -284,6 +284,56 @@ const TEMPLATES = {
     }),
   }),
 
+  'support-ticket-reply': ({ name, ticketNumber, adminName, replyMessage, ticketUrl }) => ({
+    subject: `Update on your ticket ${ticketNumber}`,
+    html: layout({
+      eyebrow: 'SUPPORT', title: 'New Reply on Your Ticket',
+      bodyHtml: `
+        <p style="margin:0 0 16px">Hi ${name || 'there'}, our support team has replied to your ticket.</p>
+        ${kv([['Ticket number', ticketNumber], ['From', adminName || 'EtherTrack Support']])}
+        <div style="background:#0a130e;border:1px solid #1a4d30;border-radius:8px;padding:16px;margin:20px 0;font-size:13px;color:#d6f5e3;white-space:pre-wrap">${replyMessage}</div>
+        ${ticketUrl ? button(ticketUrl, 'View Ticket →') : ''}
+        <p style="margin:16px 0 0;font-size:12px">Reply to this email or visit the ticket to continue the conversation.</p>`,
+    }),
+  }),
+
+  'support-ticket-resolved': ({ name, ticketNumber, resolutionMessage, ratingUrl }) => ({
+    subject: `Your ticket ${ticketNumber} has been resolved ✅`,
+    html: layout({
+      eyebrow: 'SUPPORT', title: 'Ticket Resolved',
+      bodyHtml: `
+        <p style="margin:0 0 16px">Hi ${name || 'there'}, your support ticket has been marked as resolved.</p>
+        ${kv([['Ticket number', ticketNumber]])}
+        ${resolutionMessage ? `<div style="background:#040f09;border:1px solid #10b98133;border-radius:8px;padding:16px;margin:20px 0;font-size:13px;color:#d6f5e3;white-space:pre-wrap"><strong style="color:#10b981">Resolution:</strong><br>${resolutionMessage}</div>` : ''}
+        ${ratingUrl ? `<p style="margin:24px 0 0">How was your experience? ${button(ratingUrl, 'Rate Support →', 'linear-gradient(135deg,#f59e0b,#d97706)')}</p>` : ''}`,
+    }),
+  }),
+
+  'support-ticket-closed': ({ name, ticketNumber, adminNote, ticketUrl }) => ({
+    subject: `Your ticket ${ticketNumber} has been closed`,
+    html: layout({
+      eyebrow: 'SUPPORT', title: 'Ticket Closed',
+      bodyHtml: `
+        <p style="margin:0 0 16px">Hi ${name || 'there'}, your support ticket has been closed.</p>
+        ${kv([['Ticket number', ticketNumber]])}
+        ${adminNote ? `<div style="background:#0a130e;border:1px solid #1a4d30;border-radius:8px;padding:16px;margin:20px 0;font-size:13px;color:#d6f5e3;white-space:pre-wrap"><strong style="color:#f59e0b">Admin note:</strong><br>${adminNote}</div>` : ''}
+        ${ticketUrl ? button(ticketUrl, 'View Ticket →') : ''}
+        <p style="margin:16px 0 0;font-size:12px">If the issue persists, you can reopen the ticket or create a new one.</p>`,
+    }),
+  }),
+
+  'support-ticket-reopened': ({ name, ticketNumber, adminNote, ticketUrl }) => ({
+    subject: `Your ticket ${ticketNumber} has been reopened`,
+    html: layout({
+      eyebrow: 'SUPPORT', title: 'Ticket Reopened',
+      bodyHtml: `
+        <p style="margin:0 0 16px">Hi ${name || 'there'}, your support ticket has been reopened.</p>
+        ${kv([['Ticket number', ticketNumber]])}
+        ${adminNote ? `<div style="background:#0a130e;border:1px solid #1a4d30;border-radius:8px;padding:16px;margin:20px 0;font-size:13px;color:#d6f5e3;white-space:pre-wrap">${adminNote}</div>` : ''}
+        ${ticketUrl ? button(ticketUrl, 'View Ticket →') : ''}`,
+    }),
+  }),
+
   'new-ticket-internal': ({ ticketNumber, userEmail, userId, userName, type, subjectLine, page, message, adminUrl }) => ({
     subject: `🎫 New Support Ticket — ${ticketNumber}`,
     html: layout({

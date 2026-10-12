@@ -5,7 +5,7 @@ import {
   DocumentSource,
 } from './types';
 
-const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns: RegExp[]; weight: number }> = {
+const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns: RegExp[]; weight: number; negativeKeywords?: string[]; negativePatterns?: RegExp[] }> = {
   ELECTRICITY_BILL: {
     keywords: [
       'electricity bill', 'power bill', 'energy bill', 'utility bill',
@@ -26,8 +26,39 @@ const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns
       /\b(?:discom|distribution\s+company)\b/i,
     ],
     weight: 1.0,
+    negativeKeywords: [
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt', 'consignment',
+      'lorry', 'truck', 'transporter', 'consignor', 'consignee', 'waybill',
+      'freight charges', 'transport charges', 'loading', 'unloading',
+      'travel', 'flight', 'boarding', 'pnr', 'hotel', 'hotel stay', 'room nights',
+      'air ticket', 'air fare', 'boarding pass', 'departure', 'arrival',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'waste manifest', 'waste generator', 'treatment facility', 'disposal facility',
+      'refrigerant', 'refrigerant gas', 'r-134a', 'r-410a', 'r-32', 'r-22',
+      'hvac', 'air conditioning', 'ac service', 'gas top-up', 'cylinder',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill', 'gr number',
+      'goods receipt', 'transporter', 'vehicle number', 'loading', 'unloading',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'airline', 'airways', 'sector', 'boarding pass', 'pnr number',
+      'passenger', 'passenger name', 'ticket', 'fare', 'baggage',
+      'waste disposal', 'waste collection', 'scrap', 'scrap sale', 'scrap invoice',
+      'refrigerant gas', 'refrigerant cylinder', 'gas refill', 'ac gas',
+      'freight forwarder', 'customs broker', 'import export', 'shipment',
+      'container', 'teu', 'feu', 'lcl', 'fcl',
+    ],
+    negativePatterns: [
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+      /\b(?:flight|boarding|pnr|boarding\s+pass)\b/i,
+      /\b(?:hotel|room)\s+(?:charges|rent|tariff|stay)\b/i,
+      /\b(?:waste|hazardous)\s+(?:manifest|disposal|treatment)\b/i,
+      /\b(?:refrigerant|hvac)\s+(?:gas|cylinder|refill|service)\b/i,
+      /\b(?:lorry\s+receipt|consignment\s+note|goods\s+receipt)\b/i,
+    ],
+    weight: 1.0,
   },
-  FUEL_INVOICE: {
+FUEL_INVOICE: {
     keywords: [
       'diesel', 'petrol', 'gasoline', 'fuel', 'hsd', 'high speed diesel',
       'lpg', 'liquefied petroleum gas', 'cng', 'compressed natural gas',
@@ -35,16 +66,53 @@ const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns
       'low sulphur heavy stock', 'aviation turbine fuel', 'atf', 'jet fuel',
       'kerosene', 'sko', 'superior kerosene oil', 'biomass', 'briquettes',
       'bunker fuel', 'marine fuel', 'vlsfo', 'lsfo', 'mgo', 'ifo',
+      'coal', 'steam coal', 'thermal coal', 'coal combustion', 'coal invoice',
+      'gcv', 'ncv', 'calorific value', 'ash content', 'moisture',
       'indian oil', 'bharat petroleum', 'hindustan petroleum', 'reliance',
       'essar', 'shell', 'bp', 'hpcl', 'bpcl', 'iocl',
+      'coal india', 'cil', 'sccL', 'western coalfields', 'eastern coalfields',
     ],
     patterns: [
-      /\b(?:quantity|qty|litres?|liters?|kl|mt|tonnes?)\b/i,
+      /\b(?:quantity|qty|litres?|liters?|kl|mt|tonnes?|kg)\b/i,
       /\b(?:density|calorific|gcv|ncv|specific\s+gravity)\b/i,
       /\b(?:rate|price)\s+(?:per|\/)\s*(?:litre|liter|kl|mt|kg)\b/i,
-      /\b(?:hsd|ms|lpg|cng|png|furnace\s+oil)\b/i,
+      /\b(?:hsd|ms|lpg|cng|png|furnace\s+oil|coal|steam\s+coal|thermal\s+coal)\b/i,
     ],
-    weight: 1.0,
+    weight: 1.2,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'refrigerant', 'refrigerant gas', 'hvac', 'ac service',
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:units?\s+consumed|consumption)\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+      /\b(?:lorry|lorry\s+receipt|lr\s+(?:no|number))\b/i,
+    ],
+    weight: 1.2,
   },
   GST_INVOICE: {
     keywords: [
@@ -62,7 +130,47 @@ const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns
       /\b(?:e.?way\s+bill)\b/i,
       /\b(?:place\s+of\s+supply)\b/i,
     ],
-    weight: 0.9,
+    weight: 1.0,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'refrigerant', 'refrigerant gas', 'hvac', 'ac service',
+      'gas top-up', 'cylinder', 'refrigerant gas', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:units?\s+consumed|consumption)\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+      /\b(?:lorry|lorry\s+receipt|lr\s+(?:no|number))\b/i,
+      /\b(?:hotel|room)\s+(?:charges|rent|tariff|stay)\b/i,
+      /\b(?:flight|air\s+ticket|air\s+fare)\b/i,
+      /\b(?:boarding\s+pass|pnr)\b/i,
+      /\b(?:waste|hazardous)\s+(?:manifest|disposal|treatment)\b/i,
+      /\b(?:refrigerant|hvac)\s+(?:gas|cylinder|refill|service)\b/i,
+    ],
+    weight: 1.0,
   },
   PURCHASE_INVOICE: {
     keywords: [
@@ -70,14 +178,70 @@ const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns
       'supplier invoice', 'bill of supply', 'credit note', 'debit note',
       'item description', 'quantity', 'rate', 'amount', 'total',
       'terms of payment', 'delivery date', 'dispatch through',
+      'procurement', 'procurement invoice', 'supplier invoice', 'vendor invoice',
+      'material receipt', 'goods receipt', 'grn', 'goods receipt note',
+      'purchase requisition', 'pr number', 'indent', 'requisition',
+      'procure to pay', 'p2p', 'vendor payment', 'supplier payment',
+      'accounts payable', 'ap invoice', 'ap invoice processing',
+      'three way matching', 'three way match', '2-way match', '3-way match',
     ],
     patterns: [
       /\b(?:purchase\s+(?:invoice|order))\b/i,
       /\b(?:vendor|supplier)\s+(?:invoice|bill)\b/i,
       /\b(?:po\s+(?:no|number))\b/i,
       /\b(?:item\s+(?:description|name))\b/i,
+      /\b(?:goods\s+receipt|grn|grn\s+number)\b/i,
+      /\b(?:material\s+receipt|material\s+receipt\s+note)\b/i,
+      /\b(?:purchase\s+requisition|pr\s+(?:no|number))\b/i,
+      /\b(?:indent|requisition)\b/i,
+      /\b(?:procure\s+to\s+pay|p2p)\b/i,
+      /\b(?:accounts\s+payable|ap\s+(?:invoice|processing))\b/i,
+      /\b(?:three\s+way\s+match|3.way\s+match|2.way\s+match)\b/i,
     ],
-    weight: 0.8,
+    weight: 1.2,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'refrigerant', 'refrigerant gas', 'hvac', 'ac service',
+      'gas top-up', 'cylinder', 'refrigerant gas', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+      'r-134a', 'r-410a', 'r-32', 'r-22', 'r-407c', 'r-404a',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'refrigerant', 'refrigerant gas', 'hvac', 'ac service',
+      'gas top-up', 'cylinder', 'refrigerant gas', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+      'r-134a', 'r-410a', 'r-32', 'r-22', 'r-407c', 'r-404a',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+      /\b(?:refrigerant|refrigerant\s+gas)\b/i,
+      /\b(?:r-134a|r-410a|r-32|r-22|r-407c|r-404a)\b/i,
+      /\b(?:hvac|air\s+conditioning)\b/i,
+      /\b(?:gas\s+(?:top.up|refill)|cylinder)\b/i,
+      /\b(?:ac\s+(?:service|maintenance|gas))\b/i,
+    ],
+    weight: 1.2,
   },
   TRANSPORT_DOCUMENT: {
     keywords: [
@@ -102,14 +266,56 @@ const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns
       'freight forwarder', 'customs broker', 'import export', 'shipment',
       'container', 'teu', 'feu', 'lcl', 'fcl', 'weight', 'volume',
       'freight charges', 'handling charges', 'customs duty', 'insurance',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'consignor', 'consignee', 'weight', 'packages', 'freight charges',
+      'loading', 'unloading', 'delivery', 'dispatch',
+      'transporter', 'transporter name', 'vehicle number',
+      'consignor', 'consignee', 'origin', 'destination',
+      'loading', 'unloading', 'delivery', 'dispatch',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number',
     ],
     patterns: [
       /\b(?:freight|logistics|shipping)\s+(?:invoice|bill|charges)\b/i,
       /\b(?:bill\s+of\s+lading|air\s+waybill)\b/i,
       /\b(?:container\s+(?:no|number))\b/i,
       /\b(?:import|export)\s+(?:shipment|documents)\b/i,
+      /\b(?:lorry\s+receipt|lr\s+(?:no|number))\b/i,
+      /\b(?:consignment\s+note|consignment\s+(?:no|number))\b/i,
+      /\b(?:waybill|goods\s+receipt|gr\s+(?:no|number))\b/i,
+      /\b(?:transporter|transporter\s+name)\b/i,
+      /\b(?:consignor|consignee)\b/i,
+      /\b(?:vehicle\s+(?:no|number|reg))\b/i,
     ],
-    weight: 0.9,
+    weight: 1.5,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'refrigerant', 'refrigerant gas', 'hvac', 'ac service',
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:units?\s+consumed|consumption)\b/i,
+    ],
+    weight: 1.5,
   },
   WASTE_MANIFEST: {
     keywords: [
@@ -125,6 +331,279 @@ const DOCUMENT_TYPE_SIGNALS: Record<DocumentType, { keywords: string[]; patterns
       /\b(?:manifest\s+(?:no|number))\b/i,
     ],
     weight: 1.0,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'gas top-up', 'cylinder', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+    ],
+    weight: 1.2,
+  },
+  TRAVEL_DOCUMENT: {
+    keywords: [
+      'travel', 'travel invoice', 'travel bill', 'travel expenses',
+      'flight', 'air ticket', 'air fare', 'air travel',
+      'hotel', 'hotel stay', 'hotel bill', 'hotel invoice',
+      'room nights', 'room charges', 'accommodation',
+      'boarding pass', 'boarding pass', 'pnr', 'pnr number',
+      'departure', 'arrival', 'origin', 'destination',
+      'passenger', 'passenger name', 'ticket', 'fare',
+      'baggage', 'baggage allowance', 'check-in',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'airline', 'airways', 'sector', 'boarding pass',
+      'pnr number', 'pnr number', 'departure', 'arrival',
+      'passenger name', 'ticket', 'fare', 'baggage',
+    ],
+    patterns: [
+      /\b(?:flight|air\s+ticket|air\s+fare)\b/i,
+      /\b(?:boarding\s+pass|pnr)\b/i,
+      /\b(?:hotel|room)\s+(?:charges|rent|tariff|stay)\b/i,
+      /\b(?:airline|airways)\b/i,
+      /\b(?:pnr|passenger\s+name)\b/i,
+      /\b(?:departure|arrival)\b/i,
+      /\b(?:ticket|fare|baggage)\b/i,
+      /\b(?:hotel|room)\s+(?:charges|rent|tariff|stay)\b/i,
+    ],
+    weight: 1.2,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'gas top-up', 'cylinder', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+    ],
+    weight: 1.2,
+  },
+REFRIGERANT_DOCUMENT: {
+    keywords: [
+      'refrigerant', 'refrigerant gas', 'refrigerant gas',
+      'r-134a', 'r-410a', 'r-32', 'r-22', 'r-407c', 'r-404a',
+      'hvac', 'air conditioning', 'ac service', 'ac maintenance',
+      'gas top-up', 'gas refill', 'cylinder', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+      'refrigerant gas', 'refrigerant cylinder', 'gas refill',
+      'ac gas', 'hvac service', 'ac maintenance',
+      'refrigerant gas', 'refrigerant cylinder', 'gas refill',
+      'ac gas', 'hvac service', 'ac maintenance',
+    ],
+    patterns: [
+      /\b(?:refrigerant|refrigerant\s+gas)\b/i,
+      /\b(?:r-134a|r-410a|r-32|r-22|r-407c|r-404a)\b/i,
+      /\b(?:hvac|air\s+conditioning)\b/i,
+      /\b(?:gas\s+(?:top.up|refill)|cylinder)\b/i,
+      /\b(?:ac\s+(?:service|maintenance|gas))\b/i,
+    ],
+    weight: 1.5,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'purchase invoice', 'purchase order', 'po number', 'vendor invoice',
+      'supplier invoice', 'bill of supply', 'credit note', 'debit note',
+      'item description', 'quantity', 'rate', 'amount', 'total',
+      'terms of payment', 'delivery date', 'dispatch through',
+      'procurement', 'procurement invoice', 'supplier invoice', 'vendor invoice',
+      'material receipt', 'goods receipt', 'grn', 'goods receipt note',
+      'purchase requisition', 'pr number', 'indent', 'requisition',
+      'procure to pay', 'p2p', 'vendor payment', 'supplier payment',
+      'accounts payable', 'ap invoice', 'ap invoice processing',
+      'three way matching', 'three way match', '2-way match', '3-way match',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+      /\b(?:purchase\s+(?:invoice|order))\b/i,
+      /\b(?:vendor|supplier)\s+(?:invoice|bill)\b/i,
+      /\b(?:po\s+(?:no|number))\b/i,
+      /\b(?:item\s+(?:description|name))\b/i,
+      /\b(?:goods\s+receipt|grn|grn\s+number)\b/i,
+      /\b(?:material\s+receipt|material\s+receipt\s+note)\b/i,
+      /\b(?:purchase\s+requisition|pr\s+(?:no|number))\b/i,
+      /\b(?:indent|requisition)\b/i,
+      /\b(?:procure\s+to\s+pay|p2p)\b/i,
+      /\b(?:accounts\s+payable|ap\s+(?:invoice|processing))\b/i,
+      /\b(?:three\s+way\s+match|3.way\s+match|2.way\s+match)\b/i,
+    ],
+    weight: 1.5,
+  },
+  TRAVEL_DOCUMENT: {
+    keywords: [
+      'travel', 'travel invoice', 'travel bill', 'travel expenses',
+      'flight', 'air ticket', 'air fare', 'air travel',
+      'hotel', 'hotel stay', 'hotel bill', 'hotel invoice',
+      'room nights', 'room charges', 'accommodation',
+      'boarding pass', 'boarding pass', 'pnr', 'pnr number',
+      'departure', 'arrival', 'origin', 'destination',
+      'passenger', 'passenger name', 'ticket', 'fare',
+      'baggage', 'baggage allowance', 'check-in',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'airline', 'airways', 'sector', 'boarding pass',
+      'pnr number', 'pnr number', 'departure', 'arrival',
+      'passenger name', 'ticket', 'fare', 'baggage',
+    ],
+    patterns: [
+      /\b(?:flight|air\s+ticket|air\s+fare)\b/i,
+      /\b(?:boarding\s+pass|pnr)\b/i,
+      /\b(?:hotel|room)\s+(?:charges|rent|tariff|stay)\b/i,
+      /\b(?:airline|airways)\b/i,
+      /\b(?:pnr|passenger\s+name)\b/i,
+      /\b(?:departure|arrival)\b/i,
+      /\b(?:ticket|fare|baggage)\b/i,
+      /\b(?:hotel|room)\s+(?:charges|rent|tariff|stay)\b/i,
+    ],
+    weight: 1.5,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'waste', 'hazardous waste', 'landfill', 'incineration', 'recycling',
+      'gas top-up', 'cylinder', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+    ],
+    weight: 1.5,
+  },
+  WASTE_MANIFEST: {
+    keywords: [
+      'waste manifest', 'hazardous waste', 'biomedical waste', 'e-waste',
+      'plastic waste', 'construction waste', 'industrial waste',
+      'waste generator', 'waste transporter', 'waste receiver',
+      'manifest number', 'treatment facility', 'disposal facility',
+      'landfill', 'incineration', 'recycling', 'recovery',
+      'waste disposal', 'waste collection', 'waste management',
+      'scrap', 'scrap disposal', 'scrap sale', 'scrap dealer',
+      'effluent', 'effluent treatment', 'etp', 'stp', 'sludge',
+      'biomedical', 'bio medical', 'medical waste', 'hospital waste',
+      'hazardous waste manifest', 'form 10', 'form 8', 'form 13',
+      'hwm', 'hazardous waste management', 'tsdf', 'tsdf facility',
+    ],
+    patterns: [
+      /\b(?:waste\s+manifest|hazardous\s+waste)\b/i,
+      /\b(?:treatment|disposal)\s+facility\b/i,
+      /\b(?:manifest\s+(?:no|number))\b/i,
+      /\b(?:hazardous\s+waste\s+manifest)\b/i,
+      /\b(?:form\s+(?:10|8|13))\b/i,
+      /\b(?:tsdf|tsdf\s+facility)\b/i,
+      /\b(?:effluent|etp|stp)\b/i,
+      /\b(?:scrap\s+(?:disposal|sale|dealer))\b/i,
+    ],
+    weight: 1.5,
+    negativeKeywords: [
+      'electricity bill', 'power bill', 'energy bill', 'utility bill',
+      'consumption', 'units consumed', 'kwh', 'discom', 'consumer number',
+      'meter number', 'billing period', 'current reading', 'previous reading',
+      'contract demand', 'maximum demand', 'energy charges', 'demand charges',
+      'electricity duty', 'fuel surcharge', 'tneb', 'mseb', 'bseb', 'dgvcl',
+      'mgvcl', 'pgvcl', 'uppcl', 'hpseb', 'kseb', 'apdiscom', 'tsdiscom',
+      'cesc', 'bescom', 'mescom', 'hescom', 'gvp', 'tpddl', 'byd', 'ndpl',
+      'mahadiscom', 'torrent power', 'adani electricity',
+      'freight', 'transport', 'logistics', 'shipment', 'lorry receipt',
+      'consignment', 'waybill', 'transporter', 'consignor', 'consignee',
+      'lorry receipt', 'lr number', 'consignment note', 'waybill',
+      'goods receipt', 'gr number', 'transporter', 'vehicle number',
+      'loading', 'unloading', 'freight charges', 'transport charges',
+      'hotel', 'hotel stay', 'room nights', 'air ticket', 'air fare',
+      'boarding pass', 'flight', 'passenger', 'pnr', 'boarding pass',
+      'hotel invoice', 'hotel bill', 'room charges', 'accommodation',
+      'gas top-up', 'cylinder', 'refrigerant cylinder',
+      'gas refill', 'ac gas', 'hvac service', 'ac maintenance',
+    ],
+    negativePatterns: [
+      /\b(?:electricity|power|energy)\s+(?:bill|invoice)\b/i,
+      /\b(?:kwh|kva|kw)\b/i,
+      /\b(?:discom|distribution\s+company)\b/i,
+      /\b(?:consumer\s+(?:no|number|id))\b/i,
+      /\b(?:meter\s+(?:no|number|id))\b/i,
+      /\b(?:lorry|truck)\s+(?:receipt|no|number)\b/i,
+      /\b(?:consignment|waybill)\s+(?:no|number)\b/i,
+      /\b(?:freight|transport|logistics)\s+(?:invoice|bill|charges)\b/i,
+      /\b(?:gas\s+top.up|cylinder|refrigerant)\b/i,
+    ],
+    weight: 1.5,
   },
   WEIGHBRIDGE_SLIP: {
     keywords: [
@@ -227,12 +706,14 @@ function normalizeText(text: string): string {
 
 function calculateSignalScore(
   text: string,
-  signals: { keywords: string[]; patterns: RegExp[]; weight: number }
-): { score: number; detectedSignals: string[] } {
+  signals: { keywords: string[]; patterns: RegExp[]; weight: number; negativeKeywords?: string[]; negativePatterns?: RegExp[] }
+): { score: number; detectedSignals: string[]; negativeSignals: string[] } {
   const normalized = normalizeText(text);
   let score = 0;
   const detected: string[] = [];
+  const negativeDetected: string[] = [];
 
+  // Positive signals
   for (const keyword of signals.keywords) {
     if (normalized.includes(keyword.toLowerCase())) {
       score += signals.weight * 0.1;
@@ -247,7 +728,26 @@ function calculateSignalScore(
     }
   }
 
-  return { score: Math.min(1.0, score), detectedSignals: detected };
+  // Negative evidence - subtract score (gentler penalty)
+  if (signals.negativeKeywords) {
+    for (const keyword of signals.negativeKeywords) {
+      if (normalized.includes(keyword.toLowerCase())) {
+        score -= signals.weight * 0.1; // Gentler penalty for negative evidence
+        negativeDetected.push(`negative:${keyword}`);
+      }
+    }
+  }
+
+  if (signals.negativePatterns) {
+    for (const pattern of signals.negativePatterns) {
+      if (pattern.test(normalized)) {
+        score -= signals.weight * 0.15;
+        negativeDetected.push(`negative_pattern:${pattern.source}`);
+      }
+    }
+  }
+
+  return { score: Math.min(1.0, Math.max(0, score)), detectedSignals: detected, negativeSignals: negativeDetected };
 }
 
 function detectExtractionStrategy(
@@ -305,12 +805,12 @@ export function classifyDocument(
   const fileNameNormalized = normalizeText(fileName);
   const combinedText = `${textContent} ${fileNameNormalized}`;
 
-  const scores: { documentType: DocumentType; score: number; signals: string[] }[] = [];
+  const scores: { documentType: DocumentType; score: number; signals: string[]; negativeSignals: string[] }[] = [];
 
   for (const [docType, signals] of Object.entries(DOCUMENT_TYPE_SIGNALS)) {
-    const { score, detectedSignals } = calculateSignalScore(combinedText, signals);
+    const { score, detectedSignals, negativeSignals } = calculateSignalScore(combinedText, signals);
     if (score > 0) {
-      scores.push({ documentType: docType as DocumentType, score, signals: detectedSignals });
+      scores.push({ documentType: docType as DocumentType, score, signals: detectedSignals, negativeSignals });
     }
   }
 
@@ -323,11 +823,19 @@ export function classifyDocument(
       alternativeTypes: [],
       reasoning: ['No strong signals detected for any document type'],
       detectedSignals: [],
+      negativeSignals: [],
+      ambiguity: 'no_signals',
       extractionStrategy: detectExtractionStrategy('UNKNOWN', mimeType, hasText, hasTables, pageCount),
     };
   }
 
   const primary = scores[0];
+  const secondBest = scores[1];
+  
+  // Ambiguity detection: check if top-2 scores are too close
+  const ambiguityMargin = secondBest ? primary.score - secondBest.score : primary.score;
+  const isAmbiguous = secondBest && ambiguityMargin < 0.25;
+  
   const alternatives = scores.slice(1, 4).map(s => ({
     documentType: s.documentType,
     confidence: Math.round(s.score * 100) / 100,
@@ -337,7 +845,10 @@ export function classifyDocument(
 
   const reasoning: string[] = [];
   if (primary.signals.length > 0) {
-    reasoning.push(`Detected ${primary.signals.length} signals for ${primary.documentType}`);
+    reasoning.push(`Detected ${primary.signals.length} positive signals for ${primary.documentType}`);
+  }
+  if (primary.negativeSignals.length > 0) {
+    reasoning.push(`Negative evidence against: ${primary.negativeSignals.slice(0, 3).map(n => n.replace('negative:', '').replace('negative_pattern:', '')).join(', ')}`);
   }
   if (primary.score >= 0.8) {
     reasoning.push('High confidence classification');
@@ -347,8 +858,19 @@ export function classifyDocument(
     reasoning.push('Low confidence - ambiguous document type');
   }
 
+  if (isAmbiguous) {
+    reasoning.push(`AMBIGUOUS: Top-2 margin (${ambiguityMargin.toFixed(2)}) below threshold (0.25) - closest alternative: ${secondBest!.documentType}`);
+  }
+  
   if (alternatives.length > 0) {
     reasoning.push(`Alternative types: ${alternatives.map(a => a.documentType).join(', ')}`);
+  }
+
+  let ambiguity: 'none' | 'low' | 'high' = 'none';
+  if (isAmbiguous) {
+    ambiguity = 'high';
+  } else if (primary.score < 0.5) {
+    ambiguity = 'low';
   }
 
   return {
@@ -357,6 +879,9 @@ export function classifyDocument(
     alternativeTypes: alternatives,
     reasoning,
     detectedSignals: primary.signals,
+    negativeSignals: primary.negativeSignals,
+    ambiguity,
+    ambiguityMargin,
     extractionStrategy: detectExtractionStrategy(primary.documentType, mimeType, hasText, hasTables, pageCount),
   };
 }

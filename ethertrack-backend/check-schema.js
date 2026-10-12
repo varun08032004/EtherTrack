@@ -1,0 +1,3 @@
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: 'postgresql://postgres.pnszmtgodypwadkuecch:4g9Ea0QWIoOyeqBt@aws-1-ap-south-1.pooler.supabase.com:6543/postgres', ssl: { rejectUnauthorized: false } });
+pool.query("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'ai_model_invocations' ORDER BY ordinal_position").then(r => { console.log('Columns:', JSON.stringify(r.rows, null, 2)); pool.end(); }).catch(e => { console.error(e); pool.end(); });

@@ -156,6 +156,19 @@ export interface NormalizedActivity {
   formulaVersion: string;
   /** Metadata */
   metadata?: Record<string, unknown>;
+  /** Unit conversion info */
+  unitConversion?: {
+    fromUnit: string;
+    toUnit: string;
+    conversionId: string | null;
+    version: string;
+    methodology: string | null;
+    methodologyVersion: string | null;
+    multiplier: Decimal;
+    offset: Decimal;
+    appliedAt: string;
+    precision: number;
+  };
 }
 
 // ============================================================
@@ -377,7 +390,7 @@ export class ActivityNormalizationEngine {
 
       return {
         success: true,
-        activity,
+        activity: normalizedActivity,
         errors: [],
         warnings,
         inputHash: this.computeInputHash(rawInput),
@@ -468,10 +481,10 @@ export class ActivityNormalizationEngine {
     
     // Exact match first
     const exactMatches: Record<string, string> = {
-      'electricity': 'ELECTRICITY',
-      'power': 'ELECTRICITY',
-      'grid electricity': 'ELECTRICITY',
-      'purchased electricity': 'ELECTRICITY',
+      'electricity': 'GRID_ELECTRICITY',
+      'power': 'GRID_ELECTRICITY',
+      'grid electricity': 'GRID_ELECTRICITY',
+      'purchased electricity': 'GRID_ELECTRICITY',
       'diesel': 'DIESEL_COMBUSTION',
       'hsd': 'DIESEL_COMBUSTION',
       'high speed diesel': 'DIESEL_COMBUSTION',
@@ -485,6 +498,7 @@ export class ActivityNormalizationEngine {
       'png': 'NATURAL_GAS_COMBUSTION',
       'piped natural gas': 'NATURAL_GAS_COMBUSTION',
       'natural gas': 'NATURAL_GAS_COMBUSTION',
+      'natural_gas': 'NATURAL_GAS_COMBUSTION',
       'fuel oil': 'FUEL_OIL_COMBUSTION',
       'furnace oil': 'FUEL_OIL_COMBUSTION',
       'hfo': 'FUEL_OIL_COMBUSTION',
@@ -531,6 +545,7 @@ export class ActivityNormalizationEngine {
       'aluminium': 'ALUMINIUM_PRODUCTION',
       'aluminum': 'ALUMINIUM_PRODUCTION',
       'purchased goods': 'PURCHASED_GOODS_SERVICES',
+      'purchased_goods': 'PURCHASED_GOODS_SERVICES',
       'procurement': 'PURCHASED_GOODS_SERVICES',
       'capital goods': 'CAPITAL_GOODS',
       'well to tank': 'FUEL_ENERGY_UPSTREAM',
@@ -539,13 +554,15 @@ export class ActivityNormalizationEngine {
       'inbound logistics': 'UPSTREAM_TRANSPORT',
       'upstream transport': 'UPSTREAM_TRANSPORT',
       'freight in': 'UPSTREAM_TRANSPORT',
-      'waste': 'WASTE_OPERATIONS',
-      'landfill': 'WASTE_OPERATIONS',
-      'incineration': 'WASTE_OPERATIONS',
-      'business travel': 'BUSINESS_TRAVEL',
-      'air travel': 'BUSINESS_TRAVEL',
-      'flight': 'BUSINESS_TRAVEL',
-      'hotel stay': 'BUSINESS_TRAVEL',
+      'freight': 'UPSTREAM_TRANSPORT',
+      'waste': 'WASTE_DISPOSAL',
+      'landfill': 'WASTE_DISPOSAL',
+      'incineration': 'WASTE_DISPOSAL',
+      'business travel': 'BUSINESS_TRAVEL_AIR',
+      'business_travel': 'BUSINESS_TRAVEL_AIR',
+      'air travel': 'BUSINESS_TRAVEL_AIR',
+      'flight': 'BUSINESS_TRAVEL_AIR',
+      'hotel stay': 'BUSINESS_TRAVEL_AIR',
       'employee commute': 'EMPLOYEE_COMMUTING',
       'commuting': 'EMPLOYEE_COMMUTING',
       'staff travel': 'EMPLOYEE_COMMUTING',
@@ -641,10 +658,10 @@ export class ActivityNormalizationEngine {
         };
       }
 
-      // Normalize unit
-      const normalizedUnit = this.normalizeUnit(unit);
+      // Normalize unit to canonical form
+      const canonicalUnit = this.normalizeUnit(unit);
       
-      if (!normalizedUnit) {
+      if (!canonicalUnit) {
         return {
           success: false,
           errors: [{
@@ -657,32 +674,38 @@ export class ActivityNormalizationEngine {
         };
       }
 
-      // Check if unit conversion is needed
-      const unitConversion = this.getUnitConversion(rawInput.unit, normalizedUnit);
+      // Determine base unit for this dimension and convert to it
+      const baseUnit = this.getBaseUnit(canonicalUnit);
+      const unitConversion = this.getUnitConversion(rawInput.unit, baseUnit);
       
-      if (unitConversion) {
-        return {
-          success: true,
-          errors: [],
-          warnings: [{
-            code: 'UNIT_CONVERTED',
-            message: `Unit converted from ${rawInput.unit} to ${normalizedUnit}`,
-            field: 'unit'
-          }],
-          normalizedQuantity: quantity.mul(unitConversion.multiplier),
-          normalizedUnit: normalizedUnit,
-          unitConversionApplied: true,
-          unitConversionMultiplier: unitConversion.multiplier
-        };
+      let finalQuantity = quantity;
+      let finalUnit = baseUnit;
+      let conversionApplied = false;
+      let conversionMultiplier = new Decimal(1);
+      const convWarnings: NormalizationWarning[] = [];
+
+      if (unitConversion && !unitConversion.multiplier.eq(1)) {
+        finalQuantity = quantity.mul(unitConversion.multiplier);
+        conversionApplied = true;
+        conversionMultiplier = unitConversion.multiplier;
+        convWarnings.push({
+          code: 'UNIT_CONVERTED',
+          message: `Unit converted from ${rawInput.unit} to ${baseUnit}`,
+          field: 'unit'
+        });
+      } else if (canonicalUnit !== baseUnit) {
+        // Unit was normalized but no conversion needed (same dimension)
+        finalUnit = canonicalUnit;
       }
 
       return {
         success: true,
         errors: [],
-        warnings: [],
-        normalizedQuantity: quantity,
-        normalizedUnit: normalizedUnit,
-        unitConversionApplied: false
+        warnings: convWarnings,
+        normalizedQuantity: finalQuantity,
+        normalizedUnit: finalUnit,
+        unitConversionApplied: conversionApplied,
+        unitConversionMultiplier: conversionMultiplier
       };
 
     } catch (error: any) {
@@ -711,8 +734,12 @@ export class ActivityNormalizationEngine {
       'mwh': 'MWh',
       'mwhs': 'MWh',
       'gwh': 'GWh',
+      'wh': 'Wh',
+      'watt hour': 'Wh',
+      'watt hours': 'Wh',
       'kva': 'kVA',
       'kvar': 'kVAR',
+      'kva h': 'kVAh',
       'kva h': 'kVAh',
       'kvarh': 'kVARh',
       
@@ -736,6 +763,8 @@ export class ActivityNormalizationEngine {
       'scm': 'SCM',
       'nm3': 'Nm³',
       'nm³': 'Nm³',
+      'drum': 'drum',
+      'drums': 'drum',
       
       // Mass
       'kg': 'kg',
@@ -752,6 +781,8 @@ export class ActivityNormalizationEngine {
       'lbs': 'lb',
       'pound': 'lb',
       'pounds': 'lb',
+      'cylinder': 'cylinder',
+      'cylinders': 'cylinder',
       
       // Distance
       'km': 'km',
@@ -760,6 +791,18 @@ export class ActivityNormalizationEngine {
       'm': 'm',
       'meter': 'm',
       'metre': 'm',
+      
+      // Logistics
+      'shipment': 'shipment',
+      'shipments': 'shipment',
+      'tkm': 'tkm',
+      'tonne-km': 'tkm',
+      'tonne-kilometer': 'tkm',
+      'tonne-kilometre': 'tkm',
+      'pkm': 'pkm',
+      'passenger-km': 'pkm',
+      'passenger-kilometer': 'pkm',
+      'passenger-kilometre': 'pkm',
       
       // Time
       'hr': 'hr',
@@ -773,10 +816,68 @@ export class ActivityNormalizationEngine {
       'tonnes co2e': 'tCO2e',
       'kgco2e': 'kgCO2e',
       'kg co2e': 'kgCO2e',
+      
+      // Currency (for spend-based)
+      'inr': 'INR',
+      'rupee': 'INR',
+      'rupees': 'INR',
+      'usd': 'USD',
+      'dollar': 'USD',
+      'dollars': 'USD',
     };
 
     const normalized = unitMap[unit.toLowerCase()];
     return normalized || null;
+  }
+
+  private getBaseUnit(canonicalUnit: string): string {
+    // Map each canonical unit to its BASE unit for normalization
+    const baseUnitMap: Record<string, string> = {
+      // Energy -> kWh
+      'kWh': 'kWh',
+      'MWh': 'kWh',
+      'GWh': 'kWh',
+      'Wh': 'kWh',
+      'kVA': 'kVA',
+      'kVAR': 'kVAR',
+      'kVAh': 'kVAh',
+      'kVARh': 'kVARh',
+      
+      // Volume -> L
+      'L': 'L',
+      'kL': 'L',
+      'mL': 'L',
+      'm³': 'L',
+      'SCM': 'SCM',
+      'Nm³': 'Nm³',
+      'drum': 'L',
+      
+      // Mass -> kg
+      'kg': 'kg',
+      't': 'kg',
+      'lb': 'kg',
+      'cylinder': 'kg',
+      
+      // Distance -> km
+      'km': 'km',
+      'm': 'km',
+      
+      // Logistics -> shipment
+      'shipment': 'shipment',
+      
+      // Time -> hr
+      'hr': 'hr',
+      
+      // Emissions -> tCO2e
+      'tCO2e': 'tCO2e',
+      'kgCO2e': 'kgCO2e',
+      
+      // Currency -> INR
+      'INR': 'INR',
+      'USD': 'USD',
+    };
+    
+    return baseUnitMap[canonicalUnit] || canonicalUnit;
   }
 
   private getUnitConversion(fromUnit: string, toUnit: string): { multiplier: Decimal } | null {
@@ -792,6 +893,7 @@ export class ActivityNormalizationEngine {
       'kWh': new Decimal(1),
       'MWh': new Decimal(1000),
       'GWh': new Decimal(1000000),
+      'Wh': new Decimal(0.001),
       'kVA': new Decimal(1),
       'kVAR': new Decimal(1),
       'kVAh': new Decimal(1),
@@ -806,6 +908,7 @@ export class ActivityNormalizationEngine {
       'm³': new Decimal(1000),
       'SCM': new Decimal(1),
       'Nm³': new Decimal(1),
+      'drum': new Decimal(200), // 200 L per drum
     };
 
     // Mass conversions
@@ -813,12 +916,15 @@ export class ActivityNormalizationEngine {
       'kg': new Decimal(1),
       't': new Decimal(1000),
       'lb': new Decimal(0.453592),
+      'cylinder': new Decimal(19), // 19 kg per LPG cylinder
     };
 
     // Distance
     const distanceUnits: Record<string, Decimal> = {
       'km': new Decimal(1),
       'm': new Decimal(0.001),
+      'tkm': new Decimal(1),
+      'pkm': new Decimal(1),
     };
 
     const allUnits = { ...energyUnits, ...volumeUnits, ...massUnits, ...distanceUnits };
@@ -850,10 +956,8 @@ export class ActivityNormalizationEngine {
       // Try various date formats
       const formats = [
         // YYYY-MM-DD
-        /^(\d{4})-(\d{2})-(\d{2})$/,
-        // DD/MM/YYYY or DD-MM-YYYY
-        /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/,
-        // MM/DD/YYYY or MM-DD-YYYY
+        /^(\d{4})-(\d{2})-(\d{2})$/, // YYYY-MM-DD
+        // DD/MM/YYYY or DD-MM-YYYY or MM/DD/YYYY or MM-DD-YYYY (handled by single regex with disambiguation logic)
         /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/,
         // DD MMM YYYY
         /^(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{4})$/i,
@@ -865,10 +969,44 @@ export class ActivityNormalizationEngine {
         /^(\d{4})$/,
       ];
 
-      for (const fmt of formats) {
+      for (let fmtIndex = 0; fmtIndex < formats.length; fmtIndex++) {
+        const fmt = formats[fmtIndex];
         const match = dateStr.match(fmt);
         if (match) {
-          if (fmt.source.includes('jan|feb')) {
+          if (fmtIndex === 0) {
+            // YYYY-MM-DD
+            const year = parseInt(match[1], 10);
+            const month = parseInt(match[2], 10);
+            const day = parseInt(match[3], 10);
+            if (year >= 1900 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+              normalizedDate = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+            }
+          } else if (fmtIndex === 1) {
+            // DD/MM/YYYY, DD-MM-YYYY, MM/DD/YYYY, or MM-DD-YYYY
+            // Disambiguate: if first number > 12, it's DD/MM; if first <= 12 and second > 12, it's MM/DD; if both <= 12, default to DD/MM
+            const first = parseInt(match[1], 10);
+            const second = parseInt(match[2], 10);
+            const year = parseInt(match[3], 10);
+            let day: number, month: number;
+            
+            if (first > 12) {
+              // First number > 12, must be day (DD/MM)
+              day = first;
+              month = second;
+            } else if (first <= 12 && second > 12) {
+              // First <= 12, second > 12, must be MM/DD
+              month = first;
+              day = second;
+            } else {
+              // Both <= 12, ambiguous - default to DD/MM convention
+              day = first;
+              month = second;
+            }
+            
+            if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900 && year <= 2100) {
+              normalizedDate = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+            }
+          } else if (fmtIndex === 2) {
             // DD MMM YYYY
             const day = parseInt(match[1], 10);
             const monthStr = match[2].toLowerCase().substring(0, 3);
@@ -878,10 +1016,8 @@ export class ActivityNormalizationEngine {
             if (month && day >= 1 && day <= 31) {
               normalizedDate = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
             }
-          } else if (fmt.source.includes('DD MMM YYYY')) {
-            // Already handled above
-          } else if (fmt.source.includes('MMM DD, YYYY')) {
-            // MMM DD, YYYY
+          } else if (fmtIndex === 3) {
+            // MMM DD, YYYY (index 3)
             const monthStr = match[1].toLowerCase().substring(0, 3);
             const day = parseInt(match[2], 10);
             const year = parseInt(match[3], 10);
@@ -890,7 +1026,7 @@ export class ActivityNormalizationEngine {
             if (month && day >= 1 && day <= 31) {
               normalizedDate = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
             }
-          } else if (fmt.source.includes('MMM YYYY')) {
+          } else if (fmtIndex === 4) {
             // MMM YYYY
             const monthStr = match[1].toLowerCase().substring(0, 3);
             const year = parseInt(match[2], 10);
@@ -899,7 +1035,8 @@ export class ActivityNormalizationEngine {
             if (month) {
               normalizedDate = `${year}-${month.toString().padStart(2, '0')}-01`;
             }
-          } else if (fmt.source.includes('YYYY only')) {
+          } else if (fmtIndex === 5) {
+            // YYYY only
             const year = parseInt(match[1], 10);
             if (year >= 1900 && year <= 2100) {
               normalizedDate = `${year}-01-01`;
@@ -1123,17 +1260,17 @@ export class ActivityNormalizationEngine {
   // ============================================================
 
   private buildNormalizedActivity(rawInput: RawActivityInput): NormalizedActivity {
-    const activityType = this.classifyActivity(rawInput).matchedType || 'UNKNOWN_ACTIVITY';
+    const activityClassification = this.classifyActivity(rawInput);
     const scopeCategory = this.normalizeScopeAndCategory(rawInput);
     const quantityResult = this.normalizeQuantityAndUnit(rawInput);
     const dateResult = this.normalizeDate(rawInput);
 
     return {
-      activityType: rawInput.activity,
-      normalizedQuantity: new Decimal(0), // Will be set by caller
-      normalizedUnit: '',
-      originalQuantity: new Decimal(0),
-      originalUnit: '',
+      activityType: activityClassification.matchedType || 'UNKNOWN_ACTIVITY',
+      normalizedQuantity: quantityResult.success ? quantityResult.normalizedQuantity! : new Decimal(0),
+      normalizedUnit: quantityResult.success ? quantityResult.normalizedUnit! : '',
+      originalQuantity: new Decimal(String(rawInput.quantity).replace(/,/g, '')),
+      originalUnit: rawInput.unit,
       activityDate: dateResult.normalizedDate || '',
       scope: scopeCategory.scope || 1,
       ghgpCategoryCode: '',
@@ -1143,8 +1280,6 @@ export class ActivityNormalizationEngine {
       methodologyVersion: rawInput.methodologyVersion || '2015',
       qualityTier: rawInput.qualityTier || 'ESTIMATED',
       factorResolution: null,
-      normalizedUnit: '',
-      normalizedQuantity: new Decimal(0),
       facilityId: rawInput.facilityId,
       assetId: rawInput.assetId,
       emissionSourceId: rawInput.emissionSourceId,

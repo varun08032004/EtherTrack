@@ -1,0 +1,227 @@
+{
+  "timestamp": "2026-09-18T02:59:50.217Z",
+  "summary": {
+    "total": 9,
+    "resolved": 9,
+    "unresolved": 0,
+    "wrongFactor": 0,
+    "top1Accuracy": 0,
+    "wrongFactorRate": 0,
+    "unresolvedRate": 0
+  },
+  "perActivity": {
+    "LPG_COMBUSTION": {
+      "total": 1,
+      "correct": 1,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    },
+    "UPSTREAM_TRANSPORT": {
+      "total": 1,
+      "correct": 1,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    },
+    "BUSINESS_TRAVEL": {
+      "total": 1,
+      "correct": 1,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    },
+    "REFRIGERANT_R410A": {
+      "total": 1,
+      "correct": 1,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    },
+    "DIESEL_COMBUSTION": {
+      "total": 2,
+      "correct": 2,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    },
+    "COAL_COMBUSTION": {
+      "total": 1,
+      "correct": 1,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    },
+    "GRID_ELECTRICITY": {
+      "total": 2,
+      "correct": 2,
+      "unresolved": 0,
+      "wrong": 0,
+      "accuracy": 1
+    }
+  },
+  "details": [
+    {
+      "activity": "LPG_COMBUSTION",
+      "expectedFactorCode": "IN-LPG-COMMERCIAL-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "39833374-9ccb-4afa-a401-ec5098f89030",
+        "factorCode": "IN-LPG-COMMERCIAL-2024",
+        "factorVersionId": "fba96f3d-642d-4f6e-85eb-17c081ccdef2",
+        "factorValue": "0.00298",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kg"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "UPSTREAM_TRANSPORT",
+      "expectedFactorCode": "IN-COURIER-LASTMILE-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "0338551d-5e06-4b4a-b3d0-011cd226bd39",
+        "factorCode": "IN-COURIER-LASTMILE-2024",
+        "factorVersionId": "aaea054e-18ad-4496-9c24-5e04b8d906e1",
+        "factorValue": "0.0000023",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "shipment"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "BUSINESS_TRAVEL",
+      "expectedFactorCode": "IN-RAIL-PASSENGER-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "24e93d76-934a-4d46-95fb-5fbb3e92a5f0",
+        "factorCode": "IN-RAIL-PASSENGER-2024",
+        "factorVersionId": "2efff44e-945d-4a70-99f9-9127e9b9e3f0",
+        "factorValue": "0.000041",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "pkm"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "REFRIGERANT_R410A",
+      "expectedFactorCode": "IN-R410A-GWP-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "503c6706-7507-45a1-a18b-5f280af92149",
+        "factorCode": "IN-R410A-GWP-2024",
+        "factorVersionId": "65dc1920-38c6-46f6-bd4d-57d6afab87da",
+        "factorValue": "2088",
+        "unitNumerator": "tCO2e",
+        "unitDenominator": "kg"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "1304429c-f0cb-4c34-ac2e-512e0210b1d9",
+        "factorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+        "factorVersionId": "e2e34e12-5082-4485-9c8a-5991c1947eb1",
+        "factorValue": "0.00268",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "L"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "COAL_COMBUSTION",
+      "expectedFactorCode": "IN-COAL-BITUMINOUS-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "f0d57b87-f592-414d-844a-2007590a1a5e",
+        "factorCode": "IN-COAL-BITUMINOUS-2024",
+        "factorVersionId": "1d0fc066-eccd-45b0-8669-38649f2440a2",
+        "factorValue": "0.00242",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kg"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "76098be0-de54-46e0-a7e4-3ce095ef6ab4",
+        "factorCode": "IN-GRID-AVG-2024",
+        "factorVersionId": "37cdc344-28f2-4526-9223-c8cb95f42e2b",
+        "factorValue": "0.000727",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kWh"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "GRID_ELECTRICITY",
+      "expectedFactorCode": "IN-GRID-AVG-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "76098be0-de54-46e0-a7e4-3ce095ef6ab4",
+        "factorCode": "IN-GRID-AVG-2024",
+        "factorVersionId": "37cdc344-28f2-4526-9223-c8cb95f42e2b",
+        "factorValue": "0.000727",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "kWh"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    },
+    {
+      "activity": "DIESEL_COMBUSTION",
+      "expectedFactorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+      "expectedFactorVersion": "2024.1",
+      "retrievedFactor": {
+        "factorId": "1304429c-f0cb-4c34-ac2e-512e0210b1d9",
+        "factorCode": "IN-DIESEL-HSD-STATIONARY-2024",
+        "factorVersionId": "e2e34e12-5082-4485-9c8a-5991c1947eb1",
+        "factorValue": "0.00268",
+        "unitNumerator": "tCO2",
+        "unitDenominator": "L"
+      },
+      "top1Match": 2,
+      "top3Match": false,
+      "top5Match": false,
+      "unresolved": false,
+      "wrongFactor": false
+    }
+  ]
+}

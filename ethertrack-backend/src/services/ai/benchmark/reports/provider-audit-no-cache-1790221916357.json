@@ -1,0 +1,90 @@
+{
+  "timestamp": "2026-09-24T03:51:56.357Z",
+  "cacheEnabled": false,
+  "results": [
+    {
+      "concurrency": 1,
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "errors": {},
+      "latencies": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        57252
+      ],
+      "retryRecovery": 0,
+      "finalSuccess": 15,
+      "p50": 0,
+      "p95": 57252
+    },
+    {
+      "concurrency": 2,
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "errors": {},
+      "latencies": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        120179,
+        120179
+      ],
+      "retryRecovery": 0,
+      "finalSuccess": 15,
+      "p50": 0,
+      "p95": 120179
+    },
+    {
+      "concurrency": 3,
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "errors": {},
+      "latencies": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        118958,
+        118958,
+        118959
+      ],
+      "retryRecovery": 0,
+      "finalSuccess": 15,
+      "p50": 0,
+      "p95": 118959
+    }
+  ]
+}

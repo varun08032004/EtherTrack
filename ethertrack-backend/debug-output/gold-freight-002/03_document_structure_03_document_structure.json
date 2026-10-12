@@ -1,0 +1,63 @@
+{
+  "totalLines": 51,
+  "totalChars": 1242,
+  "hasTables": false,
+  "sections": [
+    {
+      "name": "header",
+      "lines": [
+        0,
+        10
+      ]
+    },
+    {
+      "name": "bill_to",
+      "lines": [
+        11,
+        16
+      ]
+    },
+    {
+      "name": "ship_to",
+      "lines": [
+        17,
+        22
+      ]
+    },
+    {
+      "name": "invoice_details",
+      "lines": [
+        23,
+        29
+      ]
+    },
+    {
+      "name": "services",
+      "lines": [
+        30,
+        38
+      ]
+    },
+    {
+      "name": "charges",
+      "lines": [
+        39,
+        47
+      ]
+    },
+    {
+      "name": "totals",
+      "lines": [
+        48,
+        52
+      ]
+    },
+    {
+      "name": "payment",
+      "lines": [
+        53,
+        57
+      ]
+    }
+  ]
+}

@@ -630,3 +630,169 @@ console.log('   ⛓ On-chain KYC sync self-heal — every 30 minutes');
 }, { timezone: 'Asia/Kolkata' });
 
 console.log('   📒 Credit ledger reconciliation — every hour at :15');
+
+// ════════════════════════════════════════════════════════════════════════════
+// SLA BREACH MONITORING — Every 30 minutes
+// ════════════════════════════════════════════════════════════════════════════
+const { sendNewTicketInternalAlert } = require('../services/email');
+const slack = require('../services/slack');
+
+async function checkSLABreaches() {
+  const LOCK_KEY = 'cron:sla-breach-check';
+  const acquired = await acquireLock(LOCK_KEY, 5 * 60 * 1000);
+  if (!acquired) return;
+
+  try {
+    // Get tickets that are at risk or breached
+    const { rows: atRiskTickets } = await query(`
+      SELECT t.*, u.email as admin_email
+      FROM support_tickets t
+      LEFT JOIN users u ON u.role IN ('admin', 'superadmin') AND u.is_active = true
+      WHERE t.status NOT IN ('resolved', 'closed')
+        AND t.sla_due_at IS NOT NULL
+        AND (
+          t.sla_due_at < NOW()  -- Breached
+          OR t.sla_due_at < NOW() + INTERVAL '2 hours'  -- At risk
+        )
+        AND t.last_sla_alert_at IS DISTINCT FROM t.sla_due_at  -- Don't spam
+      LIMIT 50
+    `);
+
+    if (!atRiskTickets.length) {
+      console.log('[CRON] SLA check: No at-risk or breached tickets');
+      await releaseLock(LOCK_KEY);
+      return;
+    }
+
+    let alerted = 0;
+    for (const ticket of atRiskTickets) {
+      const isBreached = new Date(ticket.sla_due_at) < new Date();
+      const hoursRemaining = (new Date(ticket.sla_due_at) - new Date()) / (1000 * 60 * 60);
+
+      // Alert admins
+      const adminEmails = (await query(`
+        SELECT email FROM users 
+        WHERE role IN ('admin', 'superadmin') AND is_active = true
+      `)).rows.map(r => r.email);
+
+      for (const adminEmail of adminEmails) {
+        try {
+          await sendNewTicketInternalAlert(adminEmail, {
+            ticketNumber: ticket.ticket_number,
+            userEmail: ticket.email,
+            userName: ticket.name,
+            subjectLine: `[SLA ${isBreached ? 'BREACHED' : 'AT RISK'}] ${ticket.subject || '(no subject)'}`,
+            page: ticket.page || 'unknown',
+            message: `SLA ${isBreached ? 'breached' : 'at risk'} for ticket ${ticket.ticket_number}.
+            
+Ticket: ${ticket.ticket_number}
+From: ${ticket.name} (${ticket.email})
+Priority: ${ticket.priority}
+SLA Due: ${ticket.sla_due_at}
+${isBreached ? `BREACHED by ${Math.abs(hoursRemaining).toFixed(1)} hours` : `AT RISK — ${hoursRemaining.toFixed(1)} hours remaining`}
+Status: ${ticket.status}
+Page: ${ticket.page || 'unknown'}
+
+Please review and respond immediately.`,
+          });
+        } catch (e) {
+          console.error('[cron:sla] Admin alert failed:', e.message);
+        }
+      }
+
+      // Update last alert timestamp
+      await query(
+        `UPDATE support_tickets SET last_sla_alert_at = now() WHERE id = $1`,
+        [ticket.id]
+      );
+
+      alerted++;
+
+      // Slack notification (fire-and-forget)
+      if (isBreached) {
+        slack.notifySLABreach(ticket).catch(e => console.error('[cron:sla] Slack breach notification failed:', e.message));
+      } else {
+        slack.notifySLAAtRisk(ticket, hoursRemaining).catch(e => console.error('[cron:sla] Slack risk notification failed:', e.message));
+      }
+    }
+
+    console.log(`🎫 [CRON] SLA breach check complete — ${alerted} ticket(s) alerted`);
+  } catch (e) {
+    console.error('❌ [CRON] SLA breach check error:', e.message);
+  } finally {
+    await releaseLock(LOCK_KEY);
+  }
+}
+
+// Run every 30 minutes
+cron.schedule('*/30 * * * *', checkSLABreaches, { timezone: 'Asia/Kolkata' });
+console.log('   🎫 SLA breach monitoring — every 30 minutes');
+
+module.exports = { checkSLABreaches };
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DATA RETENTION POLICY — Daily at 3 AM
+// ═══════════════════════════════════════════════════════════════════════════════
+// Based on legal requirements:
+// - Support tickets: 3 years (Contract + Legal obligation)
+// - Support feedback: 2 years (Analytics)
+// - Unanswered queries: 1 year (KB improvement)
+// - Internal notes: 3 years (Audit trail)
+async function enforceDataRetention() {
+  const LOCK_KEY = 'cron:data-retention';
+  const acquired = await acquireLock(LOCK_KEY, 30 * 60 * 1000);
+  if (!acquired) return;
+
+  try {
+    let deleted = { tickets: 0, feedback: 0, unanswered: 0, notes: 0 };
+
+    // Delete resolved/closed tickets older than 3 years
+    const ticketResult = await query(`
+      DELETE FROM support_tickets
+      WHERE status IN ('resolved', 'closed')
+        AND resolved_at < NOW() - INTERVAL '3 years'
+        AND id NOT IN (
+          SELECT DISTINCT ticket_id FROM support_ticket_replies
+          WHERE created_at > NOW() - INTERVAL '3 years'
+        )
+    `);
+    deleted.tickets = ticketResult.rowCount;
+
+    // Delete feedback older than 2 years
+    const feedbackResult = await query(`
+      DELETE FROM support_feedback
+      WHERE created_at < NOW() - INTERVAL '2 years'
+    `);
+    deleted.feedback = feedbackResult.rowCount;
+
+    // Delete unanswered queries older than 1 year
+    const unansweredResult = await query(`
+      DELETE FROM support_unanswered
+      WHERE created_at < NOW() - INTERVAL '1 year'
+    `);
+    deleted.unanswered = unansweredResult.rowCount;
+
+    // Delete internal notes older than 3 years (but keep if ticket still active)
+    const notesResult = await query(`
+      DELETE FROM support_ticket_replies r
+      WHERE r.metadata->>'type' = 'internal_note'
+        AND r.created_at < NOW() - INTERVAL '3 years'
+        AND r.ticket_id NOT IN (
+          SELECT id FROM support_tickets WHERE status NOT IN ('resolved', 'closed')
+        )
+    `);
+    deleted.notes = notesResult.rowCount;
+
+    console.log(`🗑️ [CRON] Data retention complete — Tickets: ${deleted.tickets}, Feedback: ${deleted.feedback}, Unanswered: ${deleted.unanswered}, Notes: ${deleted.notes}`);
+  } catch (e) {
+    console.error('❌ [CRON] Data retention error:', e.message);
+  } finally {
+    await releaseLock(LOCK_KEY);
+  }
+}
+
+// Run daily at 3 AM
+cron.schedule('0 3 * * *', enforceDataRetention, { timezone: 'Asia/Kolkata' });
+console.log('   🗑️ Data retention enforcement — daily at 3:00 AM');
+
+module.exports = { checkSLABreaches, enforceDataRetention };

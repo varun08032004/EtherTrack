@@ -1,0 +1,7 @@
+{
+  "documentType": "FREIGHT_INVOICE",
+  "confidence": 0.95,
+  "strategy": "HYBRID",
+  "carbonRelevant": true,
+  "routingDecision": "llm"
+}

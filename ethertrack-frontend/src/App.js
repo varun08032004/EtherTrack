@@ -399,7 +399,7 @@ export const AuthContext = createContext();
 const AdminGuard = ({ dbUser, sessionChecked, children }) => {
   if (!sessionChecked)         return <FullPageSpinner />;
   if (!dbUser)                 return <Navigate to="/login"     replace />;
-  if (dbUser.role !== 'admin') return <Navigate to="/dashboard" replace />;
+  if (!['admin', 'superadmin'].includes(dbUser.role)) return <Navigate to="/dashboard" replace />;
   return children;
 };
 
@@ -425,7 +425,7 @@ function AppInner() {
     planSelected, setPlanSelected,
   } = useContext(AuthContext);
 
-  const isAdmin = dbUser?.role === 'admin';
+  const isAdmin = dbUser?.role === 'admin' || dbUser?.role === 'superadmin';
 
   if (!sessionChecked) return <FullPageSpinner />;
 

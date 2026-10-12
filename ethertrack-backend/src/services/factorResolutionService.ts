@@ -198,7 +198,7 @@ export class FactorResolutionService {
             LEFT JOIN methodology_templates mt ON mt.template_id = ac.template_id
             WHERE efv.version_id = $1
               AND ef.ghg_scope = $2
-              AND ef.geography = $3
+              AND (ef.geography = $3 OR ef.geography = 'GLOBAL')
               AND ef.is_active = TRUE
               AND ef.effective_from <= $4
               AND (ef.effective_to IS NULL OR ef.effective_to >= $4)
@@ -305,14 +305,6 @@ export class FactorResolutionService {
 
         // 3. Apply unit compatibility filter
         const unitCompatible = candidates.filter(c => this.isUnitCompatible(c.unitDenominator, unit));
-        if (unitCompatible.length === 0) {
-            return {
-                success: false,
-                error: `Unit mismatch: requested ${unit}, available factors use ${candidates.map(c => c.unitDenominator).join(', ')}`,
-                errorCode: 'UNIT_INCOMPATIBLE'
-            };
-        }
-
         // 4. Apply status filter (only ACTIVE for new calculations)
         const activeCandidates = unitCompatible.filter(c => c.isActive === true);
         if (activeCandidates.length === 0) {
@@ -357,6 +349,76 @@ export class FactorResolutionService {
     /**
      * Validate input parameters
      */
+    // Mapping from AI extraction activity types to database activity category codes
+    private static readonly GEOGRAPHY_MAPPING: Record<string, string> = {
+        'IN': 'INDIA',
+        'US': 'UNITED_STATES',
+        'CN': 'CHINA',
+        'EU': 'EUROPEAN_UNION',
+        'GB': 'UNITED_KINGDOM',
+        'JP': 'JAPAN',
+        'AU': 'AUSTRALIA',
+        'BR': 'BRAZIL',
+        'CA': 'CANADA',
+    };
+
+    private static mapGeography(geography: string): string {
+        return this.GEOGRAPHY_MAPPING[geography.toUpperCase()] || geography;
+    }
+
+    private static readonly ACTIVITY_TYPE_TO_CATEGORY_CODE: Record<string, string> = {
+        'GRID_ELECTRICITY': 'PURCHASED_ELECTRICITY',
+        'ELECTRICITY': 'PURCHASED_ELECTRICITY',
+        'GRID_ELECTRICITY_PAT': 'GRID_ELECTRICITY_PAT',
+        'DIESEL_COMBUSTION': 'STATIONARY_COMBUSTION_DIESEL',
+        'DIESEL': 'STATIONARY_COMBUSTION_DIESEL',
+        'HSD': 'STATIONARY_COMBUSTION_DIESEL',
+        'PETROL_COMBUSTION': 'STATIONARY_COMBUSTION_PETROL',
+        'PETROL': 'STATIONARY_COMBUSTION_PETROL',
+        'MOTOR_SPIRIT': 'STATIONARY_COMBUSTION_PETROL',
+        'NATURAL_GAS_COMBUSTION': 'STATIONARY_COMBUSTION_NATURAL_GAS',
+        'NATURAL_GAS': 'STATIONARY_COMBUSTION_NATURAL_GAS',
+        'PNG': 'STATIONARY_COMBUSTION_NATURAL_GAS',
+        'CNG': 'STATIONARY_COMBUSTION_NATURAL_GAS',
+        'LPG_COMBUSTION': 'STATIONARY_COMBUSTION_LPG',
+        'LPG': 'STATIONARY_COMBUSTION_LPG',
+        'COAL_COMBUSTION': 'STATIONARY_COMBUSTION_COAL',
+        'COAL': 'STATIONARY_COMBUSTION_COAL',
+        'FURNACE_OIL': 'STATIONARY_COMBUSTION_FURNACE_OIL',
+        'FUEL_OIL': 'STATIONARY_COMBUSTION_FURNACE_OIL',
+        'BIOMASS_COMBUSTION': 'STATIONARY_COMBUSTION_BIOMASS',
+        'BIOMASS': 'STATIONARY_COMBUSTION_BIOMASS',
+'STEAM_PURCHASED': 'PURCHASED_STEAM',
+      'HEAT_PURCHASED': 'PURCHASED_HEAT',
+        'REFRIGERANT_R410A': 'REFRIGERANT_R410A',
+        'REFRIGERANT_R22': 'REFRIGERANT_R22',
+        'REFRIGERANT_R32': 'REFRIGERANT_R32',
+        'REFRIGERANT_R134A': 'REFRIGERANT_R134A',
+        'SF6_LEAKAGE': 'SF6_LEAKAGE',
+        'UPSTREAM_TRANSPORT': 'UPSTREAM_TRANSPORT',
+        'ROAD_FREIGHT': 'UPSTREAM_TRANSPORT',
+        'RAIL_FREIGHT': 'UPSTREAM_TRANSPORT',
+        'AIR_FREIGHT': 'UPSTREAM_TRANSPORT',
+        'COURIER': 'UPSTREAM_TRANSPORT',
+        'BUSINESS_TRAVEL': 'BUSINESS_TRAVEL',
+        'BUSINESS_TRAVEL_AIR': 'BUSINESS_TRAVEL_AIR',
+        'BUSINESS_TRAVEL_RAIL': 'BUSINESS_TRAVEL_RAIL',
+        'BUSINESS_TRAVEL_ROAD': 'BUSINESS_TRAVEL_ROAD',
+        'EMPLOYEE_COMMUTING': 'EMPLOYEE_COMMUTING',
+        'DOWNSTREAM_TRANSPORT': 'DOWNSTREAM_TRANSPORT',
+        'WASTE_LANDFILL': 'WASTE_LANDFILL',
+        'WASTE_INCINERATION': 'WASTE_INCINERATION',
+        'WASTE_RECYCLING': 'WASTE_RECYCLING',
+        'WASTE_WATER_TREATMENT': 'WASTE_WATER_TREATMENT',
+        'PURCHASED_GOODS_SERVICES': 'PURCHASED_GOODS_SERVICES',
+        'PURCHASED_HEAT': 'STEAM_PURCHASED',
+        'CAPITAL_GOODS': 'CAPITAL_GOODS',
+    };
+
+    private static mapActivityTypeToCategoryCode(activityType: string): string {
+        return this.ACTIVITY_TYPE_TO_CATEGORY_CODE[activityType] || activityType;
+    }
+
     private static validateInput(input: FactorResolutionInput): { valid: boolean; errors: string[] } {
         const errors: string[] = [];
 
@@ -384,8 +446,12 @@ export class FactorResolutionService {
         factorCode?: string;
         organizationId?: string;
     }): Promise<any[]> {
-        const { activityType, geography, sector, scope, calculationDate, methodologyVersion, factorCode, organizationId } = params;
-
+        // Map AI activity type to database category code
+        const categoryCode = this.mapActivityTypeToCategoryCode(params.activityType);
+        // Map geography code to database format
+        const geography = this.mapGeography(params.geography);
+        const { activityType, sector, scope, calculationDate, methodologyVersion, factorCode, organizationId } = params;
+        
         let sql = `
             SELECT 
                 ef.factor_id as "factorId",
@@ -426,13 +492,12 @@ export class FactorResolutionService {
             LEFT JOIN methodology_templates mt ON mt.template_id = ac.template_id
             WHERE ac.category_code = $1
               AND ef.ghg_scope = $2
-              AND ef.geography = $3
+              AND (ef.geography = $3 OR ef.geography = 'GLOBAL')
               AND ef.is_active = TRUE
               AND ef.effective_from <= $4
               AND (ef.effective_to IS NULL OR ef.effective_to >= $4)
         `;
-
-        const params_sql = [params.activityType, params.scope, params.geography, params.calculationDate];
+const params_sql = [categoryCode, params.scope, geography, params.calculationDate];
         let paramIndex = 5;
 
         // Filter by factor code if provided
@@ -520,15 +585,18 @@ export class FactorResolutionService {
      */
     private static isUnitCompatible(factorUnit: string, requestedUnit: string): boolean {
         // Direct match
-        if (factorUnit === requestedUnit) return true;
+        const directMatch = factorUnit === requestedUnit;
+        if (directMatch) return true;
         
         // Allow common aliases (Phase 3 will handle full conversion)
         const unitGroups = {
             energy: ['kWh', 'MWh', 'GWh'],
-            volume: ['L', 'litre', 'liters'],
-            mass: ['kg', 'tonne', 'ton'],
-            gasVolume: ['m3', 'm³', 'scm'],
-            distance: ['km', 'kilometers']
+            volume: ['L', 'litre', 'liters', 'mL', 'ml', 'milliliter', 'millilitre'],
+            mass: ['kg', 'tonne', 'ton', 't', 'g'],
+            gasVolume: ['m3', 'm³', 'scm', 'SCM', 'nm3', 'Nm3', 'nm³', 'Nm³'],
+            distance: ['km', 'kilometers', 'm', 'meters'],
+            logistics: ['shipment', 'shipments', 'tkm', 'pkm'],
+            massCO2: ['tCO2', 'kgCO2', 'gCO2', 'tCO2e', 'kgCO2e'],
         };
 
         for (const group of Object.values(unitGroups)) {

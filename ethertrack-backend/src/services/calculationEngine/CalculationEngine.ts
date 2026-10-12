@@ -21,27 +21,36 @@ import {
 import { UnitConversionService } from '../unitConversionService';
 import { CompoundUnitService } from '../compoundUnitService';
 import { FactorResolutionService, FactorResolutionInput } from '../factorResolutionService';
+import { CachedFactorResolutionService } from '../cachedFactorResolutionService';
+import { GHGLedgerService } from '../ghgLedgerService';
+import { resolveConsolidationBoundary, isFacilityInBoundary } from '../consolidationBoundaryService';
+import { safeQuery } from '../../db/pool';
 
 const ENGINE_VERSION = '4.0.0';
 const FORMULA_ACTIVITY_FACTOR_V1 = 'ACTIVITY_FACTOR_V1';
 const FORMULA_VERSION = '1.0.0';
 
+// Caches for methodology/formula validation
+const methodologyCache = new Map<string, { valid: boolean; error?: string; errorCode?: string; versionId?: string; effectiveFrom?: Date; effectiveTo?: Date | null }>();
+const formulaCache = new Map<string, { valid: boolean; error?: string; errorCode?: string; formula?: any }>();
+
 export class CalculationEngine {
   private unitService: UnitConversionService;
   private compoundService: CompoundUnitService;
-  private factorService: typeof FactorResolutionService;
+  private factorService: typeof CachedFactorResolutionService;
 
   constructor(
     unitService?: UnitConversionService,
     compoundService?: CompoundUnitService,
-    factorService?: typeof FactorResolutionService
+    factorService?: typeof CachedFactorResolutionService
   ) {
     this.unitService = unitService || new UnitConversionService();
     this.compoundService = compoundService || new CompoundUnitService(this.unitService);
-    this.factorService = factorService || FactorResolutionService;
+    this.factorService = factorService || CachedFactorResolutionService;
   }
 
   async initialize(): Promise<void> {
+    await this.unitService.initialize();
     await this.compoundService.initialize();
   }
 
@@ -74,6 +83,18 @@ async calculate(request: CalculationRequest): Promise<CalculationResult> {
         'CALCULATION_INPUT_INVALID' as CalculationErrorCode,
         { errors: validation.errors }
       );
+    }
+
+    // 1.5. Validate consolidation boundary (if facility specified and boundary provided)
+    if (request.facilityId && request.consolidationBoundary) {
+      const inBoundary = await isFacilityInBoundary(request.facilityId, request.consolidationBoundary);
+      if (!inBoundary) {
+        throw new CalculationError(
+          `Facility ${request.facilityId} is outside the consolidation boundary for organization ${request.organizationId}`,
+          'BOUNDARY_RESOLUTION_FAILED' as CalculationErrorCode,
+          { facilityId: request.facilityId, approach: request.consolidationBoundary.approach }
+        );
+      }
     }
 
     // 2. Validate methodology version against database
@@ -688,42 +709,51 @@ async calculate(request: CalculationRequest): Promise<CalculationResult> {
   private async validateMethodologyVersion(
     methodologyId: string,
     methodologyVersion: string
-  ): Promise<{ valid: boolean; error?: string; errorCode?: string }> {
-    const { Pool } = await import('pg');
-    const pool = new (require('pg')).Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false }
-    });
-    try {
-      const { rows } = await pool.query(
-        `SELECT mv.version_id, mv.version, mv.is_active, mv.effective_from, mv.effective_to
-         FROM methodology_versions mv
-         JOIN methodology_templates mt ON mv.template_code = mt.template_code
-         WHERE mt.template_code = $1 AND mv.version = $2`,
-        [methodologyId, methodologyVersion]
-      );
+  ): Promise<{ valid: boolean; error?: string; errorCode?: string; versionId?: string; effectiveFrom?: Date; effectiveTo?: Date | null }> {
+    const cacheKey = `${methodologyId}:${methodologyVersion}`;
+    
+    // Check cache first
+    const cached = methodologyCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
 
-      if (rows.length === 0) {
-        return { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} not found`, errorCode: 'METHODOLOGY_VERSION_NOT_FOUND' };
-      }
+    const { rows } = await safeQuery(
+      `SELECT mv.version_id, mv.version, mv.is_active, mv.effective_from, mv.effective_to
+       FROM methodology_versions mv
+       JOIN methodology_templates mt ON mv.template_code = mt.template_code
+       WHERE mt.template_code = $1 AND mv.version = $2`,
+      [methodologyId, methodologyVersion]
+    );
 
+    let result: { valid: boolean; error?: string; errorCode?: string; versionId?: string; effectiveFrom?: Date; effectiveTo?: Date | null };
+
+    if (rows.length === 0) {
+      result = { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} not found`, errorCode: 'METHODOLOGY_VERSION_NOT_FOUND' };
+    } else {
       const mv = rows[0];
       if (!mv.is_active) {
-        return { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} is inactive`, errorCode: 'METHODOLOGY_INACTIVE' };
+        result = { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} is inactive`, errorCode: 'METHODOLOGY_INACTIVE' };
+      } else {
+        const now = new Date();
+        const effectiveFrom = new Date(mv.effective_from);
+        const effectiveTo = mv.effective_to ? new Date(mv.effective_to) : new Date('2099-12-31');
+        if (now < effectiveFrom || now > effectiveTo) {
+          result = { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} is not currently effective`, errorCode: 'METHODOLOGY_VERSION_NOT_FOUND' };
+        } else {
+          result = { 
+            valid: true, 
+            versionId: mv.version_id,
+            effectiveFrom,
+            effectiveTo
+          };
+        }
       }
-
-      // Check date validity
-      const now = new Date();
-      const effectiveFrom = new Date(mv.effective_from);
-      const effectiveTo = mv.effective_to ? new Date(mv.effective_to) : new Date('2099-12-31');
-      if (now < effectiveFrom || now > effectiveTo) {
-        return { valid: false, error: `Methodology ${methodologyId} version ${methodologyVersion} is not currently effective`, errorCode: 'METHODOLOGY_VERSION_NOT_FOUND' };
-      }
-
-      return { valid: true };
-    } finally {
-      await pool.end();
     }
+
+    // Cache the result
+    methodologyCache.set(cacheKey, result);
+    return result;
   }
 
   /**
@@ -735,39 +765,44 @@ async calculate(request: CalculationRequest): Promise<CalculationResult> {
     formulaVersion: string,
     calculationMethod: CalculationMethod
   ): Promise<{ valid: boolean; error?: string; errorCode?: string; formula?: any }> {
-    const { Pool } = await import('pg');
-    const pool = new (require('pg')).Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false }
-    });
-    try {
-      const { rows } = await pool.query(
-        `SELECT formula_id, formula_version, calculation_method, supported_gases, is_active
-         FROM calculation_formulas
-         WHERE formula_id = $1 AND formula_version = $2`,
-        [formulaId, formulaVersion]
-      );
+    const cacheKey = `${formulaId}:${formulaVersion}:${calculationMethod}`;
+    
+    // Check cache first
+    const cached = formulaCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
 
-      if (rows.length === 0) {
-        return { valid: false, error: `Formula ${formulaId} version ${formulaVersion} not found`, errorCode: 'FORMULA_VERSION_NOT_FOUND' };
-      }
+    const { rows } = await safeQuery(
+      `SELECT formula_id, formula_version, calculation_method, supported_gases, is_active
+       FROM calculation_formulas
+       WHERE formula_id = $1 AND formula_version = $2`,
+      [formulaId, formulaVersion]
+    );
 
+    let result: { valid: boolean; error?: string; errorCode?: string; formula?: any };
+
+    if (rows.length === 0) {
+      result = { valid: false, error: `Formula ${formulaId} version ${formulaVersion} not found`, errorCode: 'FORMULA_VERSION_NOT_FOUND' };
+    } else {
       const formula = rows[0];
 
       if (!formula.is_active) {
-        return { valid: false, error: `Formula ${formulaId} version ${formulaVersion} is inactive`, errorCode: 'FORMULA_INACTIVE' };
+        result = { valid: false, error: `Formula ${formulaId} version ${formulaVersion} is inactive`, errorCode: 'FORMULA_INACTIVE' };
+      } else {
+        // Check if formula supports the calculation method
+        const formulaMethod = formulaId.replace(/_V\d+$/, '');
+        if (formulaMethod !== calculationMethod) {
+          result = { valid: false, error: `Formula ${formulaId} does not support calculation method ${calculationMethod}`, errorCode: 'FORMULA_METHOD_MISMATCH' };
+        } else {
+          result = { valid: true, formula };
+        }
       }
-
-      // Check if formula supports the calculation method
-      const formulaMethod = formulaId.replace(/_V\d+$/, '');
-      if (formulaMethod !== calculationMethod) {
-        return { valid: false, error: `Formula ${formulaId} does not support calculation method ${calculationMethod}`, errorCode: 'FORMULA_METHOD_MISMATCH' };
-      }
-
-      return { valid: true, formula };
-    } finally {
-      await pool.end();
     }
+
+    // Cache the result
+    formulaCache.set(cacheKey, result);
+    return result;
   }
 
   /**
@@ -838,6 +873,17 @@ async calculate(request: CalculationRequest): Promise<CalculationResult> {
     date: string
   ): Promise<{ success: boolean; normalizedQuantity: Decimal; normalizedUnit: string; unitConversion: UnitConversionResult | null; error?: string }> {
     try {
+      // Composite units (distance * mass/passenger) should not be normalized to base units
+      const compositeUnits = ['pkm', 'tkm', 'tonne-km', 'tonne-kilometer', 'tonne-kilometre', 'passenger-km', 'passenger-kilometer', 'passenger-kilometre'];
+      if (compositeUnits.includes(rawUnit.toLowerCase())) {
+        return {
+          success: true,
+          normalizedQuantity: new Decimal(quantity),
+          normalizedUnit: rawUnit,
+          unitConversion: null
+        };
+      }
+      
       // Try to normalize the unit
       const normalized = await this.unitService.normalizeUnit(rawUnit);
 
@@ -1352,7 +1398,8 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
       );
       const methodologyVersionId = methodVersionResult.rows[0]?.version_id || methodologyTemplateId;
 
-      await pool.query(
+      // Get the calculation_id that was generated (we need to fetch it back)
+      const insertResult = await pool.query(
         `INSERT INTO emission_calculations (
           calculation_id, idempotency_key, org_id, user_id, category_code, methodology_template,
           quantity, unit, date, factor_code, factor_value, unit_numerator, unit_denominator,
@@ -1368,7 +1415,7 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           $19, $20, $21, $22,
           $23, $24, $25, $26, $27,
           $28, $29, $30, $31, $32, $33, $34, $35
-        )`,
+        ) RETURNING calculation_id`,
         [
           request.idempotencyKey,
           request.organizationId,
@@ -1407,6 +1454,98 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           result.co2eBasis
         ]
       );
+
+      const calculationId = insertResult.rows[0]?.calculation_id;
+      if (calculationId) {
+        // Update calculation status to SUCCESS
+        await safeQuery(
+          `UPDATE emission_calculations 
+           SET status = 'SUCCESS', completed_at = NOW() 
+           WHERE calculation_id = $1`,
+          [calculationId]
+        );
+        
+        // Post to GHG Ledger
+        try {
+          const { GHGLedgerService } = await import('../ghgLedgerService');
+          
+          // Resolve facility name to UUID if provided
+          let facilityId: string | null = null;
+          if (request.facilityId) {
+            const facilityResult = await safeQuery(
+              `SELECT facility_id FROM facilities 
+               WHERE org_id = $1 AND name = $2 AND is_active = true 
+               LIMIT 1`,
+              [request.organizationId, request.facilityId]
+            );
+            facilityId = facilityResult.rows[0]?.facility_id || null;
+          }
+          
+          await GHGLedgerService.postCalculation({
+            calculationId,
+            organizationId: request.organizationId,
+            facilityId,
+            sourceType: 'API',
+            sourceJobId: request.metadata?.fileImportJobId,
+            sourceRowNumber: request.metadata?.rowNumber,
+            reportingPeriodId: request.reportingPeriodId,
+            activityDate: request.activityDate,
+            ghgScope: request.ghgpScope,
+            scope3Category: request.ghgpScope === 3 ? request.activityType : undefined,
+            canonicalActivityType: result.activityType || request.activityType,
+            emissionCategory: request.methodologyTemplate || 'UNKNOWN',
+            geography: request.geography || 'GLOBAL',
+            originalQuantity: new Decimal(request.quantity.toString()),
+            originalUnit: request.unit,
+            normalizedQuantity: result.normalizedQuantity,
+            normalizedUnit: result.normalizedUnit,
+            unitConversion: result.unitConversion,
+            factorId: result.factor.factorId || result.factorVersionId,
+            factorVersionId: result.factorVersionId,
+            factorCode: result.factor.factorCode,
+            factorValue: result.factor.factorValue,
+            factorUnitNumerator: result.factor.unitNumerator,
+            factorUnitDenominator: result.factor.unitDenominator,
+            factorGeography: result.factor.geography,
+            factorMethodology: result.factor.methodology || 'GHG_PROTOCOL_CORPORATE',
+            // Convert Excel serial date to YYYY-MM-DD format
+            factorEffectiveFrom: (() => {
+              const val = result.factor.effectiveFrom;
+              if (typeof val === 'number') {
+                return new Date(Math.round((val - 25569) * 86400 * 1000)).toISOString().split('T')[0];
+              }
+              if (typeof val === 'string' && !isNaN(Number(val))) {
+                return new Date(Math.round((Number(val) - 25569) * 86400 * 1000)).toISOString().split('T')[0];
+              }
+              return val;
+            })(),
+            factorSource: result.factor.source,
+            factorGwpBasis: result.factor.gwpBasis || 'GWP100',
+            factorUncertaintyPct: result.uncertaintyPct,
+            calculationMethod: request.calculationMethod,
+            engineVersion: result.engineVersion,
+            formulaId: result.formulaId,
+            formulaVersion: result.formulaVersion,
+            co2e: result.calculatedValue,
+            ghgGas: result.ghgGas,
+            co2eBasis: result.co2eBasis,
+            uncertaintyPct: result.uncertaintyPct,
+            gasBreakdown: result.gasBreakdown,
+            allocationMethod: result.allocation?.method,
+            allocationFactor: result.allocation?.factor,
+            allocationBasis: result.allocation?.basis,
+            calculationHash: result.calculationHash,
+            inputHash: result.inputHash,
+            provenanceHash: result.provenanceHash,
+            calculationDetails: { provenance: result.provenance, ...request.metadata },
+            state: 'POSTED',
+            postedBy: request.userId
+          });
+        } catch (ledgerError) {
+          // Log but don't fail the calculation if ledger posting fails
+          console.error('Failed to post to GHG Ledger:', ledgerError);
+        }
+      }
     } finally {
       await pool.end();
     }

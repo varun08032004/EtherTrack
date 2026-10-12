@@ -1,0 +1,85 @@
+{
+  "timestamp": "2026-09-24T04:58:03.266Z",
+  "results": [
+    {
+      "name": "Small Prompt (100 tok)",
+      "totalRequests": 5,
+      "successful": 5,
+      "failed": 0,
+      "latencies": [
+        0,
+        0,
+        1,
+        1,
+        37616
+      ],
+      "p50": 1,
+      "p95": 37616,
+      "avgRetries": 0
+    },
+    {
+      "name": "Normal Prompt (1k tok)",
+      "totalRequests": 5,
+      "successful": 5,
+      "failed": 0,
+      "latencies": [
+        0,
+        1,
+        1,
+        1,
+        103232
+      ],
+      "p50": 1,
+      "p95": 103232,
+      "avgRetries": 0
+    },
+    {
+      "name": "Large Prompt (4k tok)",
+      "totalRequests": 5,
+      "successful": 5,
+      "failed": 0,
+      "latencies": [
+        0,
+        0,
+        0,
+        1,
+        62431
+      ],
+      "p50": 0,
+      "p95": 62431,
+      "avgRetries": 0
+    },
+    {
+      "name": "Normal Prompt (streaming)",
+      "totalRequests": 5,
+      "successful": 5,
+      "failed": 0,
+      "latencies": [
+        0,
+        0,
+        0,
+        1,
+        49849
+      ],
+      "p50": 0,
+      "p95": 49849,
+      "avgRetries": 0
+    },
+    {
+      "name": "Normal Prompt (low maxTokens)",
+      "totalRequests": 5,
+      "successful": 5,
+      "failed": 0,
+      "latencies": [
+        0,
+        0,
+        17219,
+        24780,
+        35349
+      ],
+      "p50": 17219,
+      "p95": 35349,
+      "avgRetries": 0
+    }
+  ]
+}

@@ -1,40 +1,36 @@
-// routes/market.js — Public market listings (v5)
+// routes/market.js — Public market listings (v6)
 // ─────────────────────────────────────────────────────────────────────────
-// FIXES ON TOP OF v4:
+// FIXES ON TOP OF v5:
 //
-// [M9]  IPv6 rate limiter fix — keyGenerator: (req) => req.ip was throwing
-//       ERR_ERL_KEY_GEN_IPV6 validation error from express-rate-limit v7+
-//       and crashing the entire server startup. Fixed by using ipKeyGenerator
-//       helper, consistent with alerts.js and trades.js.
-//
-// [M10] eth-inr endpoint hardened — getLiveETHRate timeout was causing the
-//       /eth-inr endpoint to hang for 30s before returning 503. Now returns
-//       the cached fallback immediately if no fresh rate is available.
-//
-// [M11] [FIX-LISTED-QTY] `amount` in /listings now = LEAST(available_credits,
-//       listed_quantity) instead of raw available_credits. Previously
-//       `amount` reflected the seller's ENTIRE remaining wallet balance for
-//       that batch (e.g. 960 out of 1000 after 40 sold), not the size of
-//       THIS specific on-chain listing (e.g. 60 still listed). That number
-//       was then used directly as both the "available" display and the max
-//       buy quantity on the frontend, letting buyers attempt to purchase far
-//       more than was actually escrowed in the listing contract.
+// [M12] Unified listings — now returns BOTH ledger (pooled custody) AND
+//       wallet-based (self-custody) listings in a single feed. Previously
+//       only ledger listings were returned, hiding wallet-based inventory.
+//       Frontend can distinguish via `listingType: 'ledger' | 'wallet'`.
+//       Wallet listings include `seller` address for on-chain verification.
+// [M13] Standardized response shape — both listing types now share the
+//       same field names (pricePerUnitINR, amount, tokenId, etc.) so
+//       frontend doesn't need type-specific rendering logic.
+// [M14] Proper ETH/INR conversion — uses live rate from rateService
+//       with cached fallback, consistent across all listings.
+// [M15] Enhanced stats — now includes both listing types in counts.
 // ─────────────────────────────────────────────────────────────────────────
 'use strict';
 
 const router     = require('express').Router();
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit'); // [M9] import ipKeyGenerator
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { safeQuery: query } = require('../db/pool');
 const { getMarketStats, getMarketListings } = require('../services/cacheStrategy');
 const { getLiveETHRate, cacheAge } = require('../services/rateService');
 
-// ── [M9] Rate limiter — IPv6-safe (was crashing server on startup) ─
+const FALLBACK_ETH_INR = 280_000;
+
+// ── Rate limiter — IPv6-safe ─────────────────────────────────────────
 const publicLimiter = rateLimit({
   windowMs:        60 * 1000,
   max:             120,
   standardHeaders: true,
   legacyHeaders:   false,
-  keyGenerator:    (req) => ipKeyGenerator(req), // [M9] was: (req) => req.ip
+  keyGenerator:    (req) => ipKeyGenerator(req),
   handler:         (req, res) =>
     res.status(429).json({ error: 'Too many requests', code: 'RATE_LIMITED' }),
 });
@@ -47,7 +43,7 @@ router.use((req, res, next) => {
   next();
 });
 
-// ── [M1] ORDER BY allowlist ───────────────────────────────────────
+// ── ORDER BY allowlist ───────────────────────────────────────────
 const SORT_ALLOW = {
   priceAsc:  'cb.price_per_credit_inr ASC',
   priceDesc: 'cb.price_per_credit_inr DESC',
@@ -57,20 +53,21 @@ const SORT_ALLOW = {
   recent:    'cb.updated_at DESC',
 };
 
-// ── [M4] Enum allowlists ──────────────────────────────────────────
+// ── Enum allowlists ──────────────────────────────────────────
 const STANDARD_ALLOW  = new Set(['VCS', 'GS', 'CDM', 'ACR', 'ALL']);
 const PROJ_TYPE_ALLOW = new Set(['Renewable', 'Forestry', 'Industrial', 'Social', 'ALL']);
-
-const FALLBACK_ETH_INR = 280_000;
 
 // ── GET /api/market/listings ──────────────────────────────────────
 router.get('/listings', async (req, res) => {
   try {
     const { standard, projectType, sortBy } = req.query;
     
-    const listings = await getMarketListings({ standard, projectType, sortBy });
+    // Get live ETH/INR rate for price conversion
+    const ethInr = await getLiveETHRate().catch(() => FALLBACK_ETH_INR);
     
-    res.json({ listings, count: listings.length });
+    const listings = await getUnifiedMarketListings({ standard, projectType, sortBy, ethInr });
+    
+    res.json({ listings, count: listings.length, ethInr });
   } catch (e) {
     console.error('[market/listings]', e);
     res.status(500).json({ error: 'Failed to fetch listings', listings: [], count: 0 });
@@ -80,8 +77,7 @@ router.get('/listings', async (req, res) => {
 // ── GET /api/market/stats ─────────────────────────────────────────
 router.get('/stats', async (req, res) => {
   try {
-    const stats = await getMarketStats();
-    
+    const stats = await getUnifiedMarketStats();
     res.setHeader('X-Cache', 'HIT');
     res.json(stats);
   } catch (e) {
@@ -119,12 +115,6 @@ router.get('/buy-orders', async (req, res) => {
 });
 
 // ── GET /api/market/trade-history ────────────────────────────────
-// NOTE: this is the PUBLIC, all-users feed — there is no logged-in "you" to
-// compute Buy/Sell relative to, so it intentionally has no `type` field.
-// Personal Buy/Sell history lives at GET /api/trades/history (routes/trades.js),
-// which computes type per requesting user. If the frontend's "My Trades" or
-// "Recent Trades" panel is meant to show the current user's own trades with
-// Buy/Sell coloring, it should call tradesAPI.history() instead of this route.
 router.get('/trade-history', async (req, res) => {
   try {
     const { rows } = await query(
@@ -152,17 +142,158 @@ router.get('/trade-history', async (req, res) => {
 });
 
 // ── GET /api/market/eth-inr ───────────────────────────────────────
-// [M10] Returns cached fallback immediately if live rate unavailable,
-//       instead of hanging for up to 30s before returning 503.
 router.get('/eth-inr', async (req, res) => {
   try {
     const rate = await getLiveETHRate();
     res.json({ inr: rate, cachedAt: new Date(Date.now() - cacheAge()).toISOString() });
   } catch (e) {
     console.error('[market/eth-inr]', e.message);
-    // [M10] Return fallback instead of 503 — frontend can use this safely
     res.json({ inr: FALLBACK_ETH_INR, cachedAt: null, fallback: true });
   }
 });
 
 module.exports = router;
+
+// ──────────────────────────────────────────────────────────────────────
+// UNIFIED MARKET LISTINGS — Ledger + Wallet
+// ──────────────────────────────────────────────────────────────────────
+async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr }) {
+  const { safeQuery: query } = require('../db/pool');
+  
+  // ─── Ledger-based (pooled custody) listings ───
+  const ledgerParams = [];
+  let whereExtra = '';
+  if (standard && standard !== 'ALL') {
+    ledgerParams.push(standard);
+    whereExtra += ` AND cb.standard = $${ledgerParams.length}`;
+  }
+  if (projectType && projectType !== 'ALL') {
+    ledgerParams.push(projectType);
+    whereExtra += ` AND cb.project_type = $${ledgerParams.length}`;
+  }
+  const sortMap = {
+    priceAsc:  'cb.price_per_credit_inr ASC',
+    priceDesc: 'cb.price_per_credit_inr DESC',
+    amount:    'LEAST(cb.available_credits, cb.listed_quantity) DESC',
+    vintage:   'cb.vintage_year DESC',
+    name:      'cb.project_name ASC',
+    recent:    'll.created_at DESC',
+  };
+  const orderClause = sortMap[sortBy] || 'cb.price_per_credit_inr ASC';
+
+  const ledgerQuery = `
+    SELECT
+      ll.id AS listing_id,
+      cb.project_name AS "projectName",
+      cb.project_location AS "projectLocation",
+      cb.country,
+      cb.standard,
+      cb.project_type AS "projectType",
+      cb.developer,
+      cb.vintage_year AS "vintageYear",
+      cb.registry_serial AS "serialNumber",
+      LEAST(ll.amount_remaining, ll.listed_quantity) AS amount,
+      ll.price_per_credit_inr AS "pricePerUnitINR",
+      ll.price_per_credit_inr / $1 AS "pricePerUnitETH",
+      cb.token_id AS "tokenId",
+      EXTRACT(EPOCH FROM ll.expires_at)::bigint AS "expiresAt",
+      u.wallet_address AS seller,
+      ll.created_at AS "updatedAt",
+      'ledger' AS "listingType",
+      ll.id AS "listingId",
+      cb.token_id AS "tokenId"
+    FROM ledger_listings ll
+    JOIN carbon_batches cb ON cb.token_id = ll.token_id
+    JOIN users u ON u.id = ll.seller_id
+    WHERE ll.active = TRUE
+      AND cb.admin_status = 'approved'
+      AND ll.amount_remaining > 0
+      AND (ll.expires_at IS NULL OR ll.expires_at > NOW())
+      ${whereExtra}
+    ORDER BY ${orderClause}
+    LIMIT 200`;
+  
+  // ─── Wallet-based (self-custody) listings ───
+  const walletQuery = `
+    SELECT
+      ml.id AS listing_id,
+      cb.project_name AS "projectName",
+      cb.project_location AS "projectLocation",
+      cb.country,
+      cb.standard,
+      cb.project_type AS "projectType",
+      cb.developer,
+      cb.vintage_year AS "vintageYear",
+      cb.registry_serial AS "serialNumber",
+      LEAST(ml.amount_remaining, ml.listed_quantity) AS amount,
+      ml.price_per_credit_inr AS "pricePerUnitINR",
+      ml.price_per_credit_inr / $1 AS "pricePerUnitETH",
+      cb.token_id AS "tokenId",
+      EXTRACT(EPOCH FROM ml.expires_at)::bigint AS "expiresAt",
+      u.wallet_address AS seller,
+      ml.created_at AS "updatedAt",
+      'wallet' AS "listingType",
+      ml.id AS "listingId",
+      cb.token_id AS "tokenId"
+    FROM market_listings ml
+    JOIN carbon_batches cb ON cb.token_id = ml.token_id
+    JOIN users u ON u.id = ml.seller_id
+    WHERE ml.active = TRUE
+      AND cb.admin_status = 'approved'
+      AND ml.amount_remaining > 0
+      AND (ml.expires_at IS NULL OR ml.expires_at > NOW())
+      ${whereExtra}
+    ORDER BY ${orderClause}
+    LIMIT 200`;
+
+  const params = [ethInr, ...ledgerParams];
+  
+  const [ledgerResult, walletResult] = await Promise.all([
+    query(ledgerQuery, params),
+    query(walletQuery, params),
+  ]);
+
+  // Combine and sort
+  const allListings = [
+    ...ledgerResult.rows.map(r => ({ ...r, adjPrice: r.pricePerUnitINR ? r.pricePerUnitINR / ethInr : 0 })),
+    ...walletResult.rows.map(r => ({ ...r, adjPrice: r.pricePerUnitINR ? r.pricePerUnitINR / ethInr : 0 })),
+  ];
+
+  // Apply final sorting in JS since we combined two sources
+  const sortFn = {
+    priceAsc:  (a, b) => a.pricePerUnitINR - b.pricePerUnitINR,
+    priceDesc: (a, b) => b.pricePerUnitINR - a.pricePerUnitINR,
+    amount:    (a, b) => b.amount - a.amount,
+    vintage:   (a, b) => b.vintageYear - a.vintageYear,
+    name:      (a, b) => a.projectName.localeCompare(b.projectName),
+    recent:    (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
+  };
+  
+  allListings.sort(sortFn[sortBy] || sortFn.priceAsc);
+  
+  return allListings.slice(0, 200);
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// UNIFIED MARKET STATS — Ledger + Wallet
+// ──────────────────────────────────────────────────────────────────────
+async function getUnifiedMarketStats() {
+  const { safeQuery: query } = require('../db/pool');
+  
+  const [volume, count, listings, retired, walletListings] = await Promise.all([
+    query(`SELECT COALESCE(SUM(subtotal_inr), 0) AS total FROM trades WHERE status = 'completed'`),
+    query(`SELECT COUNT(*) FROM trades WHERE status = 'completed'`),
+    query(`SELECT COUNT(*) FROM ledger_listings WHERE active = TRUE AND amount_remaining > 0 AND (expires_at IS NULL OR expires_at > NOW())`),
+    query(`SELECT COALESCE(SUM(retired_credits), 0) AS total FROM carbon_batches`),
+    query(`SELECT COUNT(*) FROM market_listings WHERE active = TRUE AND amount_remaining > 0 AND (expires_at IS NULL OR expires_at > NOW())`),
+  ]);
+  
+  return {
+    totalVolumeINR: parseFloat(volume.rows[0].total),
+    totalTrades: parseInt(count.rows[0].count, 10),
+    activeListings: parseInt(listings.rows[0].count, 10) + parseInt(walletListings.rows[0].count, 10),
+    ledgerListings: parseInt(listings.rows[0].count, 10),
+    walletListings: parseInt(walletListings.rows[0].count, 10),
+    totalRetired: parseInt(retired.rows[0].total, 10),
+  };
+}

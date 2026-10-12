@@ -33,7 +33,8 @@ const { createNotification } = require('./notifications');
 const { getAdapter } = require('../services/registryAdapters');
 const { activateCorporatePlan, renewCorporatePlan } = require('../services/corporateActivation');
 
-const isAdmin = [authenticate, requireRole('admin')];
+const isAdmin = [authenticate, requireRole('admin', 'superadmin')];
+const isSuperAdmin = [authenticate, requireRole('superadmin')];
 
 // ── SQL Injection Defense: Column Whitelists ────────────────────────
 const RETIREMENT_UPDATABLE_COLUMNS = new Set([
@@ -71,13 +72,21 @@ const safeInt = (v) => {
 };
 
 // ── Stats ─────────────────────────────────────────────────────────
-// [FIX-STATS] Added openTickets query
+// [FIX-STATS] Added openTickets query + trend calculations
 router.get('/stats', isAdmin, async (req, res) => {
   try {
+    const now = new Date();
+    const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+
     const [
       kyc, credits, users, frozen, disputes, verified,
-      failedMints, openOrders, corporate, openTickets,
+      failedMintsRes, openOrdersRes, corporate, openTicketsRes,
+      // Trend comparisons (current 24h vs previous 24h)
+      kycPrev, creditsPrev, usersPrev, frozenPrev, disputesPrev,
+      verifiedPrev, failedMintsPrev, openOrdersPrev,
     ] = await Promise.all([
+      // Current counts
       query(`SELECT COUNT(*) FROM kyc_submissions WHERE status='pending'`),
       query(`SELECT COUNT(*) FROM carbon_batches WHERE admin_status='pending'`),
       query(`SELECT COUNT(*) FROM users WHERE role != 'admin'`),
@@ -88,18 +97,54 @@ router.get('/stats', isAdmin, async (req, res) => {
       query(`SELECT COUNT(*) FROM buy_orders WHERE status='open'`).catch(() => ({ rows: [{ count: 0 }] })),
       query(`SELECT COUNT(*) FROM users WHERE subscription_plan='corporate'`).catch(() => ({ rows: [{ count: 0 }] })),
       query(`SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','in_progress')`).catch(() => ({ rows: [{ count: 0 }] })),
+      // Previous 24h counts (for trend calculation)
+      query(`SELECT COUNT(*) FROM kyc_submissions WHERE status='pending' AND submitted_at < $1 AND submitted_at >= $2`, [dayAgo, twoDaysAgo]),
+      query(`SELECT COUNT(*) FROM carbon_batches WHERE admin_status='pending' AND created_at < $1 AND created_at >= $2`, [dayAgo, twoDaysAgo]),
+      query(`SELECT COUNT(*) FROM users WHERE role != 'admin' AND created_at < $1 AND created_at >= $2`, [dayAgo, twoDaysAgo]),
+      query(`SELECT COUNT(*) FROM users WHERE frozen=TRUE AND frozen_at < $1 AND frozen_at >= $2`, [dayAgo, twoDaysAgo]).catch(() => ({ rows: [{ count: 0 }] })),
+      query(`SELECT COUNT(*) FROM disputes WHERE status='open' AND created_at < $1 AND created_at >= $2`, [dayAgo, twoDaysAgo]),
+      query(`SELECT COUNT(*) FROM users WHERE kyc_verified=TRUE AND kyc_verified_at < $1 AND kyc_verified_at >= $2`, [dayAgo, twoDaysAgo]),
+      query(`SELECT COUNT(*) FROM carbon_batches WHERE admin_status='approved' AND token_id IS NULL AND created_at < $1 AND created_at >= $2`, [dayAgo, twoDaysAgo]),
+      query(`SELECT COUNT(*) FROM buy_orders WHERE status='open' AND created_at < $1 AND created_at >= $2`, [dayAgo, twoDaysAgo]).catch(() => ({ rows: [{ count: 0 }] })),
     ]);
+
+    // Helper to calculate trend percentage
+    const calcTrend = (current, previous) => {
+      if (previous === 0) return current > 0 ? 100 : 0;
+      return Math.round(((current - previous) / previous) * 100);
+    };
+
+    const pendingKYC = parseInt(kyc.rows[0].count);
+    const pendingCredits = parseInt(credits.rows[0].count);
+    const totalUsers = parseInt(users.rows[0].count);
+    const frozenAccounts = parseInt(frozen.rows[0].count);
+    const openDisputes = parseInt(disputes.rows[0].count);
+    const verifiedUsers = parseInt(verified.rows[0].count);
+    const failedMints = parseInt(failedMintsRes.rows[0].count);
+    const openBuyOrders = parseInt(openOrdersRes.rows[0].count);
+    const corporateAccounts = parseInt(corporate.rows[0].count);
+    const openTickets = parseInt(openTicketsRes.rows[0].count);
+
     res.json({
-      pendingKYC:        parseInt(kyc.rows[0].count),
-      pendingCredits:    parseInt(credits.rows[0].count),
-      totalUsers:        parseInt(users.rows[0].count),
-      frozenAccounts:    parseInt(frozen.rows[0].count),
-      openDisputes:      parseInt(disputes.rows[0].count),
-      verifiedUsers:     parseInt(verified.rows[0].count),
-      failedMints:       parseInt(failedMints.rows[0].count),
-      openBuyOrders:     parseInt(openOrders.rows[0].count),
-      corporateAccounts: parseInt(corporate.rows[0].count),
-      openTickets:       parseInt(openTickets.rows[0].count),  // [FIX-STATS]
+      pendingKYC,
+      pendingCredits,
+      totalUsers,
+      frozenAccounts,
+      openDisputes,
+      verifiedUsers,
+      failedMints,
+      openBuyOrders,
+      corporateAccounts,
+      openTickets,
+      // Trends
+      pendingKYCTrend:        calcTrend(pendingKYC,        parseInt(kycPrev.rows[0].count)),
+      pendingCreditsTrend:    calcTrend(pendingCredits,    parseInt(creditsPrev.rows[0].count)),
+      totalUsersTrend:        calcTrend(totalUsers,        parseInt(usersPrev.rows[0].count)),
+      frozenAccountsTrend:    calcTrend(frozenAccounts,    parseInt(frozenPrev.rows[0].count)),
+      openDisputesTrend:      calcTrend(openDisputes,      parseInt(disputesPrev.rows[0].count)),
+      verifiedUsersTrend:     calcTrend(verifiedUsers,     parseInt(verifiedPrev.rows[0].count)),
+      failedMintsTrend:       calcTrend(failedMints,       parseInt(failedMintsPrev.rows[0].count)),
+      openBuyOrdersTrend:     calcTrend(openBuyOrders,     parseInt(openOrdersPrev.rows[0].count)),
     });
   } catch (e) {
     console.error('[admin/stats]', e.message);
@@ -111,15 +156,16 @@ router.get('/stats', isAdmin, async (req, res) => {
 router.get('/kyc', isAdmin, async (req, res) => {
   const VALID_STATUSES = ['pending', 'approved', 'rejected'];
   const status = VALID_STATUSES.includes(req.query.status) ? req.query.status : 'pending';
+  const { user_id } = req.query;
   try {
-    const { rows } = await query(
-      `SELECT s.*, u.email, u.wallet_address
+    const params = [status];
+    let q = `SELECT s.*, u.email, u.wallet_address
        FROM kyc_submissions s
        JOIN users u ON u.id = s.user_id
-       WHERE s.status = $1
-       ORDER BY s.submitted_at ASC`,
-      [status]
-    );
+       WHERE s.status = $1`;
+    if (user_id) { params.push(user_id); q += ` AND s.user_id = $${params.length}`; }
+    q += ` ORDER BY s.submitted_at ASC`;
+    const { rows } = await query(q, params);
     res.json({ submissions: rows });
   } catch (e) { res.status(500).json({ error: 'Failed to fetch KYC queue' }); }
 });
@@ -593,11 +639,14 @@ router.get('/credits/:id/mint-errors', isAdmin, async (req, res) => {
 
 // ── Retirements ───────────────────────────────────────────────────
 router.get('/retirements', isAdmin, async (req, res) => {
-  const { disputed } = req.query;
+  const { disputed, user_id } = req.query;
   try {
     const params = [];
     let q = `SELECT r.*, u.email, u.full_name FROM retirements r LEFT JOIN users u ON u.id = r.retired_by`;
-    if (disputed === 'true') { params.push(true); q += ` WHERE r.disputed = $1`; }
+    const conditions = [];
+    if (disputed === 'true') { params.push(true); conditions.push(`r.disputed = $${params.length}`); }
+    if (user_id) { params.push(user_id); conditions.push(`r.retired_by = $${params.length}`); }
+    if (conditions.length) q += ` WHERE ${conditions.join(' AND ')}`;
     q += ` ORDER BY r.retired_at DESC LIMIT 200`;
     const { rows } = await query(q, params);
     res.json({ retirements: rows });
@@ -794,7 +843,7 @@ router.post('/trades/:id/reconcile', isAdmin, async (req, res) => {
 
 // ── Users ─────────────────────────────────────────────────────────
 router.get('/users', isAdmin, async (req, res) => {
-  const { search, status } = req.query;
+  const { search, status, limit } = req.query;
   try {
     let q = `SELECT id, email, full_name, role, wallet_address, kyc_status,
                     kyc_verified, frozen, freeze_reason, created_at, is_active,
@@ -808,10 +857,66 @@ router.get('/users', isAdmin, async (req, res) => {
     if (status === 'frozen')   q += ` AND frozen=TRUE`;
     if (status === 'verified') q += ` AND kyc_status='verified'`;
     if (status === 'pending')  q += ` AND kyc_status='submitted'`;
-    q += ` ORDER BY created_at DESC LIMIT 200`;
+    q += ` ORDER BY created_at DESC LIMIT $${params.length + 1}`;
+    params.push(Math.min(parseInt(limit) || 200, 500));
     const { rows } = await query(q, params);
     res.json({ users: rows });
   } catch (e) { res.status(500).json({ error: 'Failed to fetch users' }); }
+});
+
+// ── Wipe Users (SUPERADMIN) — All users with data counts ─────────────
+router.get('/wipe/users', isSuperAdmin, async (req, res) => {
+  try {
+    const { rows } = await query(`
+      SELECT
+        u.id,
+        u.email,
+        u.full_name,
+        u.role,
+        u.kyc_status,
+        u.kyc_verified,
+        COALESCE(cb.total_credits, 0)       AS total_credits,
+        COALESCE(t.total_trades, 0)         AS total_trades,
+        COALESCE(bo.total_buy_orders, 0)    AS total_buy_orders,
+        COALESCE(cb.total_credits, 0) > 0   AS has_credits,
+        COALESCE(t.total_trades, 0) > 0     AS has_trades,
+        COALESCE(bo.total_buy_orders, 0) > 0 AS has_buy_orders,
+        u.kyc_status = 'verified' AND u.kyc_verified = TRUE AS has_kyc
+      FROM users u
+      LEFT JOIN (
+        SELECT user_id, SUM(quantity) AS total_credits
+        FROM carbon_batches
+        WHERE admin_status = 'approved'
+        GROUP BY user_id
+      ) cb ON cb.user_id = u.id
+      LEFT JOIN (
+        SELECT user_id, COUNT(*) AS total_trades
+        FROM (
+          SELECT buyer_id AS user_id FROM trades
+          UNION ALL
+          SELECT seller_id AS user_id FROM trades
+        ) x
+        GROUP BY user_id
+      ) t ON t.user_id = u.id
+      LEFT JOIN (
+        SELECT buyer_id AS user_id, COUNT(*) AS total_buy_orders
+        FROM buy_orders
+        GROUP BY buyer_id
+      ) bo ON bo.user_id = u.id
+      WHERE u.role NOT IN ('admin', 'superadmin')
+        AND (
+          COALESCE(cb.total_credits, 0) > 0
+          OR COALESCE(t.total_trades, 0) > 0
+          OR COALESCE(bo.total_buy_orders, 0) > 0
+        )
+      ORDER BY u.created_at DESC
+      LIMIT 200
+    `);
+    res.json({ users: rows });
+  } catch (e) {
+    console.error('[admin/wipe/users]', e.message);
+    res.status(500).json({ error: 'Failed to fetch wipe users' });
+  }
 });
 
 router.post('/users/:id/freeze', isAdmin, async (req, res) => {
@@ -937,6 +1042,292 @@ router.post('/users/:id/delete', isAdmin, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Account Metadata Wipe (SUPERADMIN ONLY - Testing Purposes) ────────
+// Deletes user metadata while preserving the user account itself.
+// Use with extreme caution - this is irreversible and for testing only.
+// Accepts optional `dataTypes` array for selective deletion (defaults to all).
+router.post('/users/:id/wipe-metadata', isSuperAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { reason, confirmPhrase, dataTypes } = req.body;
+
+  // Multiple safety checks
+  if (!reason) return res.status(400).json({ error: 'Deletion reason required' });
+  if (!confirmPhrase) return res.status(400).json({ error: 'Confirmation phrase required' });
+  if (confirmPhrase !== 'WIPE ALL METADATA') {
+    return res.status(400).json({ error: 'Invalid confirmation phrase. Must be exactly: WIPE ALL METADATA' });
+  }
+  if (id === req.user.id) return res.status(400).json({ error: 'Cannot wipe your own account metadata' });
+
+  // Define all available data types
+  const ALL_DATA_TYPES = [
+    'batches', 'credits', 'trades', 'buyOrders', 'retirements', 'listings',
+    'kyc', 'subPayments', 'subHistory', 'notifications',
+    'ledgerEntries', 'ledgerBalances', 'disputes', 'tickets', 'orgs', 'orgMembers'
+  ];
+
+  // Determine which data types to delete (default: all)
+  const selectedTypes = Array.isArray(dataTypes) && dataTypes.length > 0
+    ? dataTypes.filter(t => ALL_DATA_TYPES.includes(t))
+    : ALL_DATA_TYPES;
+
+  if (selectedTypes.length === 0) {
+    return res.status(400).json({ error: 'No valid data types selected' });
+  }
+
+  try {
+    const { rows } = await query(`SELECT email, full_name, role FROM users WHERE id=$1`, [id]);
+    if (!rows.length) return res.status(404).json({ error: 'User not found' });
+    if (rows[0].role === 'admin' || rows[0].role === 'superadmin') {
+      return res.status(403).json({ error: 'Cannot wipe admin/superadmin account metadata' });
+    }
+
+    const targetEmail = rows[0].email;
+    const targetName = rows[0].full_name;
+
+    // Check for active listings (only if listings selected)
+    if (selectedTypes.includes('listings')) {
+      const { rows: active } = await query(
+        `SELECT COUNT(*) FROM market_listings WHERE seller_id=$1 AND available_credits > 0`, [id]
+      ).catch(() => ({ rows: [{ count: 0 }] }));
+      if (parseInt(active[0].count) > 0) {
+        return res.status(400).json({ error: 'User has active listings — delist them first' });
+      }
+    }
+
+    // Check for open buy orders (only if buyOrders selected)
+    if (selectedTypes.includes('buyOrders')) {
+      const { rows: openOrders } = await query(
+        `SELECT COUNT(*) FROM buy_orders WHERE buyer_id=$1 AND status='open'`, [id]
+      ).catch(() => ({ rows: [{ count: 0 }] }));
+      if (parseInt(openOrders.rows[0].count) > 0) {
+        return res.status(400).json({ error: 'User has open buy orders — cancel them first' });
+      }
+    }
+
+    // Perform the metadata wipe in a transaction
+    const result = await withTransaction(async (client) => {
+      const counts = {};
+
+      // 1. Delete registry transactions (referencing batches)
+      if (selectedTypes.includes('batches') || selectedTypes.includes('credits')) {
+        const { rowCount: regTxDeleted } = await client.query(
+          `DELETE FROM registry_transactions WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.registryTransactionsDeleted = regTxDeleted;
+      }
+
+      // 2. Delete child records referencing carbon_batches (before deleting batches)
+      if (selectedTypes.includes('batches') || selectedTypes.includes('credits')) {
+        // Delete trades referencing batches
+        const { rowCount: tradesBatchDeleted } = await client.query(
+          `DELETE FROM trades WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.tradesBatchDeleted = tradesBatchDeleted;
+
+        // Delete market listings referencing batches via token_id
+        const { rowCount: listingsBatchDeleted } = await client.query(
+          `DELETE FROM market_listings WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.listingsBatchDeleted = listingsBatchDeleted;
+
+        // Delete buy orders referencing batches via token_id
+        const { rowCount: buyOrdersBatchDeleted } = await client.query(
+          `DELETE FROM buy_orders WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.buyOrdersBatchDeleted = buyOrdersBatchDeleted;
+
+        // Delete retirements referencing batches
+        const { rowCount: retirementsBatchDeleted } = await client.query(
+          `DELETE FROM retirements WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.retirementsBatchDeleted = retirementsBatchDeleted;
+
+        // Delete credit ledger entries referencing batches
+        const { rowCount: ledgerBatchDeleted } = await client.query(
+          `DELETE FROM credit_ledger_entries WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.ledgerBatchDeleted = ledgerBatchDeleted;
+
+        // Delete credit ledger balances referencing batches via token_id
+        const { rowCount: balancesBatchDeleted } = await client.query(
+          `DELETE FROM credit_ledger_balances WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE user_id=$1)`, [id]
+        );
+        counts.balancesBatchDeleted = balancesBatchDeleted;
+      }
+
+      // 3. Delete carbon batches (credits)
+      if (selectedTypes.includes('batches') || selectedTypes.includes('credits')) {
+        const { rowCount: batchesDeleted } = await client.query(
+          `DELETE FROM carbon_batches WHERE user_id=$1`, [id]
+        );
+        counts.batchesDeleted = batchesDeleted;
+      }
+
+      // 4. Delete trades where user is buyer or seller (user-level trades)
+      if (selectedTypes.includes('trades')) {
+        // First delete platform_fees referencing trades
+        await client.query(
+          `DELETE FROM platform_fees WHERE trade_id IN (SELECT id FROM trades WHERE buyer_id=$1 OR seller_id=$1)`, [id]
+        );
+        const { rowCount: tradesDeleted } = await client.query(
+          `DELETE FROM trades WHERE buyer_id=$1 OR seller_id=$1`, [id]
+        );
+        counts.tradesDeleted = tradesDeleted;
+      }
+
+      // 4. Delete buy orders
+      if (selectedTypes.includes('buyOrders')) {
+        const { rowCount: buyOrdersDeleted } = await client.query(
+          `DELETE FROM buy_orders WHERE buyer_id=$1`, [id]
+        );
+        counts.buyOrdersDeleted = buyOrdersDeleted;
+      }
+
+      // 5. Delete retirements
+      if (selectedTypes.includes('retirements')) {
+        const { rowCount: retirementsDeleted } = await client.query(
+          `DELETE FROM retirements WHERE retired_by=$1`, [id]
+        );
+        counts.retirementsDeleted = retirementsDeleted;
+      }
+
+      // 6. Delete market listings
+      if (selectedTypes.includes('listings')) {
+        const { rowCount: listingsDeleted } = await client.query(
+          `DELETE FROM market_listings WHERE seller_id=$1`, [id]
+        );
+        counts.listingsDeleted = listingsDeleted;
+      }
+
+      // 7. Delete KYC submissions and data
+      if (selectedTypes.includes('kyc')) {
+        // First clear the foreign key reference in users table
+        await client.query(
+          `UPDATE users SET kyc_submission_id = NULL WHERE id = $1`, [id]
+        );
+        // Delete kyc_events referencing submissions first
+        await client.query(
+          `DELETE FROM kyc_events WHERE submission_id IN (SELECT id FROM kyc_submissions WHERE user_id=$1)`, [id]
+        );
+        const { rowCount: kycDeleted } = await client.query(
+          `DELETE FROM kyc_submissions WHERE user_id=$1`, [id]
+        );
+        counts.kycDeleted = kycDeleted;
+      }
+
+      // 8. Delete subscription payments
+      if (selectedTypes.includes('subPayments')) {
+        const { rowCount: subPaymentsDeleted } = await client.query(
+          `DELETE FROM subscription_payments WHERE user_id=$1`, [id]
+        );
+        counts.subPaymentsDeleted = subPaymentsDeleted;
+      }
+
+      // 9. Delete subscription history
+      if (selectedTypes.includes('subHistory')) {
+        const { rowCount: subHistoryDeleted } = await client.query(
+          `DELETE FROM subscription_history WHERE user_id=$1`, [id]
+        );
+        counts.subHistoryDeleted = subHistoryDeleted;
+      }
+
+      // 10. Delete notifications
+      if (selectedTypes.includes('notifications')) {
+        const { rowCount: notificationsDeleted } = await client.query(
+          `DELETE FROM notifications WHERE user_id=$1`, [id]
+        );
+        counts.notificationsDeleted = notificationsDeleted;
+      }
+
+      // 11. Delete wallet ledger entries
+      if (selectedTypes.includes('ledgerEntries')) {
+        const { rowCount: ledgerEntriesDeleted } = await client.query(
+          `DELETE FROM credit_ledger_entries WHERE user_id=$1`, [id]
+        );
+        counts.ledgerEntriesDeleted = ledgerEntriesDeleted;
+      }
+      if (selectedTypes.includes('ledgerBalances')) {
+        const { rowCount: ledgerBalancesDeleted } = await client.query(
+          `DELETE FROM credit_ledger_balances WHERE user_id=$1`, [id]
+        );
+        counts.ledgerBalancesDeleted = ledgerBalancesDeleted;
+      }
+
+      // 12. Delete disputes
+      if (selectedTypes.includes('disputes')) {
+        const { rowCount: disputesDeleted } = await client.query(
+          `DELETE FROM disputes WHERE target_user_id=$1 OR opened_by=$1`, [id]
+        );
+        counts.disputesDeleted = disputesDeleted;
+      }
+
+      // 13. Delete support tickets
+      if (selectedTypes.includes('tickets')) {
+        const { rowCount: ticketsDeleted } = await client.query(
+          `DELETE FROM support_tickets WHERE user_id=$1`, [id]
+        );
+        counts.ticketsDeleted = ticketsDeleted;
+      }
+
+      // 14. Delete organisations owned by user
+      if (selectedTypes.includes('orgs')) {
+        const { rowCount: orgsDeleted } = await client.query(
+          `DELETE FROM organisations WHERE owner_id=$1`, [id]
+        );
+        counts.orgsDeleted = orgsDeleted;
+      }
+
+      // 15. Delete organisation members
+      if (selectedTypes.includes('orgMembers')) {
+        const { rowCount: orgMembersDeleted } = await client.query(
+          `DELETE FROM organisation_members WHERE user_id=$1`, [id]
+        );
+        counts.orgMembersDeleted = orgMembersDeleted;
+      }
+
+      // 15. Reset user account to clean state ONLY if ALL data types selected
+      if (selectedTypes.length === ALL_DATA_TYPES.length) {
+        await client.query(
+          `UPDATE users SET
+             wallet_address=NULL,
+             kyc_verified=FALSE,
+             kyc_status='pending',
+             kyc_verified_at=NULL,
+             kyc_data_hash=NULL,
+             kyc_aadhaar_hash=NULL,
+             kyc_pan_hash=NULL,
+             kyc_expires_at=NULL,
+             frozen=FALSE,
+             freeze_reason=NULL,
+             subscription_plan='free',
+             subscription_cycle=NULL,
+             subscription_renewal_date=NULL,
+             subscription_activated_at=NULL,
+             corporate_managed=FALSE,
+             plan_selected=FALSE,
+             updated_at=NOW()
+           WHERE id=$1`, [id]
+        );
+        counts.accountReset = true;
+      } else {
+        counts.accountReset = false;
+      }
+
+      return counts;
+    });
+
+    await invalidateUserCache(id);
+    await auditLog(req.user.id, 'USER_METADATA_WIPED', id,
+      `Account: ${targetEmail} (${targetName}) — Reason: ${reason} — Types: ${selectedTypes.join(',')} — Deleted: ${JSON.stringify(result)}`
+    );
+
+    res.json({ success: true, message: `Selected metadata wiped successfully.${result.accountReset ? ' User account reset to clean state.' : ' User account unchanged.'}`, deleted: result, selectedTypes });
+  } catch (e) {
+    console.error('[admin/wipe-metadata]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.get('/kyc-expiring', isAdmin, async (req, res) => {
   try {
     const { rows } = await query(
@@ -1041,17 +1432,19 @@ router.patch('/users/:id/corporate-renewal', isAdmin, async (req, res) => {
 // ── Listings ──────────────────────────────────────────────────────
 // [FIX-LISTINGS] Filter moved to SQL — avoids fetching full table into JS
 router.get('/listings', isAdmin, async (req, res) => {
+  const { seller_id } = req.query;
   try {
-    const { rows } = await query(
-      `SELECT ml.batch_id, ml.token_id, ml.listing_id, ml.project_name,
+    const params = [];
+    let q = `SELECT ml.batch_id, ml.token_id, ml.listing_id, ml.project_name,
               ml.registry_serial, ml.standard, ml.vintage_year, ml.project_type,
               ml.price_per_credit_inr, ml.seller_id, ml.seller_wallet, ml.seller_name,
               ml.seller_email, ml.created_at, ml.updated_at,
               ml.available_credits AS amount_remaining
-       FROM market_listings ml
-       WHERE ml.available_credits > 0
-       ORDER BY ml.created_at DESC`
-    );
+           FROM market_listings ml
+           WHERE ml.available_credits > 0`;
+    if (seller_id) { params.push(seller_id); q += ` AND ml.seller_id = $${params.length}`; }
+    q += ` ORDER BY ml.created_at DESC`;
+    const { rows } = await query(q, params);
     res.json({ listings: rows });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -1344,12 +1737,14 @@ router.get('/audit/export', isAdmin, async (req, res) => {
 
 // ── Disputes ──────────────────────────────────────────────────────
 router.get('/disputes', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
   try {
-    const { rows } = await query(
-      `SELECT d.*, u.email AS target_email, u.full_name AS target_name
-       FROM disputes d JOIN users u ON u.id=d.target_user_id
-       ORDER BY d.created_at DESC`
-    );
+    const params = [];
+    let q = `SELECT d.*, u.email AS target_email, u.full_name AS target_name
+       FROM disputes d JOIN users u ON u.id=d.target_user_id`;
+    if (user_id) { params.push(user_id); q += ` WHERE d.target_user_id = $${params.length} OR d.opened_by = $${params.length}`; }
+    q += ` ORDER BY d.created_at DESC`;
+    const { rows } = await query(q, params);
     res.json({ disputes: rows });
   } catch (e) { res.status(500).json({ error: 'Failed to fetch disputes' }); }
 });
@@ -1629,12 +2024,85 @@ router.get('/projects', isAdmin, async (req, res) => {
               COALESCE(SUM(b.available_credits),0)                          AS available_credits,
               COALESCE(SUM(b.retired_credits),0)                            AS retired_credits,
               COUNT(CASE WHEN b.token_id IS NOT NULL THEN 1 END)            AS minted_batches
-       FROM projects p
-       LEFT JOIN carbon_batches b ON b.project_id = p.id
-       GROUP BY p.id
-       ORDER BY total_credits DESC`
+           FROM projects p
+           LEFT JOIN carbon_batches b ON b.project_id = p.id
+           GROUP BY p.id
+           ORDER BY total_credits DESC`
     ).catch(() => ({ rows: [] }));
     res.json({ projects: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Preview Data Endpoints (for Account Wipe) ──────────────────────
+router.get('/subscriptions/payments', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM subscription_payments WHERE user_id=$1 ORDER BY created_at DESC`, [user_id]);
+    res.json({ payments: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/subscriptions/history', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM subscription_history WHERE user_id=$1 ORDER BY created_at DESC`, [user_id]);
+    res.json({ history: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/notifications', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, [user_id]);
+    res.json({ notifications: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/ledger/entries', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM credit_ledger_entries WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, [user_id]);
+    res.json({ entries: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/ledger/balances', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM credit_ledger_balances WHERE user_id=$1`, [user_id]);
+    res.json({ balances: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/support/tickets', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, [user_id]);
+    res.json({ tickets: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/organisations', isAdmin, async (req, res) => {
+  const { owner_id } = req.query;
+  if (!owner_id) return res.status(400).json({ error: 'owner_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM organisations WHERE owner_id=$1`, [owner_id]);
+    res.json({ organisations: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/organisations/members', isAdmin, async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  try {
+    const { rows } = await query(`SELECT * FROM organisation_members WHERE user_id=$1`, [user_id]);
+    res.json({ members: rows });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

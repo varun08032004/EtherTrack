@@ -157,6 +157,31 @@ const otpLimiter = makeLimiter({
   keyGenerator: (req) => ipKeyGenerator(req),
 });
 
+// ─── Support-specific limiters ───────────────────────────────────────────────
+// Ticket creation: 5 per hour per user/IP
+const supportTicketCreateLimiter = makeLimiter({
+  prefix:   'support-ticket-create',
+  windowMs: 60 * 60 * 1000,
+  max:      5,
+  message:  'Too many support tickets created. Please wait before submitting another.',
+});
+
+// Ticket replies: 30 per hour per user
+const supportTicketReplyLimiter = makeLimiter({
+  prefix:   'support-ticket-reply',
+  windowMs: 60 * 60 * 1000,
+  max:      30,
+  message:  'Too many replies. Please slow down.',
+});
+
+// KB search: 60 per minute per user
+const supportKBSearchLimiter = makeLimiter({
+  prefix:   'support-kb-search',
+  windowMs: 60 * 1000,
+  max:      60,
+  message:  'Too many search requests. Please slow down.',
+});
+
 module.exports = {
   publicLimiter,
   apiLimiter,
@@ -169,4 +194,8 @@ module.exports = {
   twoFactorLimiter,
   otpLimiter,
   writeLimiter,
+  // Support limiters
+  supportTicketCreateLimiter,
+  supportTicketReplyLimiter,
+  supportKBSearchLimiter,
 };

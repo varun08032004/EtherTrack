@@ -369,3 +369,44 @@ export function validatePositionInvariant(position: OwnershipPosition): boolean 
 export function validateListingInvariant(listing: Listing): boolean {
   return listing.remainingQuantity <= listing.quantity && listing.remainingQuantity >= 0 && listing.quantity > 0;
 }
+
+export interface TaxCalculator {
+  calculate(amount: number, party: 'BUYER' | 'SELLER', context: TaxContext): TaxBreakdown;
+}
+
+export interface TaxContext {
+  gstin?: string;
+  placeOfSupply?: string;
+  isInterState?: boolean;
+}
+
+export interface TaxBreakdown {
+  taxableAmount: number;
+  taxRate: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  totalTax: number;
+}
+
+export const defaultTaxCalculator: TaxCalculator = {
+  calculate(amount: number, party: 'BUYER' | 'SELLER', context: TaxContext): TaxBreakdown {
+    const taxRate = 0.18;
+    const totalTax = Math.round(amount * taxRate);
+    
+    // Auto-detect inter-state from GSTINs if not explicitly provided
+    const buyerState = context?.buyerGstin?.slice(0, 2);
+    const sellerState = context?.sellerGstin?.slice(0, 2);
+    const isInterState = context?.isInterState ?? (buyerState && sellerState && buyerState !== sellerState);
+    
+    return {
+      taxableAmount: amount,
+      taxRate,
+      cgst: isInterState ? 0 : Math.round(amount * 0.09),
+      sgst: isInterState ? 0 : Math.round(amount * 0.09),
+      igst: isInterState ? totalTax : 0,
+      totalTax,
+      hsCode: '999799'
+    };
+  }
+};

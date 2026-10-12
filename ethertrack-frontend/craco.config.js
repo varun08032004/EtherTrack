@@ -5,6 +5,11 @@ const TerserPlugin = require('terser-webpack-plugin');
 const CompressionPlugin = require('compression-webpack-plugin');
 
 module.exports = {
+  babel: {
+    plugins: [
+      ['@babel/plugin-transform-optional-chaining', { loose: false }],
+    ],
+  },
   style: {
     postcss: {
       mode: 'file',

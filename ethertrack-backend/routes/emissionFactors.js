@@ -1,7 +1,3 @@
-// routes/emissionFactors.js
-// Emission Factor CRUD + Lifecycle + Approval Workflow
-// Admin/org-scoped factor management with approval workflow
-
 'use strict';
 
 const router = require('express').Router();
@@ -10,15 +6,7 @@ const { authenticate } = require('../middleware/auth');
 const { requirePlan } = require('../middleware/planGate');
 const { writeLimiter } = require('../middleware/rateLimit');
 const { requireRole } = require('../middleware/rbac');
-const FactorResolutionService = require('../src/services/factorResolutionService.js');
-
-// ── Rate limiters ────────────────────────────────────────────────────────────
-const factorWriteLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 30,
-  handler: (req, res) => res.status(429).json({ error: 'Too many factor write requests' })
-});
-
+const FactorResolutionService = require('../src/services/factorResolutionService');
 const rateLimit = require('express-rate-limit');
 
 // ── Helper functions ────────────────────────────────────────────────────────

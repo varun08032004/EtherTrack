@@ -7,7 +7,7 @@ import { SECClimateEngine } from '../services/compliance/secClimateEngine.js';
 import { ISSBengine } from '../services/compliance/issbEngine.js';
 import { TNFDEngine } from '../services/compliance/tnfdEngine.js';
 import { ComplianceEngineFactory, UnifiedComplianceReportGenerator } from '../services/compliance/index.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../../middleware/auth';
 import { validateRequest } from '../middleware/validate.js';
 import { query } from '../db/pool.js';
 

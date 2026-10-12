@@ -82,6 +82,42 @@ export type AnomalyType =
   | 'OUT_OF_RANGE'
   | 'MISSING_CRITICAL_FIELD';
 
+// ============================================================
+// TRUST LEVELS - Formal trust boundary classification
+// ============================================================
+
+export type TrustLevel =
+  | 'UNTRUSTED_SOURCE'    // Raw document/OCR/API input - never trusted
+  | 'EXTRACTED'           // Directly extracted from evidence (regex, OCR)
+  | 'INFERRED'            // Derived from context (unit norm, date parsing, classification)
+  | 'VALIDATED'           // Passed deterministic validation (ranges, compatibility)
+  | 'CANONICAL'           // Normalized to EtherTrack taxonomy (codes, units, scopes)
+  | 'AUTHORITATIVE';      // Only canonical accounting services produce this
+
+export interface TrustMetadata {
+  trustLevel: TrustLevel;
+  sourceFields?: string[];        // Fields this value was derived from
+  inferenceReason?: string;       // Why this was inferred (not extracted)
+  confidence: number;             // 0-1 confidence in this value
+  validatedAt?: string;           // When it passed validation
+  validatedBy?: string;           // Service that validated it
+}
+
+export function isTrustedForAccounting(trustLevel: TrustLevel): boolean {
+  return trustLevel === 'CANONICAL' || trustLevel === 'AUTHORITATIVE';
+}
+
+export function isUntrustedSource(trustLevel: TrustLevel): boolean {
+  return trustLevel === 'UNTRUSTED_SOURCE' || trustLevel === 'EXTRACTED' || trustLevel === 'INFERRED';
+}
+
+export function trustLevelPrecedence(a: TrustLevel, b: TrustLevel): TrustLevel {
+  const order: TrustLevel[] = ['UNTRUSTED_SOURCE', 'EXTRACTED', 'INFERRED', 'VALIDATED', 'CANONICAL', 'AUTHORITATIVE'];
+  const idxA = order.indexOf(a);
+  const idxB = order.indexOf(b);
+  return idxA > idxB ? a : b;
+}
+
 export type DocumentSource =
   | 'PDF'
   | 'SCANNED_PDF'
@@ -116,6 +152,9 @@ export interface DocumentClassification {
   reasoning: string[];
 
   detectedSignals: string[];
+  negativeSignals: string[];
+  ambiguity: 'none' | 'low' | 'high';
+  ambiguityMargin?: number;
 
   extractionStrategy: ExtractionStrategy;
 }
@@ -145,6 +184,15 @@ export interface ExtractedField<T = unknown> {
   extractionMethod: ExtractionMethod;
   normalized: boolean;
   normalizationDetails?: string;
+
+  // Trust boundary metadata
+  trustMetadata?: {
+    trustLevel: TrustLevel;
+    sourceFields?: string[];
+    inferenceReason?: string;
+    validatedAt?: string;
+    validatedBy?: string;
+  };
 }
 
 export interface FieldDerivation {
@@ -188,6 +236,16 @@ export interface ReconstructedActivity {
   derivations: FieldDerivation[];
 
   readyForCalculation: boolean;
+
+  // Trust boundary: overall validation status
+  validationStatus?: {
+    status: 'PENDING' | 'VALIDATED' | 'FAILED';
+    validatedFields: string[];
+    failedFields: string[];
+    criticalFieldMissing: boolean;
+    validatedAt?: string;
+    validatedBy?: string;
+  };
 }
 
 export interface AIExtractedActivity {
@@ -211,6 +269,22 @@ export interface AIExtractedActivity {
   };
   anomalies: AIExtractionWarning[];
   reportedEmissionComparison?: ReportedEmissionComparison;
+
+  // Trust boundary: source claims from document (never authoritative)
+  sourceClaims?: {
+    reportedCo2e?: { value: string; unit: string; rawText: string };
+    reportedFactor?: { value: string; unit: string; rawText: string };
+    reportedMethodology?: string;
+    rawText: string;
+  };
+
+  // Trust boundary: overall trust assessment
+  trustAssessment?: {
+    overallTrustLevel: TrustLevel;
+    hasAuthoritativeFields: boolean;
+    criticalFieldsTrustLevel: Record<string, TrustLevel>;
+    requiresReview: boolean;
+  };
 }
 
 export interface CarbonExtractionConfidence {
@@ -423,5 +497,81 @@ export interface ParsedActivityCandidate {
   reportedCo2e?: number;
   reportedFactor?: number;
 }
+
+// ============================================================
+// TRUST BOUNDARY: PROTECTED FIELDS & VALIDATION
+// ============================================================
+
+/**
+ * Fields that AI must NEVER authoritatively determine.
+ * These are exclusively determined by authoritative services.
+ */
+export const PROTECTED_AUTHORITATIVE_FIELDS = [
+  'emissionFactor',
+  'factorVersion',
+  'factorVersionId',
+  'methodologyVersion',
+  'formulaVersion',
+  'calculationEngineVersion',
+  'canonicalCO2e',
+  'calculationHash',
+  'calculationStatus',
+  'inputHash',
+  'activityType', // canonical activity type from taxonomy
+] as const;
+
+/**
+ * Critical fields that must be present for calculation.
+ * If missing, activity MUST be routed for review (not calculated).
+ */
+export const CRITICAL_REQUIRED_FIELDS = [
+  'activityType',
+  'quantity',
+  'unit',
+  'activityDate',
+  'scope',
+] as const;
+
+/**
+ * Fields that AI may extract but must be validated before use.
+ * These are treated as source claims unless independently validated.
+ */
+export const AI_EXTRACTED_FIELDS = [
+  'reportedCo2e',
+  'reportedFactor',
+  'reportedMethodology',
+  'reportedFactorCode',
+  'reportedFactorVersion',
+] as const;
+
+export type ValidationSeverity = 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL';
+
+export interface FieldValidationResult {
+  field: string;
+  trustLevel: TrustLevel;
+  severity: ValidationSeverity;
+  message: string;
+  passed: boolean;
+  expectedType?: string;
+  actualType?: string;
+  expectedRange?: [number, number];
+  actualValue?: unknown;
+}
+
+export interface ValidationResult {
+  passed: boolean;
+  fieldResults: FieldValidationResult[];
+  criticalFailures: string[];
+  warnings: string[];
+  trustLevel: TrustLevel;
+  readyForCanonicalPipeline: boolean;
+}
+
+export const VALIDATION_RULES = {
+  quantity: { min: 0, max: 1e15, allowNegative: false },
+  unit: { mustMatchActivity: true, mustBeCompatible: true },
+  activityDate: { maxFutureDays: 30, maxPastYears: 10 },
+  activityType: { mustBeCanonical: true },
+} as const;
 
 export { Decimal } from 'decimal.js';

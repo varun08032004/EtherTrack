@@ -1,7 +1,7 @@
 // ERP Integration Service - SAP, Oracle, Netsuite, Tally, Zoho connectors
 // Enterprise ERP/Accounting system integrations for carbon data synchronization
 
-import { safeQuery as query, withTransaction } from '../../db/pool.js';
+import { safeQuery as query, withTransaction } from '../../db/pool';
 
 export interface ERPConnectorConfig {
     connectorId: string;

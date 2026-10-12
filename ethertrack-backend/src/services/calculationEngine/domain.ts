@@ -134,6 +134,14 @@ export interface ResolvedFactor {
   status: string;
 }
 
+export interface ConsolidationBoundary {
+  organizationId: string;
+  approach: 'equity_share' | 'financial_control' | 'operational_control';
+  includedFacilityIds: string[];
+  includedBusinessUnitIds: string[];
+  includedOrgIds: string[];
+}
+
 export interface CalculationRequest {
   calculationId?: string;
   idempotencyKey?: string;
@@ -166,6 +174,7 @@ export interface CalculationRequest {
   requestedAt: string;
   geography?: string;
   sector?: string;
+  consolidationBoundary?: ConsolidationBoundary;
 }
 
 export interface GasBreakdown {

@@ -16,14 +16,17 @@ import { Decimal } from 'decimal.js';
 export class ManualEntryAdapter {
   private ingestionEngine: IngestionEngine;
   private normalizationEngine: ActivityNormalizationEngine;
+  private calculationEngine: CalculationEngine;
 
   constructor() {
     this.normalizationEngine = new ActivityNormalizationEngine();
     this.ingestionEngine = new IngestionEngine();
+    this.calculationEngine = new CalculationEngine();
   }
 
   async initialize(): Promise<void> {
     await this.normalizationEngine.initialize();
+    await this.calculationEngine.initialize();
   }
 
   /**
@@ -301,14 +304,14 @@ export class ManualEntryAdapter {
       const normalizedActivity = normalizationResult.activity!;
 
       // 7. Calculate using CalculationEngine
-      const calcRequest: any = {
+      const calcRequest = {
         calculationId: '',
         idempotencyKey: '',
-        organizationId: '',
-        businessUnitId: '',
-        facilityId: '',
-        assetId: '',
-        emissionSourceId: '',
+        organizationId: context.organizationId,
+        businessUnitId: context.businessUnitId,
+        facilityId: context.facilityId,
+        assetId: context.assetId,
+        emissionSourceId: context.emissionSourceId,
         activityDate: request.payload.activityDate,
         geography: request.payload.geography || 'INDIA',
         sector: request.payload.sector || 'ALL',
@@ -323,46 +326,14 @@ export class ManualEntryAdapter {
         requestedAt: new Date().toISOString(),
         activityType: normalizedActivity.activityType,
         ghgpScope: normalizedActivity.scope,
-        ghgpCategory: normalizedActivity.ghgpCategoryCode,
+        ghgpCategory: normalizedActivity.ghgpCategory,
         quantity: new Decimal(normalizedActivity.normalizedQuantity),
         unit: normalizedActivity.normalizedUnit,
-        factor: {
-          factorId: normalizedActivity.factorResolution!.factorId,
-          factorVersionId: normalizedActivity.factorResolution!.factorVersionId,
-          factorCode: normalizedActivity.factorResolution!.factorCode,
-          factorValue: new Decimal(normalizedActivity.factorResolution!.factorValue),
-          unitNumerator: normalizedActivity.factorResolution!.factorUnitNumerator,
-          unitDenominator: normalizedActivity.factorResolution!.factorUnitDenominator,
-          source: normalizedActivity.factorResolution!.source,
-          sourceVersion: normalizedActivity.factorResolution!.sourceVersion,
-          publisher: normalizedActivity.factorResolution!.publisher,
-          geography: normalizedActivity.factorResolution!.geography,
-          region: normalizedActivity.factorResolution!.region,
-          sector: normalizedActivity.factorResolution!.sector,
-          scope: normalizedActivity.scope,
-          category: normalizedActivity.activityType,
-          methodology: normalizedActivity.factorResolution!.methodology,
-          methodologyVersion: normalizedActivity.factorResolution!.methodologyVersion,
-          effectiveFrom: normalizedActivity.factorResolution!.effectiveFrom,
-          effectiveTo: normalizedActivity.factorResolution!.effectiveTo,
-          provenance: {
-            publisher: normalizedActivity.factorResolution!.provenance.publisher,
-            sourceDocumentUrl: normalizedActivity.factorResolution!.provenance.sourceDocumentUrl,
-            methodology: normalizedActivity.factorResolution!.provenance.methodology,
-            gwpBasis: normalizedActivity.factorResolution!.provenance.gwpBasis,
-            uncertaintyPct: normalizedActivity.factorResolution!.provenance.uncertaintyPct,
-            qualityRating: normalizedActivity.factorResolution!.provenance.qualityRating
-          },
-          status: 'ACTIVE'
-        },
-        activityId: '',
-        ghgpScope: normalizedActivity.scope,
-        ghgpCategory: normalizedActivity.ghgpCategoryCode,
-        quantity: new Decimal(normalizedActivity.normalizedQuantity),
-        unit: normalizedActivity.normalizedUnit,
+        factorCode: request.payload.factorCode,
+        factorVersionId: request.payload.factorVersionId,
       };
 
-      const calculation = await this.calculate(calcRequest);
+      const calculation = await this.calculationEngine.calculate(calcRequest);
       
       // Compare with client-provided values if provided (for audit only)
       const clientProvided = request.payload.clientProvided;

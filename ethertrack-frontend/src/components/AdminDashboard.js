@@ -118,190 +118,123 @@ const NAV_GROUPS = [
       { id: 'corporate',  label: 'Corporate',  icon: '🏢', badgeKey: 'corporateAccounts', badgeColor: 'amber' },
     ],
   },
-  {
-    id: 'system', label: 'System', icon: '🩺',
-    tabs: [
-      { id: 'health', label: 'Chain Health', icon: '🩺' },
-      { id: 'audit',  label: 'Audit Log',   icon: '📋' },
-    ],
-  },
+{
+      id: 'system', label: 'System', icon: '🩺',
+      tabs: [
+        { id: 'health', label: 'Chain Health', icon: '🩺' },
+        { id: 'audit',  label: 'Audit Log',   icon: '📋' },
+        { id: 'wipe',   label: 'Account Wipe', icon: '🗑', badgeColor: 'red' },
+      ],
+    },
 ];
-
-// ── Small reusable components ─────────────────────────────────────────────────
-const Dlg = ({ title, children, onClose, wide }) => {
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', h);
-    return () => document.removeEventListener('keydown', h);
-  }, [onClose]);
-  return (
-    <div style={M.ov} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{ ...M.bx, ...(wide ? { maxWidth: 760 } : {}) }}>
-        <div style={M.tt}>{title}</div>
-        <div style={{ overflowY: 'auto', maxHeight: 'calc(80vh - 120px)' }}>{children}</div>
-        <button style={M.cl} onClick={onClose}>✕ CLOSE</button>
-      </div>
-    </div>
-  );
-};
-
-const ConfirmBar = ({ message, onConfirm, onCancel }) => (
-  <div style={{ padding: '10px 14px', background: '#1a0707', border: '1px solid #f8717133', borderRadius: 7, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-    <span style={{ fontSize: 11, color: '#f87171' }}>{message}</span>
-    <div style={{ display: 'flex', gap: 7, flexShrink: 0 }}>
-      <button style={{ ...S.actApprove, fontSize: 9 }} onClick={onConfirm}>YES, CONFIRM</button>
-      <button style={{ ...S.actView, fontSize: 9 }} onClick={onCancel}>CANCEL</button>
-    </div>
-  </div>
-);
-
-const MoreMenu = ({ items }) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const onEsc = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onEsc);
-    return () => { document.removeEventListener('mousedown', onDocClick); document.removeEventListener('keydown', onEsc); };
-  }, [open]);
-  if (!items.length) return null;
-  return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button style={S.actView} onClick={() => setOpen(o => !o)}>⋯</button>
-      {open && (
-        <div style={S.moreMenu}>
-          {items.map((it, i) => (
-            <button key={i} style={{ ...S.moreMenuItem, color: it.danger ? '#f87171' : '#f0fdf4' }}
-              onClick={() => { setOpen(false); it.onClick(); }}>
-              {it.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ── ConfirmModal — replaces all window.confirm() calls ───────────────────────
-// Renders a modal with a message and two buttons. Caller passes onConfirm/onCancel.
-// Usage: setConfirm({ message: '...', onConfirm: () => doThing() })
-const ConfirmModal = ({ message, detail, confirmLabel = 'CONFIRM', danger = true, onConfirm, onCancel }) => (
-  <div style={M.ov} onClick={e => { if (e.target === e.currentTarget) onCancel(); }}>
-    <div style={{ ...M.bx, maxWidth: 400 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: danger ? '#f87171' : '#f59e0b', marginBottom: 12, letterSpacing: '.08em' }}>
-        {danger ? '⚠ Confirm Action' : 'Confirm'}
-      </div>
-      <div style={{ fontSize: 12, color: '#f0fdf4', lineHeight: 1.7, marginBottom: detail ? 8 : 20 }}>{message}</div>
-      {detail && <div style={{ fontSize: 10, color: '#f59e0baa', lineHeight: 1.6, marginBottom: 20, padding: '8px 12px', background: '#0a0800', borderRadius: 6, border: '1px solid #f59e0b1a' }}>{detail}</div>}
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button style={danger ? M.rPrimary : M.aPrimary} onClick={onConfirm}>{confirmLabel}</button>
-        <button style={M.cl} onClick={onCancel}>CANCEL</button>
-      </div>
-    </div>
-  </div>
-);
-
-// ── Collapsible nav group ─────────────────────────────────────────────────────
-const NavGroup = ({ group, activeTab, onTabSelect, stats, kycExpiring, compStats }) => {
-  const [open, setOpen] = useState(group.tabs.some(t => t.id === activeTab));
-  useEffect(() => {
-    if (group.tabs.some(t => t.id === activeTab)) setOpen(true);
-  }, [activeTab, group.tabs]);
-
-  const groupBadge = group.tabs.reduce((acc, t) => {
-    if (t.badgeKey && (stats?.[t.badgeKey] ?? 0) > 0) acc += stats[t.badgeKey];
-    if (t.badge2Key && (stats?.[t.badge2Key] ?? 0) > 0) acc += stats[t.badge2Key];
-    if (t.id === 'accounts' && kycExpiring?.length > 0) acc += kycExpiring.length;
-    if (t.critBadge && compStats?.criticalFlags > 0) acc += compStats.criticalFlags;
-    return acc;
-  }, 0);
-
-  return (
-    <div style={{ borderBottom: '1px solid #f59e0b0d' }}>
-      <button
-        style={S.groupBtn}
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-      >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 12 }}>{group.icon}</span>
-          <span style={{ fontSize: 9, letterSpacing: '.14em', color: open ? '#f59e0b' : '#f59e0b88' }}>
-            {group.label.toUpperCase()}
-          </span>
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          {groupBadge > 0 && <span style={{ ...S.badge, background: '#f87171' }}>{groupBadge}</span>}
-          <span style={{ fontSize: 9, color: '#f59e0b44', transform: open ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform .15s' }}>›</span>
-        </span>
-      </button>
-
-      {open && group.tabs.map(t => {
-        const isActive = t.id === activeTab;
-        const b1 = t.badgeKey ? (stats?.[t.badgeKey] ?? 0) : 0;
-        const b2 = t.badge2Key ? (stats?.[t.badge2Key] ?? 0) : 0;
-        const kycBadge = t.id === 'accounts' ? (kycExpiring?.length ?? 0) : 0;
-        const compBadge = t.critBadge ? (compStats?.criticalFlags ?? 0) : 0;
-        return (
-          <button
-            key={t.id}
-            style={{ ...S.navBtn, ...(isActive ? S.navActive : {}) }}
-            onClick={() => onTabSelect(t.id)}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 11, opacity: .7 }}>{t.icon}</span>
-              <span>{t.label}</span>
-            </span>
-            <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-              {b1 > 0 && <span style={{ ...S.badge, background: t.badgeColor === 'red' ? '#f87171' : '#f59e0b' }}>{b1}</span>}
-              {b2 > 0 && <span style={{ ...S.badge, background: '#f87171' }}>{b2}</span>}
-              {kycBadge > 0 && <span style={{ ...S.badge, background: '#f59e0b' }}>{kycBadge}</span>}
-              {compBadge > 0 && <span style={{ ...S.badge, background: '#f87171' }}>{compBadge}</span>}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-};
-
-// ── Badge & mint badge ────────────────────────────────────────────────────────
-const StatusBadge = ({ status }) => {
-  const c = { pending: '#f59e0b', approved: '#22c55e', verified: '#22c55e', rejected: '#f87171', frozen: '#f87171', open: '#f59e0b', resolved: '#22c55e', cleared: '#22c55e', reviewed: '#60a5fa', escalated: '#f87171', low: '#22c55e', medium: '#f59e0b', high: '#f97316', critical: '#f87171', active: '#22c55e', cancelled: '#f87171', filled: '#22c55e', completed: '#22c55e', corporate: '#f59e0b', in_progress: '#60a5fa', closed: '#86efac88' }[status] || '#86efac44';
-  return <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 20, border: `1px solid ${c}33`, color: c }}>{status?.toUpperCase().replace(/_/g, ' ')}</span>;
-};
-const MintBadge = ({ c }) => {
-  if (c.token_id != null) return <span style={{ fontSize: 9, color: '#22c55e' }}>✓#{c.token_id}</span>;
-  if (c.admin_status === 'approved') return <span style={{ fontSize: 9, color: '#f87171', animation: 'pulse 2s infinite' }}>⚠FAILED</span>;
-  return <span style={{ fontSize: 9, color: '#86efac33' }}>—</span>;
-};
-
-// ── Section header — consistent across all tabs ───────────────────────────────
-const SecHead = ({ children, action }) => (
-  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid #f59e0b14' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <div style={{ width: 3, height: 14, background: '#f59e0b', borderRadius: 2, flexShrink: 0 }} />
-      <span style={{ fontSize: 9, color: '#f59e0bcc', letterSpacing: '.16em', fontFamily: "'DM Mono',monospace" }}>{children}</span>
-    </div>
-    {action}
-  </div>
-);
-
-// ── Filter pill row ───────────────────────────────────────────────────────────
-const FilterRow = ({ options, value, onChange, style }) => (
-  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', ...style }}>
-    {options.map(o => (
-      <button key={o.value ?? o} style={{ ...S.filterBtn, ...(value === (o.value ?? o) ? S.filterActive : {}) }}
-        onClick={() => onChange(o.value ?? o)}>
-        {(o.label ?? o).toUpperCase()}
-      </button>
-    ))}
-  </div>
-);
 
 export default function AdminDashboard() {
   const { dbUser, handleLogout } = useContext(AuthContext);
+
+  // ── Theme state ───────────────────────────────────────────────────────────
+  const [theme, setTheme] = useState(() => localStorage.getItem('adminTheme') || 'dark');
+
+  // Theme-aware color palette
+  const colors = {
+    light: {
+      pageBg:       '#ffffff', sidebarBg: '#f8fafc', sidebarBorder: '#e2e8f0',
+      cardBg:       '#ffffff', cardBorder: '#e2e8f0', inputBg: '#ffffff', inputBorder: '#d1d5db', inputText: '#000000',
+      tableBg: '#ffffff', tableHeadBg: '#f1f5f9', tableRowBorder: '#e2e8f0',
+      textPrimary: '#000000', textSecondary: '#374151', textMuted: '#6b7280',
+      primary: '#2563eb', primaryHover: '#1d4ed8', primaryLight: 'rgba(37,99,235,0.1)',
+      success: '#059669', successLight: 'rgba(5,150,105,0.1)',
+      danger: '#dc2626', dangerLight: 'rgba(220,38,38,0.1)',
+      warning: '#d97706', warningLight: 'rgba(217,119,6,0.1)',
+      modalOverlay: 'rgba(0,0,0,0.5)', toastBg: '#ffffff', toastBorder: '#e5e7eb',
+    },
+    dark: {
+      pageBg:       '#0f172a', sidebarBg: '#1e293b', sidebarBorder: '#334155',
+      cardBg:       '#1e293b', cardBorder: '#334155', inputBg: '#0f172a', inputBorder: '#334155', inputText: '#ffffff',
+      tableBg: '#1e293b', tableHeadBg: '#0f172a', tableRowBorder: '#334155',
+      textPrimary: '#ffffff', textSecondary: '#cbd5e1', textMuted: '#94a3b8',
+      primary: '#3b82f6', primaryHover: '#60a5fa', primaryLight: 'rgba(59,130,246,0.15)',
+      success: '#22c55e', successLight: 'rgba(34,197,94,0.15)',
+      danger: '#f87171', dangerLight: 'rgba(248,113,113,0.15)',
+      warning: '#fbbf24', warningLight: 'rgba(251,191,36,0.15)',
+      modalOverlay: 'rgba(0,0,0,0.7)', toastBg: '#1e293b', toastBorder: '#334155',
+    }
+  };
+
+  const c = colors[theme];
+
+  // Theme-aware style factories
+  const createStyles = (c) => ({
+    page:       { display: 'flex', minHeight: '100vh', background: c.pageBg, fontFamily: "'DM Mono',monospace", color: c.textPrimary },
+    sidebar:    { width: 220, background: c.sidebarBg, borderRight: `1px solid ${c.sidebarBorder}`, display: 'flex', flexDirection: 'column', flexShrink: 0, position: 'sticky', top: 0, height: '100vh', overflowY: 'auto' },
+    sideTop:    { padding: '20px 16px', borderBottom: `1px solid ${c.sidebarBorder}` },
+    logo:       { fontSize: 14, fontWeight: 700, color: c.primary, letterSpacing: '.1em' },
+    logoSub:    { fontSize: 10, color: c.textMuted, letterSpacing: '.1em', marginTop: 4, textTransform: 'uppercase' },
+    sideFooter: { padding: '16px', borderTop: `1px solid ${c.sidebarBorder}` },
+    logoutBtn:  { width: '100%', padding: '12px', borderRadius: 8, border: `1px solid ${c.cardBorder}`, background: 'transparent', color: c.danger, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 12, fontWeight: 600 },
+    groupBtn:   { width: '100%', padding: '10px 14px', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 700, color: c.textPrimary, textTransform: 'uppercase', letterSpacing: '.08em' },
+    navBtn:     { width: '100%', padding: '12px 14px 12px 36px', background: 'transparent', border: 'none', borderLeft: '3px solid transparent', color: c.textPrimary, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 13, textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, transition: 'all 0.15s ease' },
+    navActive:  { borderLeft: `3px solid ${c.primary}`, color: c.primary, background: c.primaryLight, fontWeight: 600 },
+    badge:      { background: c.primary, color: c.pageBg, fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 10, minWidth: 18, textAlign: 'center', flexShrink: 0 },
+    main:       { flex: 1, padding: 0, display: 'flex', flexDirection: 'column', minWidth: 0, overflowY: 'auto' },
+    topBar:     { padding: '16px 28px', borderBottom: `1px solid ${c.cardBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', position: 'sticky', top: 0, zIndex: 10, background: c.sidebarBg + 'bb', backdropFilter: 'blur(8px)' },
+    statsGrid:  { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(160px,1fr))', gap: 16, padding: '28px 28px 0' },
+    statCard:   { background: c.cardBg, border: `1px solid ${c.cardBorder}`, borderRadius: 12, padding: '20px 16px', textAlign: 'center' },
+    card:       { background: c.cardBg, border: `1px solid ${c.cardBorder}`, borderRadius: 12, padding: '24px' },
+    toolbar:    { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '20px 28px 16px', borderBottom: `1px solid ${c.cardBorder}08` },
+    input:      { padding: '10px 14px', borderRadius: 8, border: `1px solid ${c.inputBorder}`, background: c.inputBg, color: c.inputText, fontFamily: "'DM Mono',monospace", fontSize: 13, outline: 'none' },
+    filterBtn:  { padding: '8px 14px', borderRadius: 8, border: `1px solid ${c.cardBorder}`, background: 'transparent', color: c.textSecondary, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 12, fontWeight: 500, transition: 'all 0.15s ease' },
+    filterActive:{ borderColor: c.primary, color: c.primary, background: c.primaryLight, fontWeight: 600 },
+    quickBtn:   { padding: '10px 16px', borderRadius: 8, border: `1px solid ${c.cardBorder}44`, background: 'transparent', color: c.textPrimary, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 12, fontWeight: 500, transition: 'all 0.15s ease' },
+    table:      { background: c.tableBg, borderTop: `1px solid ${c.cardBorder}`, overflowX: 'auto' },
+    thead:      { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', background: c.tableHeadBg, padding: '12px 24px', borderBottom: `2px solid ${c.cardBorder}` },
+    trow:       { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', padding: '12px 24px', borderBottom: `1px solid ${c.tableRowBorder}`, alignItems: 'center' },
+    th:         { fontSize: 11, fontWeight: 600, color: c.textMuted, letterSpacing: '.05em', textTransform: 'uppercase' },
+    td:         { fontSize: 13, color: c.textPrimary },
+    loading:    { padding: 48, textAlign: 'center', color: c.textMuted, fontSize: 14 },
+    empty:      { padding: 48, textAlign: 'center', color: c.textMuted, fontSize: 14 },
+    actView:    { padding: '7px 12px', borderRadius: 6, border: `1px solid ${c.cardBorder}22`, background: 'transparent', color: c.textSecondary, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, whiteSpace: 'nowrap' },
+    actApprove: { padding: '7px 12px', borderRadius: 6, border: `1px solid ${c.success}33`, background: c.successLight, color: c.success, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, whiteSpace: 'nowrap' },
+    actReject:  { padding: '7px 12px', borderRadius: 6, border: `1px solid ${c.danger}33`, background: c.dangerLight, color: c.danger, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, whiteSpace: 'nowrap' },
+    moreMenu:     { position: 'absolute', top: '100%', right: 0, marginTop: 6, background: c.cardBg, border: `1px solid ${c.cardBorder}22`, borderRadius: 8, padding: 6, zIndex: 50, minWidth: 180, boxShadow: '0 10px 40px rgba(0,0,0,.6)' },
+    moreMenuItem: { display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 6, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 12, whiteSpace: 'nowrap', color: c.textPrimary },
+    toast: { position: 'fixed', bottom: 28, right: 28, background: c.toastBg, border: `1px solid ${c.toastBorder}`, color: c.primary, padding: '14px 22px', borderRadius: 10, fontSize: 13, zIndex: 9999, fontFamily: "'DM Mono',monospace", maxWidth: 380 },
+  });
+
+  const createModalStyles = (c) => ({
+    ov:       { position: 'fixed', inset: 0, background: c.modalOverlay, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 },
+    bx:       { background: c.cardBg, border: `1px solid ${c.cardBorder}`, borderRadius: 12, padding: '24px', maxWidth: 520, width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', fontFamily: "'DM Mono',monospace" },
+    tt:       { fontSize: 13, fontWeight: 700, color: c.primary, marginBottom: 16, letterSpacing: '.08em' },
+    row:      { display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: `1px solid ${c.cardBorder}06` },
+    key:      { fontSize: 10, color: c.textSecondary, letterSpacing: '.1em' },
+    val:      { fontSize: 11, color: c.textPrimary, maxWidth: 280, textAlign: 'right', wordBreak: 'break-all' },
+    ct:       { fontSize: 11, color: c.textSecondary, lineHeight: 1.7, marginBottom: 12 },
+    ta:       { width: '100%', minHeight: 70, padding: '9px 11px', borderRadius: 6, border: `1px solid ${c.inputBorder}`, background: c.inputBg, color: c.inputText, fontFamily: "'DM Mono',monospace", fontSize: 11, outline: 'none', resize: 'vertical', marginBottom: 10 },
+    inp:      { width: '100%', padding: '9px 11px', borderRadius: 6, border: `1px solid ${c.inputBorder}`, background: c.inputBg, color: c.inputText, fontFamily: "'DM Mono',monospace", fontSize: 11, outline: 'none', marginBottom: 10 },
+    aPrimary: { padding: '9px 18px', borderRadius: 6, border: 'none', background: c.success, color: '#fff', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 700, letterSpacing: '.08em' },
+    rPrimary: { padding: '9px 18px', borderRadius: 6, border: 'none', background: c.danger, color: '#fff', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 700, letterSpacing: '.08em' },
+    cl:       { marginTop: 12, padding: '6px 14px', borderRadius: 6, border: `1px solid ${c.cardBorder}`, background: 'transparent', color: c.textSecondary, cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 10, alignSelf: 'flex-start' },
+  });
+
+  const S = createStyles(c);
+  const M = createModalStyles(c);
+
+  useEffect(() => {
+    localStorage.setItem('adminTheme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // Responsive sidebar: open on desktop (>=768px), closed on mobile
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const handleChange = (e) => {
+      setSidebarOpen(e.matches);
+      setIsMobile(!e.matches);
+    };
+    setSidebarOpen(mq.matches);
+    setIsMobile(!mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   // ── Tab state ─────────────────────────────────────────────────────────────
   const [tab, setTab] = useState('overview');
@@ -327,6 +260,8 @@ export default function AdminDashboard() {
   // ── UI state ──────────────────────────────────────────────────────────────
   const [loading, setLoading]                 = useState(false);
   const [healthLoading, setHealthLoading]     = useState(false);
+  const [sidebarOpen, setSidebarOpen]         = useState(false);
+  const [isMobile, setIsMobile]             = useState(false);
   const [modal, setModal]                     = useState(null);
   const [reason, setReason]                   = useState('');
   const [toast, setToast]                     = useState('');
@@ -414,6 +349,13 @@ export default function AdminDashboard() {
   const [supportAnalytics, setSupportAnalytics]     = useState(null);
   const [supportSubTab, setSupportSubTab]           = useState('tickets');
   const [supportLoading, setSupportLoading]         = useState(false);
+
+  // ── Wipe (SUPERADMIN) ────────────────────────────────────────────────────────
+  const [wipeUsers, setWipeUsers]               = useState([]);
+  const [wipeLoading, setWipeLoading]           = useState(false);
+  const [wipeDetail, setWipeDetail]             = useState(null); // { user, selectedTypes: [] }
+  const [wipeActionLoading, setWipeActionLoading] = useState(false);
+  const wipeConfirmInputRef = useRef(null);
 
   // ── Toast ─────────────────────────────────────────────────────────────────
   const toastTimer = useRef(null);
@@ -629,6 +571,80 @@ export default function AdminDashboard() {
     }
   };
 
+  // ── Wipe handlers ────────────────────────────────────────────────────────────
+  const loadWipeUsers = useCallback(async () => {
+    setWipeLoading(true);
+    try {
+      const d = await api(`/api/admin/wipe/users?limit=200`);
+      setWipeUsers(d?.users ?? []);
+    } catch (e) {
+      toast_(`❌ Failed to load users: ${e.message}`, 4000, 'error');
+      setWipeUsers([]);
+    } finally {
+      setWipeLoading(false);
+    }
+  }, [toast_]);
+
+  const handleWipeConfirm = useCallback(async () => {
+    console.log('handleWipeConfirm called', { 
+      wipeDetail: !!wipeDetail, 
+      selectedTypes: wipeDetail?.selectedTypes, 
+      wipeActionLoading,
+      refCurrent: wipeConfirmInputRef.current,
+      refValue: wipeConfirmInputRef.current?.value,
+      refExists: !!wipeConfirmInputRef.current
+    });
+    if (!wipeDetail || wipeDetail.selectedTypes.length === 0) {
+      console.log('No wipeDetail or no selectedTypes');
+      return;
+    }
+    const rawValue = wipeConfirmInputRef.current?.value || '';
+    const phrase = rawValue.trim().toUpperCase();
+    console.log('Phrase check:', { rawValue: wipeConfirmInputRef.current?.value, phrase, match: phrase === 'WIPE ALL METADATA' });
+    if (phrase !== 'WIPE ALL METADATA') {
+      toast_('❌ Must type exactly: WIPE ALL METADATA', 4000, 'error');
+      return;
+    }
+    setWipeActionLoading(true);
+    try {
+      console.log('Sending wipe request', { userId: wipeDetail.user.id, selectedTypes: wipeDetail.selectedTypes });
+      const d = await api(`/api/admin/users/${wipeDetail.user.id}/wipe-metadata`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reason: `Admin wipe selected data types: ${wipeDetail.selectedTypes.join(', ')}`,
+          confirmPhrase: phrase,
+          dataTypes: wipeDetail.selectedTypes
+        })
+      });
+      console.log('Wipe response', d);
+      if (d?.success) {
+        toast_(`✅ ${d.message}`, 5000, 'success');
+        setWipeDetail(null);
+        loadWipeUsers();
+      } else {
+        toast_(`❌ ${d?.error || 'Wipe failed'}`, 5000, 'error');
+      }
+    } catch (e) {
+      console.error('Wipe error', e);
+      toast_(`❌ ${e.message}`, 5000, 'error');
+    } finally {
+      setWipeActionLoading(false);
+    }
+  }, [toast_, loadWipeUsers, wipeDetail]);
+
+  useEffect(() => { if (tab === 'wipe') loadWipeUsers(); }, [tab, loadWipeUsers]);
+
+  const openWipeDetail = useCallback((user) => {
+    setWipeDetail({ user, selectedTypes: [] });
+    // Focus the confirmation phrase input after modal opens and clear it
+    setTimeout(() => {
+      if (wipeConfirmInputRef.current) {
+        wipeConfirmInputRef.current.value = '';
+        wipeConfirmInputRef.current.focus();
+      }
+    }, 0);
+  }, []);
+
   // Turns a preset key into concrete from/to dates (YYYY-MM-DD) for the export endpoint.
   const exportDateRange = (preset) => {
     const now = new Date();
@@ -682,6 +698,174 @@ export default function AdminDashboard() {
   const handleCorpRenewal = () => safeAction(async () => { if (!corpRenewalForm.userId) throw new Error('User ID is required'); if (!corpRenewalForm.renewalDate) throw new Error('Renewal date is required'); setCorpRenewing(true); try { await api(`/api/admin/users/${corpRenewalForm.userId}/corporate-renewal`, { method: 'PATCH', body: JSON.stringify({ renewalDate: corpRenewalForm.renewalDate, seats: corpRenewalForm.seats || null, notes: corpRenewalForm.notes }) }); toast_('✅ Renewal date updated', 4000, 'success'); setCorpRenewalForm({ userId: '', renewalDate: '', seats: '', notes: '' }); loadCorpActivations(); } finally { setCorpRenewing(false); } });
   const updateTicketStatus = (id, status) => safeAction(async () => { await supportAPI.updateTicket(id, { status }); toast_(`✅ Ticket marked ${status.replace('_', ' ')}`, 2500, 'success'); loadSupportTickets(); });
 
+  // ── Small reusable components (moved inside for theme access) ──────────────
+  const Dlg = ({ title, children, onClose, wide }) => {
+    useEffect(() => {
+      const h = (e) => { if (e.key === 'Escape') onClose(); };
+      document.addEventListener('keydown', h);
+      return () => document.removeEventListener('keydown', h);
+    }, [onClose]);
+    return (
+      <div style={M.ov} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+        <div style={{ ...M.bx, ...(wide ? { maxWidth: 760 } : {}) }}>
+          <div style={M.tt}>{title}</div>
+          <div style={{ overflowY: 'auto', maxHeight: 'calc(80vh - 120px)' }}>{children}</div>
+          <button style={M.cl} onClick={onClose}>✕ CLOSE</button>
+        </div>
+      </div>
+    );
+  };
+
+  const ConfirmBar = ({ message, onConfirm, onCancel }) => (
+    <div style={{ padding: '10px 14px', background: '#1a0707', border: `1px solid ${c.danger}33`, borderRadius: 7, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <span style={{ fontSize: 11, color: c.danger }}>{message}</span>
+      <div style={{ display: 'flex', gap: 7, flexShrink: 0 }}>
+        <button style={{ ...S.actApprove, fontSize: 9 }} onClick={onConfirm}>YES, CONFIRM</button>
+        <button style={{ ...S.actView, fontSize: 9 }} onClick={onCancel}>CANCEL</button>
+      </div>
+    </div>
+  );
+
+  const MoreMenu = ({ items }) => {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+    useEffect(() => {
+      if (!open) return;
+      const onDocClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+      const onEsc = (e) => { if (e.key === 'Escape') setOpen(false); };
+      document.addEventListener('mousedown', onDocClick);
+      document.addEventListener('keydown', onEsc);
+      return () => { document.removeEventListener('mousedown', onDocClick); document.removeEventListener('keydown', onEsc); };
+    }, [open]);
+    if (!items.length) return null;
+    return (
+      <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
+        <button style={S.actView} onClick={() => setOpen(o => !o)}>⋯</button>
+        {open && (
+          <div style={S.moreMenu}>
+            {items.map((it, i) => (
+              <button key={i} style={{ ...S.moreMenuItem, color: it.danger ? c.danger : c.textPrimary }}
+                onClick={() => { setOpen(false); it.onClick(); }}>
+                {it.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const ConfirmModal = ({ message, detail, confirmLabel = 'CONFIRM', danger = true, onConfirm, onCancel }) => (
+    <div style={M.ov} onClick={e => { if (e.target === e.currentTarget) onCancel(); }}>
+      <div style={{ ...M.bx, maxWidth: 400 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: danger ? c.danger : c.warning, marginBottom: 12, letterSpacing: '.08em' }}>
+          {danger ? '⚠ Confirm Action' : 'Confirm'}
+        </div>
+        <div style={{ fontSize: 12, color: c.textPrimary, lineHeight: 1.7, marginBottom: detail ? 8 : 20 }}>{message}</div>
+        {detail && <div style={{ fontSize: 10, color: c.textMuted, lineHeight: 1.6, marginBottom: 20, padding: '8px 12px', background: c.inputBg, borderRadius: 6, border: `1px solid ${c.cardBorder}` }}>{detail}</div>}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button style={danger ? M.rPrimary : M.aPrimary} onClick={onConfirm}>{confirmLabel}</button>
+          <button style={M.cl} onClick={onCancel}>CANCEL</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const NavGroup = ({ group, activeTab, onTabSelect, stats, kycExpiring, compStats, S, c }) => {
+    const [open, setOpen] = useState(group.tabs.some(t => t.id === activeTab));
+    useEffect(() => {
+      if (group.tabs.some(t => t.id === activeTab)) setOpen(true);
+    }, [activeTab, group.tabs]);
+
+    const groupBadge = group.tabs.reduce((acc, t) => {
+      if (t.badgeKey && (stats?.[t.badgeKey] ?? 0) > 0) acc += stats[t.badgeKey];
+      if (t.badge2Key && (stats?.[t.badge2Key] ?? 0) > 0) acc += stats[t.badge2Key];
+      if (t.id === 'accounts' && kycExpiring?.length > 0) acc += kycExpiring.length;
+      if (t.critBadge && compStats?.criticalFlags > 0) acc += compStats.criticalFlags;
+      return acc;
+    }, 0);
+
+    return (
+      <div style={{ borderBottom: `1px solid ${c.cardBorder}` }}>
+        <button
+          style={S.groupBtn}
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 12 }}>{group.icon}</span>
+            <span style={{ fontSize: 9, letterSpacing: '.14em', color: open ? c.primary : c.textMuted }}>
+              {group.label.toUpperCase()}
+            </span>
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            {groupBadge > 0 && <span style={{ ...S.badge, background: c.danger }}>{groupBadge}</span>}
+            <span style={{ fontSize: 9, color: c.textMuted, transform: open ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform .15s' }}>›</span>
+          </span>
+        </button>
+
+        {open && group.tabs.map(t => {
+          const isActive = t.id === activeTab;
+          const b1 = t.badgeKey ? (stats?.[t.badgeKey] ?? 0) : 0;
+          const b2 = t.badge2Key ? (stats?.[t.badge2Key] ?? 0) : 0;
+          const kycBadge = t.id === 'accounts' ? (kycExpiring?.length ?? 0) : 0;
+          const compBadge = t.critBadge ? (compStats?.criticalFlags ?? 0) : 0;
+          return (
+            <button
+              key={t.id}
+              style={{ ...S.navBtn, ...(isActive ? S.navActive : {}) }}
+              onClick={() => onTabSelect(t.id)}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 11, opacity: .7 }}>{t.icon}</span>
+                <span>{t.label}</span>
+              </span>
+              <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                {b1 > 0 && <span style={{ ...S.badge, background: t.badgeColor === 'red' ? c.danger : c.warning }}>{b1}</span>}
+                {b2 > 0 && <span style={{ ...S.badge, background: c.danger }}>{b2}</span>}
+                {kycBadge > 0 && <span style={{ ...S.badge, background: c.warning }}>{kycBadge}</span>}
+                {compBadge > 0 && <span style={{ ...S.badge, background: c.danger }}>{compBadge}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const StatusBadge = ({ status }) => {
+    const colorMap = { pending: 'warning', approved: 'success', verified: 'success', rejected: 'danger', frozen: 'danger', open: 'warning', resolved: 'success', cleared: 'success', reviewed: 'primary', escalated: 'danger', low: 'success', medium: 'warning', high: 'warning', critical: 'danger', active: 'success', cancelled: 'danger', filled: 'success', completed: 'success', corporate: 'warning', in_progress: 'primary', closed: 'success' };
+    const colorKey = colorMap[status] || 'textMuted';
+    const color = c[colorKey] || c.textMuted;
+    return <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 20, border: `1px solid ${color}33`, color }}>{status?.toUpperCase().replace(/_/g, ' ')}</span>;
+  };
+  const MintBadge = ({ c: credit }) => {
+    if (credit.token_id != null) return <span style={{ fontSize: 9, color: c.success }}>✓#{credit.token_id}</span>;
+    if (credit.admin_status === 'approved') return <span style={{ fontSize: 9, color: c.danger, animation: 'pulse 2s infinite' }}>⚠FAILED</span>;
+    return <span style={{ fontSize: 9, color: c.textMuted }}>—</span>;
+  };
+
+  const SecHead = ({ children, action }) => (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingBottom: 8, borderBottom: `1px solid ${c.cardBorder}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ width: 3, height: 14, background: c.primary, borderRadius: 2, flexShrink: 0 }} />
+        <span style={{ fontSize: 9, color: c.textMuted, letterSpacing: '.16em', fontFamily: "'DM Mono',monospace" }}>{children}</span>
+      </div>
+      {action}
+    </div>
+  );
+
+  const FilterRow = ({ options, value, onChange, style }) => (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', ...style }}>
+      {options.map(o => (
+        <button key={o.value ?? o} style={{ ...S.filterBtn, ...(value === (o.value ?? o) ? S.filterActive : {}) }}
+          onClick={() => onChange(o.value ?? o)}>
+          {(o.label ?? o).toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+
   // ── Access guard ──────────────────────────────────────────────────────────
   if (dbUser && dbUser.role !== 'admin' && dbUser.role !== 'superadmin') {
     return (
@@ -695,10 +879,10 @@ export default function AdminDashboard() {
 
   // ── Urgent alerts for the top bar ─────────────────────────────────────────
   const urgentAlerts = [
-    stats?.pendingKYC     > 0 && { label: `${stats.pendingKYC} KYC`, tab: 'kyc', color: '#f59e0b' },
-    stats?.failedMints    > 0 && { label: `${stats.failedMints} MINT FAIL`, tab: 'credits', color: '#f87171' },
-    stats?.openDisputes   > 0 && { label: `${stats.openDisputes} DISPUTES`, tab: 'disputes', color: '#a78bfa' },
-    compStats?.criticalFlags > 0 && { label: `${compStats.criticalFlags} CRITICAL FLAGS`, tab: 'compliance', color: '#f87171' },
+    stats?.pendingKYC     > 0 && { label: `${stats.pendingKYC} KYC`, tab: 'kyc' },
+    stats?.failedMints    > 0 && { label: `${stats.failedMints} MINT FAIL`, tab: 'credits' },
+    stats?.openDisputes   > 0 && { label: `${stats.openDisputes} DISPUTES`, tab: 'disputes' },
+    compStats?.criticalFlags > 0 && { label: `${compStats.criticalFlags} CRITICAL FLAGS`, tab: 'compliance' },
   ].filter(Boolean);
 
   return (
@@ -718,12 +902,17 @@ export default function AdminDashboard() {
       {actionLoading && <div style={{ position: 'fixed', inset: 0, zIndex: 2000, cursor: 'wait' }} />}
 
       {/* ── Sidebar ── */}
-      <aside style={S.sidebar}>
+      <aside style={{ ...S.sidebar, transform: sidebarOpen ? 'translateX(0)' : 'translateX(-100%)', transition: 'transform 0.25s ease', zIndex: 100 }}>
         {/* Logo */}
         <div style={S.sideTop}>
-          <div style={S.logo}>⚡ ETHERTRACK</div>
-          <div style={S.logoSub}>ADMIN CONSOLE</div>
-          {dbUser?.role === 'superadmin' && <div style={{ fontSize: 7, color: '#f87171aa', marginTop: 3, letterSpacing: '.12em' }}>SUPERADMIN</div>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 8, background: `linear-gradient(135deg, ${c.primary}, ${c.primaryHover})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, color: '#fff', fontWeight: 700 }}>⚡</div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={S.logo}>ETHERTRACK</div>
+              <div style={S.logoSub}>ADMIN CONSOLE</div>
+            </div>
+          </div>
+          {dbUser?.role === 'superadmin' && <div style={{ fontSize: 10, color: c.danger, marginTop: 6, letterSpacing: '.08em', fontWeight: 600 }}>SUPERADMIN</div>}
         </div>
 
         {/* Grouped nav */}
@@ -737,23 +926,55 @@ export default function AdminDashboard() {
               stats={stats}
               kycExpiring={kycExpiring}
               compStats={compStats}
+              S={S}
+              c={c}
             />
           ))}
         </nav>
 
         {/* User footer */}
         <div style={S.sideFooter}>
-          <div style={{ fontSize: 9, color: '#f59e0bbb', marginBottom: 8, wordBreak: 'break-all', lineHeight: 1.5 }}>{dbUser?.email}</div>
+          <div style={{ fontSize: 9, color: c.textMuted, marginBottom: 8, wordBreak: 'break-all', lineHeight: 1.5 }}>{dbUser?.email}</div>
           <button style={S.logoutBtn} onClick={handleLogout}>LOGOUT</button>
         </div>
       </aside>
+      {sidebarOpen && isMobile && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.5)',
+            zIndex: 99,
+            display: 'block',
+          }}
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
       {/* ── Main ── */}
       <div style={S.main}>
 
         {/* Sticky top bar */}
         <div style={S.topBar}>
-          <div style={{ fontSize: 13, color: '#f59e0b', fontWeight: 700, letterSpacing: '.06em' }}>
+          {isMobile && (
+            <button
+              style={{
+                ...S.filterBtn,
+                padding: '8px 12px',
+                fontSize: 14,
+                minWidth: 40,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              aria-label="Toggle sidebar"
+            >
+              ☰
+            </button>
+          )}
+          <div style={{ fontSize: 13, color: c.primary, fontWeight: 700, letterSpacing: '.06em' }}>
             {NAV_GROUPS.flatMap(g => g.tabs).find(t => t.id === tab)?.icon}{' '}
             {NAV_GROUPS.flatMap(g => g.tabs).find(t => t.id === tab)?.label ?? 'Overview'}
           </div>
@@ -761,33 +982,48 @@ export default function AdminDashboard() {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {urgentAlerts.map(a => (
                 <button key={a.label} onClick={() => setTab(a.tab)}
-                  style={{ padding: '4px 10px', borderRadius: 20, border: `1px solid ${a.color}44`, background: `${a.color}11`, color: a.color, fontFamily: "'DM Mono',monospace", fontSize: 9, cursor: 'pointer', fontWeight: 700, letterSpacing: '.08em' }}>
+                  style={{ padding: '4px 10px', borderRadius: 20, border: `1px solid ${c.textPrimary}33`, background: `${c.textPrimary}11`, color: c.textPrimary, fontFamily: "'DM Mono',monospace", fontSize: 9, cursor: 'pointer', fontWeight: 700, letterSpacing: '.08em' }}>
                   ⚠ {a.label}
                 </button>
               ))}
             </div>
           )}
+          <button
+            style={{
+              ...S.filterBtn,
+              padding: '8px 12px',
+              fontSize: 14,
+              minWidth: 40,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+            title={`Current: ${theme}. Click to switch.`}
+          >
+            {theme === 'light' ? '🌙' : '☀️'}
+          </button>
         </div>
-
-        {/* ══ OVERVIEW ══ */}
+{/* ══ OVERVIEW ══ */}
         {tab === 'overview' && <>
           <div style={S.statsGrid}>
             {[
-              { l: 'PENDING KYC',     v: stats?.pendingKYC      ?? '—', c: '#f59e0b', i: '🔍' },
-              { l: 'PENDING CREDITS', v: stats?.pendingCredits   ?? '—', c: '#60a5fa', i: '🌿' },
-              { l: 'FAILED MINTS',    v: stats?.failedMints      ?? '—', c: '#f87171', i: '⚠' },
-              { l: 'OPEN BUY ORDERS', v: stats?.openBuyOrders    ?? '—', c: '#f59e0b', i: '🛒' },
-              { l: 'TOTAL USERS',     v: stats?.totalUsers       ?? '—', c: '#22c55e', i: '👤' },
-              { l: 'FROZEN',          v: stats?.frozenAccounts   ?? '—', c: '#f87171', i: '🔒' },
-              { l: 'DISPUTES',        v: stats?.openDisputes     ?? '—', c: '#a78bfa', i: '⚖️' },
-              { l: 'VERIFIED',        v: stats?.verifiedUsers    ?? '—', c: '#34d399', i: '✅' },
-              { l: 'CORPORATE',       v: stats?.corporateAccounts ?? '—', c: '#f59e0b', i: '🏢' },
-              { l: 'OPEN TICKETS',    v: stats?.openTickets      ?? '—', c: '#f59e0b', i: '🎫' },
-            ].map(({ l, v, c, i }) => (
+              { l: 'PENDING KYC',     v: stats?.pendingKYC      ?? '—', i: '🔍' },
+              { l: 'PENDING CREDITS', v: stats?.pendingCredits   ?? '—', i: '🌿' },
+              { l: 'FAILED MINTS',    v: stats?.failedMints      ?? '—', i: '⚠' },
+              { l: 'OPEN BUY ORDERS', v: stats?.openBuyOrders    ?? '—', i: '🛒' },
+              { l: 'TOTAL USERS',     v: stats?.totalUsers       ?? '—', i: '👤' },
+              { l: 'FROZEN',          v: stats?.frozenAccounts   ?? '—', i: '🔒' },
+              { l: 'DISPUTES',        v: stats?.openDisputes     ?? '—', i: '⚖️' },
+              { l: 'VERIFIED',        v: stats?.verifiedUsers    ?? '—', i: '✅' },
+              { l: 'CORPORATE',       v: stats?.corporateAccounts ?? '—', i: '🏢' },
+              { l: 'OPEN TICKETS',    v: stats?.openTickets      ?? '—', i: '🎫' },
+            ].map(({ l, v, i }) => (
               <div key={l} style={S.statCard}>
-                <div style={{ fontSize: 20, marginBottom: 6 }}>{i}</div>
-                <div style={{ fontSize: 24, fontWeight: 700, color: c, marginBottom: 2, lineHeight: 1 }}>{v}</div>
-                <div style={{ fontSize: 8, color: '#f59e0bcc', letterSpacing: '.12em', marginTop: 4 }}>{l}</div>
+                <div style={{ fontSize: 24, marginBottom: 4 }}>{i}</div>
+                <div style={{ fontSize: 36, fontWeight: 800, color: c.textPrimary, marginBottom: 4, lineHeight: 1 }}>{v}</div>
+                <div style={{ fontSize: 11, fontWeight: 600, color: c.textPrimary, letterSpacing: '.05em', marginTop: 2 }}>{l}</div>
               </div>
             ))}
           </div>
@@ -807,11 +1043,12 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          <div style={S.card}>
+{/* ══ QUICK JUMP (aligned with stats grid) ══ */}
+          <div style={{ ...S.card, padding: '24px 28px' }}>
             <SecHead>QUICK JUMP</SecHead>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ ...S.statsGrid, padding: '16px 0 0', gap: 12 }}>
               {[['KYC Queue','kyc'],['Credits','credits'],['Buy Orders','buyorders'],['Trades','trades'],['Retirements','retirements'],['Accounts','accounts'],['Revenue','revenue'],['Subscriptions','subscriptions'],['Chain Health','health'],['Compliance','compliance'],['Corporate','corporate'],['Support','support']].map(([l,t]) => (
-                <button key={t} style={S.quickBtn} onClick={() => setTab(t)}>{l} →</button>
+                <button key={t} style={{ ...S.quickBtn, width: '100%', textAlign: 'left', padding: '14px 16px', fontSize: 13 }} onClick={() => setTab(t)}>{l}</button>
               ))}
             </div>
           </div>
@@ -1429,7 +1666,7 @@ export default function AdminDashboard() {
                   <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
                     <a href="https://faucet.sepolia.dev" target="_blank" rel="noreferrer" style={{ ...S.quickBtn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', fontSize: 9 }}>💧 FAUCET↗</a>
                     <a href={`https://sepolia.etherscan.io/address/${health.minterWallet?.address}`} target="_blank" rel="noreferrer" style={{ ...S.quickBtn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', fontSize: 9 }}>🔍 MINTER↗</a>
-                    <button style={{ ...S.quickBtn, borderColor: '#f87171', color: '#f87171', fontSize: 9 }} onClick={() => setTab('credits')}>⚠ FAILED MINTS</button>
+                    <button style={{ ...S.quickBtn, borderColor: c.textPrimary, color: c.textPrimary, fontSize: 9 }} onClick={() => setTab('credits')}>⚠ FAILED MINTS</button>
                   </div>
                   {health.lastMint && <><div style={M.row}><span style={M.key}>Last Token</span><span style={{ ...M.val, color: '#22c55e' }}>#{health.lastMint.token_id}</span></div><div style={M.row}><span style={M.key}>Project</span><span style={M.val}>{health.lastMint.project_name}</span></div><div style={M.row}><span style={M.key}>At</span><span style={M.val}>{fmtT(health.lastMint.tokenised_at)}</span></div></>}
                 </div>
@@ -1442,7 +1679,7 @@ export default function AdminDashboard() {
         {tab === 'audit' && (
           <div>
             <div style={S.toolbar}>
-              <button style={{ ...S.quickBtn, borderColor: '#22c55e44', color: '#22c55e' }} onClick={handleExportAudit}>↓ EXPORT CSV</button>
+              <button style={{ ...S.quickBtn, borderColor: c.textPrimary, color: c.textPrimary }} onClick={handleExportAudit}>↓ EXPORT CSV</button>
             </div>
             {loading ? <div style={S.loading}>Loading...</div> : (
               <div style={S.table}>
@@ -1459,6 +1696,92 @@ export default function AdminDashboard() {
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+        )}
+
+        {/* ══ ACCOUNT WIPE (SUPERADMIN ONLY) ══ */}
+        {tab === 'wipe' && (
+          <div>
+            <div style={S.toolbar}>
+              <span style={{ fontSize: 11, color: c.danger, fontWeight: 700 }}>⚠ SUPERADMIN ONLY — Irreversible metadata wipe</span>
+              {wipeUsers.length > 0 && <span style={{ fontSize: 11, color: c.textMuted, marginLeft: 16 }}>{wipeUsers.length} KYC-verified accounts with data</span>}
+            </div>
+            <div style={S.card}>
+              <SecHead>ACCOUNT METADATA WIPE</SecHead>
+              <div style={{ marginBottom: 16, padding: '12px 16px', background: c.dangerLight, border: `1px solid ${c.danger}33`, borderRadius: 8 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: c.danger, marginBottom: 8 }}>⚠️ THIS ACTION CANNOT BE UNDONE</div>
+                <div style={{ fontSize: 11, color: c.textSecondary, lineHeight: 1.6 }}>
+                  Click a user to select what metadata to wipe. On-chain tokens are NOT affected. User account remains (email/password).
+                </div>
+              </div>
+              {wipeLoading ? (
+                <div style={S.loading}>Loading accounts...</div>
+              ) : wipeUsers.length === 0 ? (
+                <div style={S.empty}>No KYC-verified accounts with data found</div>
+              ) : (
+                <div style={S.table}>
+                  <div style={{ ...S.thead, gridTemplateColumns: '2fr 1.5fr 1fr 1fr 1fr 1fr 1fr' }}>
+                    {['USER', 'EMAIL', 'ROLE', 'KYC', 'CREDITS', 'TRADES', 'ACTIONS'].map(h => <div key={h} style={S.th}>{h}</div>)}
+                  </div>
+                  {wipeUsers.map(u => (
+                    <div key={u.id} style={{ ...S.trow, gridTemplateColumns: '2fr 1.5fr 1fr 1fr 1fr 1fr 1fr' }}>
+                      <div style={S.td}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: c.primary, cursor: 'pointer', textDecoration: 'underline' }} onClick={() => openWipeDetail(u)}>{u.full_name}</div>
+                        <div style={{ fontSize: 10, color: c.textMuted }}>ID: {u.id}</div>
+                      </div>
+                      <div style={S.td}><div style={{ fontSize: 12, color: c.textPrimary }}>{u.email}</div></div>
+                      <div style={S.td}><StatusBadge status={u.role} /></div>
+                      <div style={S.td}><StatusBadge status={u.kyc_status || 'pending'} /></div>
+                      <div style={{ ...S.td, fontSize: 12, color: c.success }}>{u.total_credits ?? 0}</div>
+                      <div style={{ ...S.td, fontSize: 12, color: c.warning }}>{u.total_trades ?? 0}</div>
+                      <div style={S.td}><span style={{ fontSize: 10, color: c.textMuted }}>Click name →</span></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Wipe Detail Modal — Select what to delete */}
+            {wipeDetail && (
+              <Dlg title={`🗑 Select Data to Wipe — ${wipeDetail.user.full_name}`} onClose={() => { setWipeDetail(null); if (wipeConfirmInputRef.current) wipeConfirmInputRef.current.value = ''; }} wide>
+                <div style={{ padding: '8px 0 16px' }}>
+                  <div style={M.row}><span style={M.key}>User</span><span style={M.val}>{wipeDetail.user.full_name} ({wipeDetail.user.email})</span></div>
+                  <div style={M.row}><span style={M.key}>ID</span><span style={M.val}>{wipeDetail.user.id}</span></div>
+                  <div style={M.row}><span style={M.key}>Role</span><span style={M.val}><StatusBadge status={wipeDetail.user.role} /></span></div>
+                  <div style={M.row}><span style={M.key}>KYC Status</span><span style={M.val}><StatusBadge status={wipeDetail.user.kyc_status || 'pending'} /></span></div>
+                  <div style={M.row}><span style={M.key}>Credits</span><span style={{ ...M.val, color: c.success }}>{wipeDetail.user.total_credits ?? 0}</span></div>
+                  <div style={M.row}><span style={M.key}>Trades</span><span style={{ ...M.val, color: c.warning }}>{wipeDetail.user.total_trades ?? 0}</span></div>
+                </div>
+                <div style={{ marginBottom: 16, padding: '12px 16px', background: c.dangerLight, border: `1px solid ${c.danger}33`, borderRadius: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: c.danger, marginBottom: 12 }}>⚠️ Select data types to permanently delete:</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 10 }}>
+                    {[
+                      { key: 'kyc', label: '📋 KYC Documents & Status', hasData: wipeDetail.user.has_kyc },
+                      { key: 'batches', label: '🌿 Carbon Credits & Listings', hasData: wipeDetail.user.has_credits },
+                      { key: 'buyOrders', label: '🛒 Buy Orders', hasData: wipeDetail.user.has_buy_orders },
+                      { key: 'trades', label: '🔁 Trade History', hasData: wipeDetail.user.has_trades },
+                    ].map(opt => (
+                      <label key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', opacity: opt.hasData ? 1 : 0.5 }}>
+                        <input type="checkbox" checked={wipeDetail.selectedTypes.includes(opt.key)} onChange={e => setWipeDetail(d => ({ ...d, selectedTypes: e.target.checked ? [...d.selectedTypes, opt.key] : d.selectedTypes.filter(t => t !== opt.key) }))} disabled={!opt.hasData} />
+                        <span style={{ fontSize: 11, color: opt.hasData ? c.textPrimary : c.textMuted }}>{opt.label}{!opt.hasData && ' (no data)'}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 12, fontSize: 10, color: c.textMuted }}>Unchecked = keep data. All selected will be permanently deleted.</div>
+                </div>
+                <div style={{ marginBottom: 16, padding: '12px 16px', background: c.dangerLight, border: `1px solid ${c.danger}33`, borderRadius: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: c.danger, marginBottom: 8 }}>Required confirmation phrase:</div>
+                  <input ref={wipeConfirmInputRef} style={{ ...S.input, width: '100%', fontFamily: 'monospace', fontSize: 13, textAlign: 'center', letterSpacing: '.2em', textTransform: 'uppercase' }} placeholder="TYPE: WIPE ALL METADATA" maxLength={19} />
+                  <div style={{ fontSize: 10, color: c.textMuted, marginTop: 6, textAlign: 'center' }}>Must type exactly: <strong style={{ color: c.textPrimary }}>WIPE ALL METADATA</strong></div>
+                </div>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
+                  <button style={M.cl} onClick={() => setWipeDetail(null)}>CANCEL</button>
+                  <button style={{ ...M.rPrimary, width: 200 }} onClick={handleWipeConfirm} disabled={wipeDetail.selectedTypes.length === 0 || wipeActionLoading}>
+                    {wipeActionLoading ? '⟳ WIPING...' : '🗑 CONFIRM WIPE SELECTED'}
+                  </button>
+                </div>
+              </Dlg>
             )}
           </div>
         )}
@@ -1881,78 +2204,3 @@ export default function AdminDashboard() {
     </div>
   );
 }
-
-// ── Style tokens ──────────────────────────────────────────────────────────────
-// 8pt grid: 8 / 12 / 16 / 24 / 32
-// Color roles:
-//   amber  #f59e0b — chrome, navigation, primary labels
-//   green  #22c55e — success, approve, positive values
-//   red    #f87171 — danger, reject, negative values
-//   blue   #60a5fa — info, links, chain references
-//   base   #0a0800 — deepest background
-const S = {
-  page:       { display: 'flex', minHeight: '100vh', background: '#0a0800', fontFamily: "'DM Mono',monospace", color: '#f0fdf4' },
-  sidebar:    { width: 196, background: '#0c0900', borderRight: '1px solid #f59e0b0d', display: 'flex', flexDirection: 'column', flexShrink: 0, position: 'sticky', top: 0, height: '100vh', overflowY: 'auto' },
-  sideTop:    { padding: '16px 14px 12px', borderBottom: '1px solid #f59e0b0d' },
-  logo:       { fontSize: 11, fontWeight: 700, color: '#f59e0b', letterSpacing: '.14em' },
-  logoSub:    { fontSize: 7, color: '#f59e0b77', letterSpacing: '.22em', marginTop: 3 },
-  sideFooter: { padding: '12px 14px', borderTop: '1px solid #f59e0b0d' },
-  logoutBtn:  { width: '100%', padding: '8px', borderRadius: 6, border: '1px solid #f59e0b1a', background: 'transparent', color: '#f87171cc', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: '.08em' },
-
-  // Nav
-  groupBtn:   { width: '100%', padding: '8px 14px', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, fontFamily: "'DM Mono',monospace" },
-  navBtn:     { width: '100%', padding: '7px 14px 7px 28px', background: 'transparent', border: 'none', borderLeft: '2px solid transparent', color: '#f59e0b99', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 10, textAlign: 'left', letterSpacing: '.03em', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  navActive:  { borderLeft: '2px solid #f59e0b', color: '#f59e0b', background: '#f59e0b0d' },
-  badge:      { background: '#f59e0b', color: '#0a0800', fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: 10, minWidth: 14, textAlign: 'center', flexShrink: 0 },
-
-  // Content
-  main:       { flex: 1, padding: 0, display: 'flex', flexDirection: 'column', minWidth: 0, overflowY: 'auto' },
-  topBar:     { padding: '12px 24px', borderBottom: '1px solid #f59e0b0d', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', position: 'sticky', top: 0, zIndex: 10, background: '#0a0800bb', backdropFilter: 'blur(8px)' },
-  statsGrid:  { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 10, padding: '24px 24px 0' },
-  statCard:   { background: '#0d0900', border: '1px solid #f59e0b22', borderRadius: 10, padding: '14px 10px', textAlign: 'center' },
-  card:       { background: '#0d0900', border: '1px solid #f59e0b1a', borderRadius: 10, padding: '16px' },
-
-  // Toolbar (filter row + search above tables)
-  toolbar:    { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '16px 24px 12px', borderBottom: '1px solid #f59e0b08' },
-  input:      { padding: '7px 11px', borderRadius: 6, border: '1px solid #f59e0b1a', background: '#0a0800', color: '#f0fdf4', fontFamily: "'DM Mono',monospace", fontSize: 11, outline: 'none' },
-  filterBtn:  { padding: '5px 10px', borderRadius: 6, border: '1px solid #f59e0b1a', background: 'transparent', color: '#f59e0bcc', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: '.06em' },
-  filterActive:{ borderColor: '#f59e0b', color: '#f59e0b', background: '#f59e0b0d' },
-  quickBtn:   { padding: '7px 12px', borderRadius: 6, border: '1px solid #f59e0b44', background: 'transparent', color: '#f59e0bdd', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 10 },
-
-  // Tables
-  table:      { background: '#0d0900', borderTop: '1px solid #f59e0b0d', overflowX: 'auto' },
-  thead:      { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', background: '#0a0800', padding: '8px 24px', borderBottom: '1px solid #f59e0b0d' },
-  trow:       { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', padding: '9px 24px', borderBottom: '1px solid #f59e0b06', alignItems: 'center' },
-  th:         { fontSize: 8, color: '#f59e0b77', letterSpacing: '.1em' },
-  td:         { fontSize: 11 },
-  loading:    { padding: 40, textAlign: 'center', color: '#f59e0baa', fontSize: 11 },
-  empty:      { padding: 40, textAlign: 'center', color: '#f59e0b77', fontSize: 11 },
-
-  // Row action buttons — unified size/padding/font
-  actView:    { padding: '3px 8px', borderRadius: 4, border: '1px solid #f59e0b22', background: 'transparent', color: '#f59e0bcc', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 9, whiteSpace: 'nowrap' },
-  actApprove: { padding: '3px 8px', borderRadius: 4, border: '1px solid #22c55e33', background: '#22c55e0d', color: '#22c55e', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 9, whiteSpace: 'nowrap' },
-  actReject:  { padding: '3px 8px', borderRadius: 4, border: '1px solid #f8717133', background: '#f871710d', color: '#f87171', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 9, whiteSpace: 'nowrap' },
-
-  // MoreMenu
-  moreMenu:     { position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#0d0900', border: '1px solid #f59e0b22', borderRadius: 7, padding: 4, zIndex: 50, minWidth: 152, boxShadow: '0 8px 24px rgba(0,0,0,.6)' },
-  moreMenuItem: { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', borderRadius: 5, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 10, whiteSpace: 'nowrap' },
-
-  // Toast
-  toast: { position: 'fixed', bottom: 24, right: 24, background: '#1a1200', border: '1px solid #f59e0b33', color: '#f59e0b', padding: '12px 20px', borderRadius: 8, fontSize: 12, zIndex: 9999, fontFamily: "'DM Mono',monospace", maxWidth: 360 },
-};
-
-// Modal styles
-const M = {
-  ov:       { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 },
-  bx:       { background: '#0d0900', border: '1px solid #f59e0b1a', borderRadius: 12, padding: '24px', maxWidth: 520, width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', fontFamily: "'DM Mono',monospace" },
-  tt:       { fontSize: 13, fontWeight: 700, color: '#f59e0b', marginBottom: 16, letterSpacing: '.08em' },
-  row:      { display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f59e0b06' },
-  key:      { fontSize: 10, color: '#f59e0bcc', letterSpacing: '.1em' },
-  val:      { fontSize: 11, color: '#f0fdf4', maxWidth: 280, textAlign: 'right', wordBreak: 'break-all' },
-  ct:       { fontSize: 11, color: '#f59e0bdd', lineHeight: 1.7, marginBottom: 12 },
-  ta:       { width: '100%', minHeight: 70, padding: '9px 11px', borderRadius: 6, border: '1px solid #f59e0b1a', background: '#0a0800', color: '#f0fdf4', fontFamily: "'DM Mono',monospace", fontSize: 11, outline: 'none', resize: 'vertical', marginBottom: 10 },
-  inp:      { width: '100%', padding: '9px 11px', borderRadius: 6, border: '1px solid #f59e0b1a', background: '#0a0800', color: '#f0fdf4', fontFamily: "'DM Mono',monospace", fontSize: 11, outline: 'none', marginBottom: 10 },
-  aPrimary: { padding: '9px 18px', borderRadius: 6, border: 'none', background: 'linear-gradient(135deg,#16a34a,#15803d)', color: '#fff', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 700, letterSpacing: '.08em' },
-  rPrimary: { padding: '9px 18px', borderRadius: 6, border: 'none', background: 'linear-gradient(135deg,#dc2626,#b91c1c)', color: '#fff', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 700, letterSpacing: '.08em' },
-  cl:       { marginTop: 12, padding: '6px 14px', borderRadius: 6, border: '1px solid #f59e0b1a', background: 'transparent', color: '#f59e0bcc', cursor: 'pointer', fontFamily: "'DM Mono',monospace", fontSize: 10, alignSelf: 'flex-start' },
-};

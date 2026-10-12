@@ -1,10 +1,12 @@
 // ERP Integration API Routes
 // Enterprise ERP/Accounting system integration endpoints
+// CommonJS format for compatibility with server.js require()
 
-import { Router, Request, Response } from 'express';
-import { ERPIntegrationService } from '../services/integrations/erpIntegrationService.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
-import { query } from '../db/pool.js';
+const { Router } = require('express');
+const { ERPIntegrationService } = require('../services/integrations/erpIntegrationService');
+const { query } = require('../db/pool');
+const { authenticate, requireRole } = require('../../middleware/auth');
+const requireAuth = authenticate;
 
 const router = Router();
 
@@ -16,7 +18,7 @@ const router = Router();
  * Register new ERP connector
  * POST /api/integrations/erp/connectors
  */
-router.post('/connectors', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req: Request, res: Response) => {
+router.post('/connectors', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req, res) => {
     try {
         const config = req.body;
         
@@ -45,7 +47,7 @@ router.post('/connectors', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAG
  * Get ERP connector
  * GET /api/integrations/erp/connectors/:connectorId
  */
-router.get('/connectors/:connectorId', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors/:connectorId', requireAuth, async (req, res) => {
     try {
         const { connectorId } = req.params;
         const connector = await ERPIntegrationService.getConnector(connectorId);
@@ -67,7 +69,7 @@ router.get('/connectors/:connectorId', requireAuth, async (req: Request, res: Re
  * List ERP connectors for entity
  * GET /api/integrations/erp/connectors
  */
-router.get('/connectors', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors', requireAuth, async (req, res) => {
     try {
         const { entityId } = req.query;
         
@@ -75,7 +77,7 @@ router.get('/connectors', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'entityId query parameter required' });
         }
         
-        const connectors = await ERPIntegrationService.listConnectors(entityId as string);
+        const connectors = await ERPIntegrationService.listConnectors(entityId);
         
         // Don't return credentials
         const safeConnectors = connectors.map(({ credentials, ...c }) => ({ 
@@ -94,7 +96,7 @@ router.get('/connectors', requireAuth, async (req: Request, res: Response) => {
  * Update ERP connector
  * PUT /api/integrations/erp/connectors/:connectorId
  */
-router.put('/connectors/:connectorId', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req: Request, res: Response) => {
+router.put('/connectors/:connectorId', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req, res) => {
     try {
         const { connectorId } = req.params;
         const updates = req.body;
@@ -123,7 +125,7 @@ router.put('/connectors/:connectorId', requireAuth, requireRole(['ADMIN', 'INTEG
  * Delete ERP connector
  * DELETE /api/integrations/erp/connectors/:connectorId
  */
-router.delete('/connectors/:connectorId', requireAuth, requireRole(['ADMIN']), async (req: Request, res: Response) => {
+router.delete('/connectors/:connectorId', requireAuth, requireRole(['ADMIN']), async (req, res) => {
     try {
         const { connectorId } = req.params;
         
@@ -143,7 +145,7 @@ router.delete('/connectors/:connectorId', requireAuth, requireRole(['ADMIN']), a
  * Test ERP connection
  * POST /api/integrations/erp/connectors/:connectorId/test
  */
-router.post('/connectors/:connectorId/test', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req: Request, res: Response) => {
+router.post('/connectors/:connectorId/test', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req, res) => {
     try {
         const { connectorId } = req.params;
         const result = await ERPIntegrationService.testConnection(connectorId);
@@ -162,7 +164,7 @@ router.post('/connectors/:connectorId/test', requireAuth, requireRole(['ADMIN', 
  * Execute full sync
  * POST /api/integrations/erp/connectors/:connectorId/sync
  */
-router.post('/connectors/:connectorId/sync', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req: Request, res: Response) => {
+router.post('/connectors/:connectorId/sync', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req, res) => {
     try {
         const { connectorId } = req.params;
         const { fullSync, entityTypes } = req.body;
@@ -179,7 +181,7 @@ router.post('/connectors/:connectorId/sync', requireAuth, requireRole(['ADMIN', 
  * Sync specific entity type
  * POST /api/integrations/erp/connectors/:connectorId/sync/:entityType
  */
-router.post('/connectors/:connectorId/sync/:entityType', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req: Request, res: Response) => {
+router.post('/connectors/:connectorId/sync/:entityType', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER']), async (req, res) => {
     try {
         const { connectorId, entityType } = req.params;
         
@@ -211,12 +213,12 @@ router.post('/connectors/:connectorId/sync/:entityType', requireAuth, requireRol
  * Get sync history
  * GET /api/integrations/erp/connectors/:connectorId/sync-history
  */
-router.get('/connectors/:connectorId/sync-history', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors/:connectorId/sync-history', requireAuth, async (req, res) => {
     try {
         const { connectorId } = req.params;
         const { limit = 50 } = req.query;
         
-        const history = await ERPIntegrationService.getSyncHistory(connectorId, parseInt(limit as string));
+        const history = await ERPIntegrationService.getSyncHistory(connectorId, parseInt(limit));
         res.json(history);
     } catch (error) {
         console.error('ERP sync history error:', error);
@@ -232,7 +234,7 @@ router.get('/connectors/:connectorId/sync-history', requireAuth, async (req: Req
  * Push carbon data to ERP
  * POST /api/integrations/erp/connectors/:connectorId/push-carbon
  */
-router.post('/connectors/:connectorId/push-carbon', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER', 'CARBON_ANALYST']), async (req: Request, res: Response) => {
+router.post('/connectors/:connectorId/push-carbon', requireAuth, requireRole(['ADMIN', 'INTEGRATION_MANAGER', 'CARBON_ANALYST']), async (req, res) => {
     try {
         const { connectorId } = req.params;
         const carbonData = req.body;
@@ -253,13 +255,13 @@ router.post('/connectors/:connectorId/push-carbon', requireAuth, requireRole(['A
  * Get chart of accounts from ERP
  * GET /api/integrations/erp/connectors/:connectorId/chart-of-accounts
  */
-router.get('/connectors/:connectorId/chart-of-accounts', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors/:connectorId/chart-of-accounts', requireAuth, async (req, res) => {
     try {
         const { connectorId } = req.params;
         const { carbonRelated } = req.query;
         
         let sql = 'SELECT * FROM erp_chart_of_accounts WHERE connector_id = $1';
-        const params: any[] = [connectorId];
+        const params = [connectorId];
         
         if (carbonRelated !== undefined) {
             sql += ' AND carbon_related = $2';
@@ -280,7 +282,7 @@ router.get('/connectors/:connectorId/chart-of-accounts', requireAuth, async (req
  * Get cost centers with carbon budgets
  * GET /api/integrations/erp/connectors/:connectorId/cost-centers
  */
-router.get('/connectors/:connectorId/cost-centers', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors/:connectorId/cost-centers', requireAuth, async (req, res) => {
     try {
         const { connectorId } = req.params;
         
@@ -309,13 +311,13 @@ router.get('/connectors/:connectorId/cost-centers', requireAuth, async (req: Req
  * Get journal entries with carbon data
  * GET /api/integrations/erp/connectors/:connectorId/journal-entries
  */
-router.get('/connectors/:connectorId/journal-entries', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors/:connectorId/journal-entries', requireAuth, async (req, res) => {
     try {
         const { connectorId } = req.params;
         const { startDate, endDate, carbonRelated, limit = 100, offset = 0 } = req.query;
         
         let sql = 'SELECT * FROM erp_journal_entries WHERE connector_id = $1';
-        const params: any[] = [connectorId];
+        const params = [connectorId];
         let paramIndex = 2;
         
         if (startDate) {
@@ -334,7 +336,7 @@ router.get('/connectors/:connectorId/journal-entries', requireAuth, async (req: 
         }
         
         sql += ` ORDER BY entry_date DESC LIMIT $${paramIndex++} OFFSET $${paramIndex}`;
-        params.push(parseInt(limit as string), parseInt(offset as string));
+        params.push(parseInt(limit), parseInt(offset));
         
         const { rows } = await query(sql, params);
         
@@ -356,7 +358,7 @@ router.get('/connectors/:connectorId/journal-entries', requireAuth, async (req: 
  * Get carbon emissions from ERP data
  * GET /api/integrations/erp/connectors/:connectorId/emissions
  */
-router.get('/connectors/:connectorId/emissions', requireAuth, async (req: Request, res: Response) => {
+router.get('/connectors/:connectorId/emissions', requireAuth, async (req, res) => {
     try {
         const { connectorId } = req.params;
         const { startDate, endDate, scope, category } = req.query;
@@ -375,7 +377,7 @@ router.get('/connectors/:connectorId/emissions', requireAuth, async (req: Reques
             AND je.carbon_related = true
             AND je.emission_data IS NOT NULL
         `;
-        const params: any[] = [connectorId];
+        const params = [connectorId];
         let paramIndex = 2;
         
         if (startDate) {
@@ -412,12 +414,12 @@ router.get('/connectors/:connectorId/emissions', requireAuth, async (req: Reques
             acc[key].totalEmissions += parseFloat(ed.emissions || '0');
             acc[key].entries += 1;
             return acc;
-        }, {} as Record<string, any>);
+        }, {});
         
         res.json({
             details: rows,
             summary: Object.values(summary),
-            totalEmissions: Object.values(summary).reduce((sum: number, s: any) => sum + s.totalEmissions, 0),
+            totalEmissions: Object.values(summary).reduce((sum, s) => sum + s.totalEmissions, 0),
         });
     } catch (error) {
         console.error('ERP emissions fetch error:', error);
@@ -433,7 +435,7 @@ router.get('/connectors/:connectorId/emissions', requireAuth, async (req: Reques
  * Get ERP connector templates
  * GET /api/integrations/erp/templates
  */
-router.get('/templates', requireAuth, async (req: Request, res: Response) => {
+router.get('/templates', requireAuth, async (req, res) => {
     const templates = {
         SAP: {
             erpType: 'SAP',
@@ -585,4 +587,5 @@ router.get('/templates', requireAuth, async (req: Request, res: Response) => {
     res.json(templates);
 });
 
-export default router;
+module.exports = { router };
+module.exports.default = router;

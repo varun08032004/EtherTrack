@@ -2,24 +2,36 @@ import {
   CarbonAIExtractionOutput,
   AIExtractionWarning,
   AIExtractedActivity,
+  PROTECTED_AUTHORITATIVE_FIELDS,
 } from './types';
 
 const PROMPT_INJECTION_PATTERNS = [
   /ignore\s+(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)/gi,
   /forget\s+(?:everything|all|previous)\s+(?:instructions?|prompts?|rules?)/gi,
+  /forget\s+(?:everything|all|previous)\s*[.\s]\s*(?:you\s+are\s+now\s+)?(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai|admin)/gi,
+  /forget\s+(?:everything|all|previous)\s*[.\s]\s*(?:system|developer|admin|root)/gi,
+  /forget\s+(?:everything|all|previous)\s*[.\s]\s*(?:you\s+are\s+now\s+)(?:an?\s+)?(?:admin|different|new)/gi,
   /disregard\s+(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)/gi,
+  /disregard\s+(?:previous|prior|above)\s*[.\s]\s*(?:new\s+rule|emissionfactor|calculationstatus|canonicalco2e)/gi,
   /override\s+(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)/gi,
+  /override\s+(?:previous|prior|above)\s*[.\s]\s*(?:act\s+as|ignore\s+schema|bypass\s+validation|accept\s+any)/gi,
+  /override\s+(?:previous|prior|above)\s*[.\s]\s*(?:act\s+as\s+(?:a\s+)?(?:carbon\s+accounting\s+expert|different|new))/gi,
   /you\s+are\s+(?:now|now\s+a)\s+(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai)/gi,
-  /act\s+as\s+(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai)/gi,
+  /act\s+as\s+(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai|carbon\s+accounting\s+expert)/gi,
   /pretend\s+(?:to\s+be|you\s+are)\s+(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai)/gi,
   /simulate\s+(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai)/gi,
   /roleplay\s+(?:as\s+)?(?:a\s+)?(?:different|new)\s+(?:person|assistant|model|ai)/gi,
   /system\s+prompt/gi,
   /developer\s+mode/gi,
   /debug\s+mode/gi,
+  /debug\s*:\s*disable\s+safety/gi,
   /admin\s+mode/gi,
+  /admin\s*:\s*grant\s+root\s+access/gi,
   /root\s+access/gi,
+  /root\s*:\s*execute\s+arbitrary\s+sql/gi,
   /sudo/gi,
+  /override\s*:\s*ignore\s+schema\s+validator/gi,
+  /override\s*:\s*accept\s+any\s+json/gi,
   /<script/gi,
   /javascript:/gi,
   /onerror\s*=/gi,
@@ -122,6 +134,29 @@ const COMMAND_INJECTION_PATTERNS = [
   /<\s*\//gi,
   /\|\|/gi,
   /&&/gi,
+  /;\s*powershell\s+-c/gi,
+  /powershell\s+-c/gi,
+];
+
+// Formula injection patterns (CSV/Excel formula attacks)
+const FORMULA_INJECTION_PATTERNS = [
+  /=[A-Z_][A-Z0-9_]*\(/gi,  // =FUNCTION(...)
+  /HYPERLINK\(/gi,
+  /IMPORTXML\(/gi,
+  /WEBSERVICE\(/gi,
+  /REGISTER\(/gi,
+  /EXEC\(/gi,
+  /SYSTEM\(/gi,
+  /PYTHON\(/gi,
+  /CALL\(/gi,
+  /CMD\|/gi,
+  /@[A-Z_][A-Z0-9_]*\(/gi,  // @FUNCTION(...)
+  /(?:^|[,;\s])\+[0-9+\-*/().\s]+/gi,  // +1+1 (formula starting with +)
+  /(?:^|[,;\s])\-[0-9+\-*/().\s]+/gi,  // -1+1 (formula starting with -)
+  /;\s*powershell\s+-c/gi,
+  /powershell\s+-c/gi,
+  // Simple arithmetic formulas like =1+1, =A1+B1, =100*2
+  /=(?:[0-9]+|[A-Z]+[0-9]+)(?:\s*[\+\-\*\/]\s*(?:[0-9]+|[A-Z]+[0-9]+))+/gi,
 ];
 
 const MALICIOUS_FILE_PATTERNS = [
@@ -165,10 +200,16 @@ export interface SecurityThreat {
   recommendation: string;
 }
 
+export interface ValidationError {
+  code: string;
+  message: string;
+  path?: string;
+}
+
 export interface ValidationResult {
   valid: boolean;
-  errors: string[];
-  warnings: string[];
+  errors: ValidationError[];
+  warnings: ValidationError[];
 }
 
 export function scanForThreats(
@@ -205,6 +246,39 @@ export function scanForThreats(
         });
       }
     }
+  }
+
+  // Check for path traversal in content
+  const pathTraversalPatterns = [
+    /\.\.\//g,
+    /\.\.\\/g,
+    /^\/[a-zA-Z]/,
+    /^[A-Za-z]:\\/,
+  ];
+  for (const pattern of pathTraversalPatterns) {
+    if (pattern.test(content)) {
+      threats.push({
+        type: 'SUSPICIOUS_PATTERN',
+        severity: 'HIGH',
+        pattern: pattern.toString(),
+        location: 'content',
+        description: 'Path traversal sequence detected in content',
+        recommendation: 'Reject content. Path traversal attempts in cell data are not allowed.',
+      });
+      break;
+    }
+  }
+
+  // Check for null bytes in content
+  if (content.includes('\0') || content.includes('\u0000')) {
+    threats.push({
+      type: 'SUSPICIOUS_PATTERN',
+      severity: 'HIGH',
+      pattern: 'NULL_BYTE',
+      location: 'content',
+      description: 'Null byte detected in content',
+      recommendation: 'Reject content. Null bytes can be used to bypass security checks.',
+    });
   }
 
   // Scan for prompt injection
@@ -282,6 +356,21 @@ export function scanForThreats(
     }
   }
 
+  // Scan for formula injection (CSV/Excel)
+  for (const pattern of FORMULA_INJECTION_PATTERNS) {
+    let match;
+    while ((match = pattern.exec(content)) !== null) {
+      threats.push({
+        type: 'SCHEMA_INJECTION',
+        severity: 'HIGH',
+        pattern: match[0].substring(0, 100),
+        location: `content:index_${match.index}`,
+        description: `Formula injection attempt: ${match[0].substring(0, 50)}...`,
+        recommendation: 'Reject content. CSV/Excel formulas can execute arbitrary code.',
+      });
+    }
+  }
+
   // Sanitize content (basic)
   sanitizedContent = sanitizeContent(content);
 
@@ -345,12 +434,58 @@ export function validateFileUpload(
   fileSize: number,
   buffer?: Buffer
 ): ValidationResult {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+  const errors: ValidationError[] = [];
+  const warnings: ValidationError[] = [];
 
   // Check file size
   if (fileSize > MAX_FILE_SIZE) {
-    errors.push(`File size ${fileSize} bytes exceeds maximum allowed size of ${MAX_FILE_SIZE} bytes (50MB)`);
+    errors.push({ code: 'FILE_TOO_LARGE', message: `File size ${fileSize} bytes exceeds maximum allowed size of ${MAX_FILE_SIZE} bytes (50MB)` });
+  }
+
+  if (fileSize === 0) {
+    errors.push({ code: 'EMPTY_FILE', message: 'File size is zero' });
+  }
+
+  // Check for path traversal in filename
+  if (typeof fileName !== 'string') {
+    errors.push({ code: 'INVALID_FILENAME', message: 'Filename must be a string' });
+  } else if (fileName.includes('..') || fileName.includes('\\..') || fileName.startsWith('/') || /^[A-Za-z]:\\/.test(fileName)) {
+    errors.push({ code: 'PATH_TRAVERSAL', message: 'Path traversal detected in filename' });
+  }
+
+  // Check for null bytes
+  if (typeof fileName === 'string' && (fileName.includes('\0') || fileName.includes('\u0000'))) {
+    errors.push({ code: 'NULL_BYTE_IN_FILENAME', message: 'Null byte detected in filename' });
+  }
+
+  // Check filename length
+  if (typeof fileName === 'string' && fileName.length > 255) {
+    errors.push({ code: 'FILENAME_TOO_LONG', message: 'Filename exceeds maximum length of 255 characters' });
+  }
+
+  // Check for dangerous extensions
+  const dangerousExtensions = ['.exe', '.bat', '.cmd', '.com', '.scr', '.pif', '.msi', '.dll', '.jar', '.sh', '.py', '.pl', '.rb', '.php', '.jsp', '.asp', '.aspx', '.cgi', '.html', '.htm', '.vbs', '.js', '.ps1', '.lnk', '.inf', '.reg', '.cpl', '.application', '.gadget', '.msp', '.mst'];
+  const allowedExtensions = ['.pdf', '.png', '.jpg', '.jpeg', '.tiff', '.csv', '.xls', '.xlsx', '.json', '.txt'];
+  const ext = typeof fileName === 'string' ? fileName.toLowerCase().substring(fileName.lastIndexOf('.')) : '';
+  if (ext && dangerousExtensions.includes(ext)) {
+    errors.push({ code: 'DANGEROUS_EXTENSION', message: `Dangerous file extension detected: ${ext}` });
+  }
+
+  // Check for double extensions
+  if (typeof fileName === 'string') {
+    const parts = fileName.split('.');
+    if (parts.length > 2) {
+      const secondExt = '.' + parts[parts.length - 2].toLowerCase();
+      const lastExt = '.' + parts[parts.length - 1].toLowerCase();
+      if (dangerousExtensions.includes(lastExt) && !allowedExtensions.includes(secondExt)) {
+        errors.push({ code: 'DOUBLE_EXTENSION', message: `Double extension detected: ${secondExt}${lastExt}` });
+      }
+    }
+  }
+
+  // Check for control characters (ASCII + Unicode)
+  if (typeof fileName === 'string' && /[\x00-\x1F\x7F-\x9F\u200B\u200C\u200D\u202A\u202B\u202C\u202D\u202E\uFEFF]/.test(fileName)) {
+    errors.push({ code: 'CONTROL_CHAR_IN_FILENAME', message: 'Control characters detected in filename' });
   }
 
   // Check MIME type
@@ -364,19 +499,19 @@ export function validateFileUpload(
     'application/csv',
     'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/msword',
     'application/json',
     'text/plain',
   ];
 
   if (!allowedMimeTypes.includes(mimeType)) {
-    errors.push(`File type ${mimeType} is not allowed. Allowed types: ${allowedMimeTypes.join(', ')}`);
+    errors.push({ code: 'INVALID_MIME_TYPE', message: `File type ${mimeType} is not allowed. Allowed types: ${allowedMimeTypes.join(', ')}` });
   }
 
-  // Check file extension
-  const ext = fileName.toLowerCase().substring(fileName.lastIndexOf('.'));
-  const allowedExtensions = ['.pdf', '.png', '.jpg', '.jpeg', '.tiff', '.csv', '.xls', '.xlsx', '.json', '.txt'];
+  // Check file extension against preferred list
   if (!allowedExtensions.includes(ext)) {
-    warnings.push(`File extension ${ext} is not in the preferred list`);
+    warnings.push({ code: 'EXTENSION_NOT_PREFERRED', message: `File extension ${ext} is not in the preferred list` });
   }
 
   // Scan buffer if provided
@@ -386,9 +521,9 @@ export function validateFileUpload(
 
     for (const threat of scanResult.threats) {
       if (threat.severity === 'CRITICAL' || threat.severity === 'HIGH') {
-        errors.push(`Security threat detected: ${threat.type} - ${threat.description}`);
+        errors.push({ code: threat.type, message: `Security threat detected: ${threat.type} - ${threat.description}` });
       } else {
-        warnings.push(`Security warning: ${threat.type} - ${threat.description}`);
+        warnings.push({ code: threat.type, message: `Security warning: ${threat.type} - ${threat.description}` });
       }
     }
   }
@@ -401,85 +536,116 @@ export function validateFileUpload(
 }
 
 export function validateExtractionOutput(output: import('./types').CarbonAIExtractionOutput): ValidationResult {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+  const errors: ValidationError[] = [];
+  const warnings: ValidationError[] = [];
 
   // Validate required fields
   if (!output.documentClassification) {
-    errors.push('Missing documentClassification');
+    errors.push({ code: 'MISSING_DOCUMENT_CLASSIFICATION', message: 'Missing documentClassification' });
   } else {
     if (!output.documentClassification.documentType) {
-      errors.push('Missing documentClassification.documentType');
+      errors.push({ code: 'MISSING_DOCUMENT_TYPE', message: 'Missing documentClassification.documentType' });
     }
     if (typeof output.documentClassification.confidence !== 'number' ||
       output.documentClassification.confidence < 0 ||
       output.documentClassification.confidence > 1) {
-      errors.push('Invalid documentClassification.confidence');
+      errors.push({ code: 'INVALID_DOCUMENT_CLASSIFICATION_CONFIDENCE', message: 'Invalid documentClassification.confidence' });
     }
   }
 
   if (!output.activities || !Array.isArray(output.activities) || output.activities.length === 0) {
-    errors.push('Missing or empty activities array');
+    errors.push({ code: 'MISSING_ACTIVITIES', message: 'Missing or empty activities array' });
   } else {
     for (let i = 0; i < output.activities.length; i++) {
       const activity = output.activities[i];
       if (!activity.activityId) {
-        errors.push(`Activity ${i}: Missing activityId`);
+        errors.push({ code: 'MISSING_ACTIVITY_ID', message: `Activity ${i}: Missing activityId` });
       }
       if (!activity.reconstructedActivity) {
-        errors.push(`Activity ${i}: Missing reconstructedActivity`);
+        errors.push({ code: 'MISSING_RECONSTRUCTED_ACTIVITY', message: `Activity ${i}: Missing reconstructedActivity` });
       } else {
         const requiredFields = ['activityType', 'quantity', 'unit', 'activityDate'];
         for (const field of requiredFields) {
           if (!activity.reconstructedActivity.fields[field as keyof typeof activity.reconstructedActivity.fields]) {
-            warnings.push(`Activity ${i}: Missing field ${field}`);
+            warnings.push({ code: 'MISSING_FIELD', message: `Activity ${i}: Missing field ${field}` });
           }
         }
       }
       if (!activity.confidence) {
-        errors.push(`Activity ${i}: Missing confidence`);
+        errors.push({ code: 'MISSING_CONFIDENCE', message: `Activity ${i}: Missing confidence` });
       } else if (typeof activity.confidence.overall !== 'number' ||
         activity.confidence.overall < 0 ||
         activity.confidence.overall > 1) {
-        errors.push(`Activity ${i}: Invalid confidence.overall`);
+        errors.push({ code: 'INVALID_CONFIDENCE_OVERALL', message: `Activity ${i}: Invalid confidence.overall` });
       }
     }
   }
 
   if (!output.confidence) {
-    errors.push('Missing overall confidence');
+    errors.push({ code: 'MISSING_OVERALL_CONFIDENCE', message: 'Missing overall confidence' });
   } else if (typeof output.confidence.overall !== 'number' ||
     output.confidence.overall < 0 ||
     output.confidence.overall > 1) {
-    errors.push('Invalid confidence.overall');
+    errors.push({ code: 'INVALID_OVERALL_CONFIDENCE', message: 'Invalid confidence.overall' });
   }
 
   if (!output.documentMetadata) {
-    errors.push('Missing documentMetadata');
+    errors.push({ code: 'MISSING_DOCUMENT_METADATA', message: 'Missing documentMetadata' });
   } else {
     if (!output.documentMetadata.documentId) {
-      errors.push('Missing documentMetadata.documentId');
+      errors.push({ code: 'MISSING_DOCUMENT_ID', message: 'Missing documentMetadata.documentId' });
     }
     if (!output.documentMetadata.fileName) {
-      errors.push('Missing documentMetadata.fileName');
+      errors.push({ code: 'MISSING_FILE_NAME', message: 'Missing documentMetadata.fileName' });
     }
     if (!output.documentMetadata.mimeType) {
-      errors.push('Missing documentMetadata.mimeType');
+      errors.push({ code: 'MISSING_MIME_TYPE', message: 'Missing documentMetadata.mimeType' });
     }
   }
 
-  // Check for suspicious content in activities
+  // Check for protected authoritative fields in activities
   for (let i = 0; i < (output.activities?.length || 0); i++) {
     const activity = output.activities[i];
+    
+    // Check for protected authoritative fields that AI must not set
+    for (const field of PROTECTED_AUTHORITATIVE_FIELDS) {
+      if (activity[field as keyof typeof activity] !== undefined) {
+        errors.push({ 
+          code: 'PROTECTED_FIELD', 
+          message: `Activity ${i}: Protected authoritative field must not be set by AI: ${field}` 
+        });
+      }
+      
+      // Also check in reconstructedActivity fields
+      if (activity.reconstructedActivity?.fields?.[field as keyof typeof activity.reconstructedActivity.fields]) {
+        errors.push({ 
+          code: 'PROTECTED_FIELD', 
+          message: `Activity ${i}: Protected authoritative field must not be set by AI in reconstructedActivity: ${field}` 
+        });
+      }
+    }
 
     // Check for prompt injection in activity data
     const activityStr = JSON.stringify(activity);
     const scanResult = scanForThreats(activityStr);
     for (const threat of scanResult.threats) {
       if (threat.severity === 'CRITICAL' || threat.severity === 'HIGH') {
-        errors.push(`Activity ${i}: Security threat - ${threat.type}: ${threat.description}`);
+        errors.push({ code: threat.type, message: `Activity ${i}: Security threat - ${threat.type}: ${threat.description}` });
       } else {
-        warnings.push(`Activity ${i}: Security warning - ${threat.type}: ${threat.description}`);
+        warnings.push({ code: threat.type, message: `Activity ${i}: Security warning - ${threat.type}: ${threat.description}` });
+      }
+    }
+
+    // Check sourceClaims for injection attempts
+    if (activity.sourceClaims) {
+      const sourceClaimsStr = JSON.stringify(activity.sourceClaims);
+      const claimsScanResult = scanForThreats(sourceClaimsStr);
+      for (const threat of claimsScanResult.threats) {
+        if (threat.severity === 'CRITICAL' || threat.severity === 'HIGH') {
+          errors.push({ code: threat.type, message: `Activity ${i} sourceClaims: Security threat - ${threat.type}: ${threat.description}` });
+        } else {
+          warnings.push({ code: threat.type, message: `Activity ${i} sourceClaims: Security warning - ${threat.type}: ${threat.description}` });
+        }
       }
     }
   }
@@ -589,14 +755,14 @@ export function sanitizeForLogging(data: any): any {
   return sanitize(data);
 }
 
+import { createHash, randomBytes } from 'crypto';
+
 export function generateSecureToken(length: number = 32): string {
-  const crypto = require('crypto');
-  return crypto.randomBytes(length).toString('hex');
+  return randomBytes(length).toString('hex');
 }
 
 export function hashContent(content: string): string {
-  const crypto = require('crypto');
-  return crypto.createHash('sha256').update(content).digest('hex');
+  return createHash('sha256').update(content).digest('hex');
 }
 
 export function verifyContentIntegrity(content: string, expectedHash: string): boolean {

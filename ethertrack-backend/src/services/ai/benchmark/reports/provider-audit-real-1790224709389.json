@@ -1,0 +1,55 @@
+{
+  "timestamp": "2026-09-24T04:38:29.389Z",
+  "cacheEnabled": false,
+  "deduplicationBypassed": true,
+  "results": [
+    {
+      "concurrency": 1,
+      "totalRequests": 10,
+      "successful": 10,
+      "failed": 0,
+      "errors": {},
+      "latencies": [
+        43427,
+        46905,
+        52828,
+        57677,
+        59335,
+        60500,
+        72127,
+        85658,
+        90640,
+        100459
+      ],
+      "retryRecovery": 0,
+      "finalSuccess": 10,
+      "p50": 60500,
+      "p95": 100459,
+      "firstAttemptSuccess": 10
+    },
+    {
+      "concurrency": 2,
+      "totalRequests": 10,
+      "successful": 10,
+      "failed": 0,
+      "errors": {},
+      "latencies": [
+        51762,
+        52039,
+        73995,
+        77149,
+        85635,
+        106375,
+        106404,
+        110353,
+        113005,
+        153578
+      ],
+      "retryRecovery": 0,
+      "finalSuccess": 10,
+      "p50": 106375,
+      "p95": 153578,
+      "firstAttemptSuccess": 10
+    }
+  ]
+}
