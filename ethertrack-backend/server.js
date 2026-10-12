@@ -295,6 +295,24 @@ const PORT   = parseInt(process.env.PORT || '5000', 10);
 
 app.set('trust proxy', 1);
 
+const ALLOWED_ORIGINS = [
+  'http://localhost:3000',
+  'https://ethertrackapp.vercel.app',
+  'https://app.ethertrack.in',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    console.warn(`[CORS] Blocked origin: ${origin}`);
+    cb(new Error(`CORS blocked: ${origin}`));
+  },
+  credentials    : true,
+  methods        : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders : ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key', 'X-Service-Token'],
+}));
+
 if (Sentry?.Handlers) app.use(Sentry.Handlers.requestHandler());
 
 app.use(compression());
@@ -459,23 +477,7 @@ app.use((req, res, next) => {
 
 const ALLOWED_ORIGINS = [
   'http://localhost:3000',
-  'https://ethertrackapp.vercel.app',
-  'https://app.ethertrack.in',
-  process.env.FRONTEND_URL,
-].filter(Boolean);
-
-app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
-    console.warn(`[CORS] Blocked origin: ${origin}`);
-    cb(new Error(`CORS blocked: ${origin}`));
-  },
-  credentials    : true,
-  methods        : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders : ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key', 'X-Service-Token'],
-}));
-
-app.use(cookieParser(process.env.COOKIE_SECRET));
+  app.use(cookieParser(process.env.COOKIE_SECRET));
 
 app.use('/api/wallet/webhook',                express.raw({ type: 'application/json' }));
 app.use('/api/subscription/webhook/razorpay', express.raw({ type: 'application/json' }));
