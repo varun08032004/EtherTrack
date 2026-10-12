@@ -86,49 +86,58 @@ const priceLimiter = rateLimit({
 // [DYNAMIC-PRICING] These *_paise values are only the default used until
 // the ERP (etpl_ops) Product/Sales section pushes a real price via
 // PATCH /api/ops-integration-pricing/:plan/:cycle (services/pricing.js).
-// Once pushed, services/pricing.js's plan_prices table wins. Corporate is
-// exempt by design — always null/"Contact Sales", set per-deal instead.
+// Once pushed, services/pricing.js's plan_prices table wins.
+//
+// NEW STRUCTURE (2026-10-12):
+// - ALL 4 TIERS: Annual ONLY (no monthly)
+// - Each tier has: base_price_paise (annual), platform_fee_bps (editable)
+// - Free: ₹0 base, platform_fee_bps editable
+// - Starter/Growth/Corporate: base price + platform_fee_bps from etpl_ops
 const PLAN_CONFIG = {
   free: {
-    label:          'Free',
-    badge:          'Explorer',
-    monthly_paise:  0,
-    annual_paise:   0,
-    gas_fee_bps:    150,
-    seats:          1,
-    trial_days:     0,
+    label:              'Free',
+    badge:              'Explorer',
+    monthly_paise:      null,   // REMOVED - annual only
+    annual_paise:       0,      // base price (₹0)
+    platform_fee_bps:   150,    // editable from etpl_ops (default 1.5%)
+    gas_fee_bps:        150,    // legacy field (deprecated, use platform_fee_bps)
+    seats:              1,
+    trial_days:         0,
   },
   starter: {
-    label:          'Starter',
-    badge:          'Trader',
-    monthly_paise:  149900,
-    annual_paise:   1499000,
-    gas_fee_bps:    100,
-    seats:          3,
-    trial_days:     14,
+    label:              'Starter',
+    badge:              'Trader',
+    monthly_paise:      null,   // REMOVED - annual only
+    annual_paise:       0,      // base price from etpl_ops (blank initially)
+    platform_fee_bps:   100,    // editable from etpl_ops (default 1.0%)
+    gas_fee_bps:        100,    // legacy field
+    seats:              3,
+    trial_days:         14,
   },
   growth: {
-    label:          'Growth',
-    badge:          'Business',
-    monthly_paise:  799900,
-    annual_paise:   7999000,
-    gas_fee_bps:    75,
-    seats:          10,
-    trial_days:     14,
+    label:              'Growth',
+    badge:              'Business',
+    monthly_paise:      null,   // REMOVED - annual only
+    annual_paise:       0,      // base price from etpl_ops (blank initially)
+    platform_fee_bps:   75,     // editable from etpl_ops (default 0.75%)
+    gas_fee_bps:        75,     // legacy field
+    seats:              10,
+    trial_days:         14,
   },
   corporate: {
-    label:          'Corporate',
-    badge:          'Enterprise',
-    monthly_paise:  null,
-    annual_paise:   null,
-    gas_fee_bps:    50,
-    seats:          null,
-    trial_days:     0,
+    label:              'Corporate',
+    badge:              'Enterprise',
+    monthly_paise:      null,   // REMOVED - annual only
+    annual_paise:       0,      // base "starting from" price from etpl_ops (blank initially)
+    platform_fee_bps:   50,     // editable from etpl_ops (default 0.5%)
+    gas_fee_bps:        50,     // legacy field
+    seats:              null,
+    trial_days:         0,
   },
 };
 
 const VALID_PLANS  = Object.keys(PLAN_CONFIG);
-const VALID_CYCLES = ['monthly', 'annual'];
+const VALID_CYCLES = ['annual']; // ALL tiers annual only
 const GST_RATE_BPS = 1800;
 const MM_MAX_AGE   = 5 * 60 * 1000;
 

@@ -1,0 +1,7 @@
+require('dotenv').config();
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+
+const sql = "CREATE TABLE IF NOT EXISTS plan_prices (\n  plan VARCHAR(50) NOT NULL,\n  cycle VARCHAR(20) NOT NULL DEFAULT 'annual',\n  annual_paise BIGINT NOT NULL DEFAULT 0,\n  platform_fee_bps INT NOT NULL DEFAULT 0,\n  updated_by VARCHAR(255),\n  updated_from VARCHAR(50) DEFAULT 'erp',\n  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),\n  PRIMARY KEY (plan, cycle)\n);\n\nCOMMENT ON TABLE plan_prices IS 'Dynamic pricing overrides from ERP (etpl_ops). Each tier has annual base price and platform fee in bps.';\nCOMMENT ON COLUMN plan_prices.annual_paise IS 'Annual base price in paise (INR * 100)';\nCOMMENT ON COLUMN plan_prices.platform_fee_bps IS 'Platform fee in basis points (100 = 1.00%)';\n\nCREATE INDEX IF NOT EXISTS idx_plan_prices_plan ON plan_prices(plan);\n\nINSERT INTO plan_prices (plan, cycle, annual_paise, platform_fee_bps, updated_by, updated_from)\nVALUES\n  ('free', 'annual', 0, 150, 'system', 'migration'),\n  ('starter', 'annual', 0, 100, 'system', 'migration'),\n  ('growth', 'annual', 0, 75, 'system', 'migration'),\n  ('corporate', 'annual', 0, 50, 'system', 'migration')\nON CONFLICT (plan, cycle) DO NOTHING;";
+
+pool.query(sql).then(r => { console.log('Migration applied successfully!'); pool.end(); }).catch(e => { console.error('Error:', e.message); pool.end(); });
