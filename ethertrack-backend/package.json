@@ -5,7 +5,7 @@
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
-    "start": "node --max-old-space-size=400 node_modules/tsx/dist/cli.mjs server.js",
+    "start": "node --max-old-space-size=350 node_modules/tsx/dist/cli.mjs server.js",
     "dev": "nodemon server.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
