@@ -5,7 +5,7 @@
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
-    "start": "node --max-old-space-size=350 -r ts-node/register/transpile-only server.js",
+    "start": "node --max-old-space-size=350 -r ts-node/register --transpile-only server.js",
     "dev": "nodemon server.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
