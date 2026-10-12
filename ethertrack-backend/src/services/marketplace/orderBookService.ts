@@ -4,6 +4,13 @@
 import { safeQuery as query, withTransaction } from '../../../db/pool.js';
 import { v4 as uuidv4 } from 'uuid';
 
+declare const process: {
+  env: {
+    COMPANY_USER_ID: string;
+    [key: string]: string | undefined;
+  };
+};
+
 export interface Order {
     order_id: string;
     listing_id: string;
@@ -275,7 +282,7 @@ export class OrderBookService {
 
             // Execute trade
             const trade = await this.executeTrade({
-                listing_id: listingId,
+                listing,
                 order_id: order.order_id,
                 buyer_id: order.buyer_id,
                 seller_id: listing.seller_id,
@@ -312,23 +319,55 @@ export class OrderBookService {
      * Execute a trade between buyer and seller
      */
     static async executeTrade(data: {
-        listing_id: string;
+        listing: any; // Listing object with batch_id, token_id
         order_id: string;
         buyer_id: string;
         seller_id: string;
         quantity: number;
         price_per_credit_inr: number;
     }): Promise<any> {
+        // Destructure for easier access inside callbacks
+        const { listing, order_id, buyer_id, seller_id, quantity, price_per_credit_inr } = data;
+        const { listing_id, batch_id, token_id } = listing;
+        const total_price_inr = quantity * price_per_credit_inr;
         const trade_id = uuidv4();
-        const total_price_inr = data.quantity * data.price_per_credit_inr;
-        const buyer_fee_bps = 50; // 0.5%
-        const seller_fee_bps = 50;
-        const buyer_fee_inr = Math.round(total_price_inr * buyer_fee_bps / 10000);
-        const seller_fee_inr = Math.round(total_price_inr * seller_fee_bps / 10000);
+        const tx_hash = null; // Will be populated when chain transaction is confirmed
+
+        // Fetch buyer and seller subscription plans to get dynamic platform fees
+        const { rows: [buyer] } = await query(
+            `SELECT subscription_plan, subscription_cycle FROM users WHERE id = $1`,
+            [buyer_id]
+        );
+        const { rows: [seller] } = await query(
+            `SELECT subscription_plan, subscription_cycle FROM users WHERE id = $1`,
+            [seller_id]
+        );
+
+        const buyerPlan = buyer?.subscription_plan || 'free';
+        const buyerCycle = buyer?.subscription_cycle || 'annual';
+        const sellerPlan = seller?.subscription_plan || 'free';
+        const sellerCycle = seller?.subscription_cycle || 'annual';
+
+        // Get dynamic platform fees from plan_prices table (includes GST in platform_fee_bps)
+        const buyerFeeBps = await this.getPlatformFeeBps(buyerPlan, buyerCycle);
+        const sellerFeeBps = await this.getPlatformFeeBps(sellerPlan, sellerCycle);
+
+        // Calculate fees (platform fee includes 18% GST)
+        const buyer_fee_inr = Math.round(total_price_inr * buyerFeeBps / 10000);
+        const seller_fee_inr = Math.round(total_price_inr * sellerFeeBps / 10000);
         const platform_fee_inr = buyer_fee_inr + seller_fee_inr;
 
+        // GST on platform fee (18% on the platform fee amount)
+        // The platform_fee_bps already includes the platform's margin
+        // We add 18% GST on top of the platform fee
+        const platform_fee_gst_inr = Math.round(platform_fee_inr * 1800 / 10000);
+
+        const buyer_pays_inr = total_price_inr + buyer_fee_inr;
+        const seller_receives_inr = total_price_inr - seller_fee_inr;
+        const platform_net_inr = platform_fee_inr + platform_fee_gst_inr;
+
         await withTransaction(async (client) => {
-            // Create trade record
+// Create trade record
             await client.query(
                 `INSERT INTO trades (
                     trade_id, listing_id, buyer_id, seller_id, batch_id, token_id,
@@ -341,7 +380,7 @@ export class OrderBookService {
                 [
                     uuidv4(), listing_id, buyer_id, seller_id, batch_id, token_id,
                     quantity, price_per_credit_inr, total_price_inr,
-                    buyer_fee_inr, seller_fee_inr, total_fee_inr, gst_inr,
+                    buyer_fee_inr, seller_fee_inr, platform_fee_inr, platform_fee_gst_inr,
                     buyer_pays_inr, seller_receives_inr, platform_net_inr,
                     'inr_wallet', true, true, new Date(), tx_hash
                 ]
@@ -358,10 +397,10 @@ export class OrderBookService {
                 [seller_receives_inr, seller_id]
             );
 
-            // Platform fee
+            // Platform fee (including GST)
             await client.query(
                 `UPDATE users SET inr_balance = inr_balance + $1, updated_at = NOW() WHERE id = $2`,
-                [platform_fee_inr, process.env.COMPANY_USER_ID]
+                [platform_net_inr, process.env.COMPANY_USER_ID]
             );
 
             // Record wallet transactions
@@ -377,15 +416,41 @@ export class OrderBookService {
                 [seller_receives_inr, seller_id, `Sale ${quantity} credits @ ₹${price_per_credit_inr}`]
             );
 
-            // Platform fee
+            // Platform fee (including GST)
             await client.query(
                 `INSERT INTO wallet_transactions (transaction_id, user_id, type, method, amount, status, notes, trade_type)
                  VALUES ($1,'credit','inr',$1,'success',$2,'platform_fee')`,
-                [platform_fee_inr, process.env.COMPANY_USER_ID, `Platform fee: trade ${trade_id}`]
+                [platform_net_inr, process.env.COMPANY_USER_ID, `Platform fee: trade ${trade_id}`]
             );
         });
 
         return { trade_id: uuidv4(), total_price_inr, buyer_fee_inr, seller_fee_inr };
+    }
+
+    /**
+     * Get platform fee in bps for a given plan and cycle
+     * Fetches from plan_prices table via pricing service logic
+     */
+    static async getPlatformFeeBps(plan: string, cycle: string): Promise<number> {
+        try {
+            const { rows } = await query(
+                `SELECT platform_fee_bps FROM plan_prices WHERE plan = $1 AND cycle = $2`,
+                [plan, cycle]
+            );
+            if (rows.length > 0 && rows[0].platform_fee_bps !== null) {
+                return rows[0].platform_fee_bps;
+            }
+        } catch (e: unknown) {
+            console.warn('[getPlatformFeeBps] Failed to fetch platform fee, using default:', e instanceof Error ? e.message : String(e));
+        }
+        // Default fees based on tier
+        const defaults: Record<string, number> = {
+            free: 150,
+            starter: 100,
+            growth: 75,
+            corporate: 50,
+        };
+        return defaults[plan] || 150;
     }
 
     /**
