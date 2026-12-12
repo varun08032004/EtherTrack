@@ -153,7 +153,7 @@ const authRoutes        = require('./routes/auth');
 const walletRoutes      = require('./routes/wallet');
 const registryRoutes    = require('./routes/registry');
 const transactionRoutes = require('./routes/transactions');
-const emissionRoutes    = require('./routes/emissions');
+// const emissionRoutes    = require('./routes/emissions'); // Temporarily disabled - missing factorResolutionService
 const kycRoutes         = require('./routes/kyc');
 const adminRoutes       = require('./routes/admin');
 const portfolioRoutes   = require('./routes/portfolio');
@@ -204,6 +204,7 @@ const subscriptionRoutes = require('./routes/subscription');
 const { kycSubmitLimiter, adminActionLimiter } = require('./middleware/rateLimit');
 const reportRoutes = require('./routes/reports');
 const dsarRoutes = require('./routes/compliance/dsar');
+const legalRoutes = require('./routes/legal');
 // [FIX-ERP-ROUTE v15] ERP Connect ΓÇö all 6 ERPs + cron scheduler
 const { router: erpRoutes, initErpCron } = require('./routes/erp');
 
@@ -253,7 +254,7 @@ const CSRF_SKIP_PREFIX = [
   '/api/wallet/webhook',
   '/api/subscription/webhook',
   // [FIX-INVOICE-VERIFY v16] GET-only in practice, but listed for clarity/
-  // consistency with the rest of this list ΓÇö csrfProtect already lets all
+  // consistency with the rest of this list — csrfProtect already lets all
   // GET/HEAD/OPTIONS requests through before this list is even consulted,
   // so this entry is a no-op safety net rather than a functional requirement.
   '/api/invoices',
@@ -264,12 +265,13 @@ const CSRF_SKIP_PREFIX = [
   '/api/erp',
   // [OPS-INTEGRATION-WRITE] Service-token authenticated (X-Service-Token
   // header, checked in middleware/serviceAuth.js), never carries a session
-  // cookie, so the double-submit CSRF cookie check doesn't apply here ΓÇö
+  // cookie, so the double-submit CSRF cookie check doesn't apply here —
   // same reasoning as the existing read-only /api/ops-integration.
   '/api/ops-integration-corporate',
   '/api/ops-integration-coupons',
   '/api/ops-integration-pricing',
   '/health',
+  '/api/legal',  // Public legal document routes
 ];
 
 const csrfProtect = (req, res, next) => {
@@ -620,6 +622,7 @@ app.use((req, res, next) => {
 // ΓöÇΓöÇ Routes ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
 app.use('/api/reports',       reportRoutes);
 app.use('/api/market',        marketRoutes);
+app.use('/api/marketplace',    require('./routes/marketplace-orders'));
 app.use('/api/verify',        verifyRoutes);
 // [FIX-INVOICE-VERIFY v16] Public invoice/bill verification (QR code target)
 app.use('/api/invoices',      invoiceVerifyRoutes);
@@ -644,7 +647,7 @@ app.use('/api/transactions',  transactionRoutes);
 app.use('/api/registry',      registryRoutes);
 app.use('/api/portfolio',     portfolioRoutes);
 app.use('/api/portfolio',     operatorTradingRoutes);
-app.use('/api/emissions',     emissionRoutes);
+// app.use('/api/emissions',     emissionRoutes); // Temporarily disabled
 app.use('/api/brsr',          brsrRoutes);
 // [FIX-BRSR-DATA-MOUNT v17] Section A/B/principles + /all/:year snapshot.
 // Mounted on the SAME base path as brsrRoutes above ΓÇö Express matches
@@ -669,6 +672,7 @@ app.use('/api/suppliers',     supplierRoutes);
 app.use('/api/subscription',  subscriptionRoutes);
 app.use('/api/erp',           erpRoutes); // [FIX-ERP-ROUTE v15]
 app.use('/api/compliance/dsar', dsarRoutes);
+app.use('/api/legal', legalRoutes);
 
 if (Sentry?.Handlers) app.use(Sentry.Handlers.errorHandler());
 
@@ -771,10 +775,14 @@ const shutdown = async (signal) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT',  () => shutdown('SIGINT'));
 
-server.listen(PORT, () => {
-  console.log(`\n≡ƒî┐ EtherTrack API running on port ${PORT}`);
-  console.log(`   Environment : ${process.env.NODE_ENV}`);
-  console.log(`   Health      : http://localhost:${PORT}/health\n`);
+server.listen(PORT, '0.0.0.0', () => {
+      console.log(`\n🌿 EtherTrack API running on port ${PORT}`);
+      console.log(`   Environment : ${process.env.NODE_ENV}`);
+      console.log(`   Health      : http://localhost:${PORT}/health\n`);
+  }).on('error', (err) => {
+      console.error(`❌ Failed to start server on port ${PORT}:`, err.message);
+      process.exit(1);
+  });
 
   try {
     const { init: initSocket } = require('./services/socketServer');
@@ -805,6 +813,15 @@ server.listen(PORT, () => {
   if (!process.env.POLYGON_RPC_URL && process.env.ALCHEMY_RPC) {
     process.env.POLYGON_RPC_URL = process.env.ALCHEMY_RPC;
     console.log('Γä╣∩╕Å  POLYGON_RPC_URL set from ALCHEMY_RPC');
+  }
+
+  // ΓöÇΓöÇ Settlement processor cron - processes trades through state machine
+  try {
+    const { start: startSettlementProcessor } = require('./cron/settlement-processor');
+    startSettlementProcessor();
+    console.log('Γ£à Settlement processor started');
+  } catch (e) {
+    console.warn('ΓÜá∩╕Å  Settlement processor not started:', e.message);
   }
 
   if (featureFlags.get('blockchain.chainLogging') && process.env.CHAIN_SIGNER_PRIVATE_KEY && process.env.MARKETPLACE_ADDRESS) {
@@ -936,13 +953,12 @@ server.listen(PORT, () => {
     console.warn('ΓÜá∩╕Å  Data retention cron not started:', e.message);
   }
 
-  try {
+try {
     const { startEmailWorker } = require('./services/email');
     startEmailWorker();
-    console.log('≡ƒôº Email queue worker started');
+    console.log('📧 Email queue worker started');
   } catch (e) {
-    console.warn('ΓÜá∩╕Å  Email queue worker not started:', e.message);
+    console.warn('⚠️  Email queue worker not started:', e.message);
   }
-});
 
-module.exports = app;
+  module.exports = app;

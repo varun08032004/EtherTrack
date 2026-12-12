@@ -18,6 +18,7 @@
 // localhost dev keeps working with just the token.
 
 const crypto = require('crypto');
+const { safeQuery } = require('../db/pool');
 
 function timingSafeEqual(a, b) {
   const bufA = Buffer.from(String(a));
@@ -39,8 +40,37 @@ function getClientIp(req) {
   return req.socket.remoteAddress;
 }
 
+// Audit logging for service token usage
+async function logServiceTokenAudit(tokenName, req, res, startTime, error = null) {
+  try {
+    const durationMs = Date.now() - startTime;
+    await safeQuery(
+      `INSERT INTO service_token_audit_log 
+       (token_name, endpoint, method, client_ip, user_agent, status_code, request_body, response_body, duration_ms)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        tokenName,
+        req.originalUrl || req.url,
+        req.method,
+        getClientIp(req),
+        req.headers['user-agent'] || '',
+        res.statusCode,
+        req.body ? JSON.stringify(req.body).substring(0, 10000) : null,
+        error ? JSON.stringify({ error: error.message }).substring(0, 10000) : null,
+        durationMs
+      ]
+    );
+  } catch (e) {
+    // Don't fail the request if audit logging fails
+    console.error('[serviceAuth] Audit log failed:', e.message);
+  }
+}
+
 function requireServiceToken(req, res, next) {
-  const configured = process.env.OPS_SYNC_SERVICE_TOKEN;
+  const startTime = Date.now();
+  const tokenName = 'OPS_SYNC_SERVICE_TOKEN';
+  const configured = process.env[tokenName];
+  
   if (!configured) {
     console.error('[serviceAuth] OPS_SYNC_SERVICE_TOKEN is not set — refusing all service calls');
     return res.status(503).json({ error: 'Service integration not configured' });
@@ -49,6 +79,7 @@ function requireServiceToken(req, res, next) {
   const provided = req.headers['x-service-token'];
   if (!provided || !timingSafeEqual(provided, configured)) {
     console.warn(`[serviceAuth] rejected service call from ${getClientIp(req)} — bad or missing token`);
+    logServiceTokenAudit(tokenName, req, res, startTime, new Error('Invalid token'));
     return res.status(401).json({ error: 'Invalid or missing service token' });
   }
 
@@ -64,11 +95,16 @@ function requireServiceToken(req, res, next) {
     const normalizedClientIp = clientIp?.replace('::ffff:', ''); // strip IPv4-mapped IPv6 prefix
     if (!allowlist.includes(normalizedClientIp)) {
       console.warn(`[serviceAuth] rejected service call — IP ${normalizedClientIp} not in allowlist`);
+      logServiceTokenAudit(tokenName, req, res, startTime, new Error('IP not allowed'));
       return res.status(403).json({ error: 'Source not permitted' });
     }
   }
 
   req.isServiceCall = true;
+  
+  // Log successful completion after response finishes
+  res.on('finish', () => logServiceTokenAudit(tokenName, req, res, startTime));
+  
   next();
 }
 
@@ -81,6 +117,7 @@ function requireServiceToken(req, res, next) {
 // OPS_SYNC_SERVICE_TOKEN surface (or vice versa).
 function requireServiceTokenFor(tokenEnvName, ipsEnvName = null) {
   return function (req, res, next) {
+    const startTime = Date.now();
     const configured = process.env[tokenEnvName];
     if (!configured) {
       console.error(`[serviceAuth] ${tokenEnvName} is not set — refusing all calls to this surface`);
@@ -90,6 +127,7 @@ function requireServiceTokenFor(tokenEnvName, ipsEnvName = null) {
     const provided = req.headers['x-service-token'];
     if (!provided || !timingSafeEqual(provided, configured)) {
       console.warn(`[serviceAuth] rejected ${tokenEnvName} call from ${getClientIp(req)} — bad or missing token`);
+      logServiceTokenAudit(tokenEnvName, req, res, startTime, new Error('Invalid token'));
       return res.status(401).json({ error: 'Invalid or missing service token' });
     }
 
@@ -103,11 +141,13 @@ function requireServiceTokenFor(tokenEnvName, ipsEnvName = null) {
       const normalizedClientIp = clientIp?.replace('::ffff:', '');
       if (!allowlist.includes(normalizedClientIp)) {
         console.warn(`[serviceAuth] rejected ${tokenEnvName} call — IP ${normalizedClientIp} not in allowlist`);
+        logServiceTokenAudit(tokenEnvName, req, res, startTime, new Error('IP not allowed'));
         return res.status(403).json({ error: 'Source not permitted' });
       }
     }
 
     req.isServiceCall = true;
+    res.on('finish', () => logServiceTokenAudit(tokenEnvName, req, res, startTime));
     next();
   };
 }
