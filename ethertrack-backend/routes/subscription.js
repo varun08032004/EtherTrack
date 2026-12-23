@@ -88,19 +88,22 @@ const priceLimiter = rateLimit({
 // PATCH /api/ops-integration-pricing/:plan/:cycle (services/pricing.js).
 // Once pushed, services/pricing.js's plan_prices table wins.
 //
-// NEW STRUCTURE (2026-10-12):
+// NEW STRUCTURE (2026-10-13):
 // - ALL 4 TIERS: Annual ONLY (no monthly)
-// - Each tier has: base_price_paise (annual), platform_fee_bps (editable)
-// - Free: ₹0 base, platform_fee_bps editable
-// - Starter/Growth/Corporate: base price + platform_fee_bps from etpl_ops
+// - Each tier has: base_price_paise (annual), buyer_fee_percent, seller_fee_percent
+// - Free: ₹0 base, buyer: 2.00000% (2%), seller: 0.00000% (0%)
+// - Starter: base price + buyer: 1.00000% (1%), seller: 1.00000% (1%)
+// - Growth: base price + buyer: 0.75000% (0.75%), seller: 0.75000% (0.75%)
+// - Corporate: base price + buyer: 0.50000% (0.5%), seller: 0.50000% (0.5%)
 const PLAN_CONFIG = {
   free: {
     label:              'Free',
     badge:              'Explorer',
     monthly_paise:      null,   // REMOVED - annual only
     annual_paise:       0,      // base price (₹0)
-    platform_fee_bps:   150,    // editable from etpl_ops (default 1.5%)
-    gas_fee_bps:        150,    // legacy field (deprecated, use platform_fee_bps)
+    buyer_fee_percent:  2.00000, // editable from etpl_ops (default 2.0%)
+    seller_fee_percent: 0.00000, // editable from etpl_ops (default 0.0%)
+    gas_fee_bps:        150,    // legacy field (deprecated, use buyer_fee_percent)
     seats:              1,
     trial_days:         0,
   },
@@ -109,7 +112,8 @@ const PLAN_CONFIG = {
     badge:              'Trader',
     monthly_paise:      null,   // REMOVED - annual only
     annual_paise:       0,      // base price from etpl_ops (blank initially)
-    platform_fee_bps:   100,    // editable from etpl_ops (default 1.0%)
+    buyer_fee_percent:  1.00000, // editable from etpl_ops (default 1.0%)
+    seller_fee_percent: 1.00000, // editable from etpl_ops (default 1.0%)
     gas_fee_bps:        100,    // legacy field
     seats:              3,
     trial_days:         14,
@@ -119,7 +123,8 @@ const PLAN_CONFIG = {
     badge:              'Business',
     monthly_paise:      null,   // REMOVED - annual only
     annual_paise:       0,      // base price from etpl_ops (blank initially)
-    platform_fee_bps:   75,     // editable from etpl_ops (default 0.75%)
+    buyer_fee_percent:  0.75000, // editable from etpl_ops (default 0.75%)
+    seller_fee_percent: 0.75000, // editable from etpl_ops (default 0.75%)
     gas_fee_bps:        75,     // legacy field
     seats:              10,
     trial_days:         14,
@@ -129,7 +134,8 @@ const PLAN_CONFIG = {
     badge:              'Enterprise',
     monthly_paise:      null,   // REMOVED - annual only
     annual_paise:       0,      // base "starting from" price from etpl_ops (blank initially)
-    platform_fee_bps:   50,     // editable from etpl_ops (default 0.5%)
+    buyer_fee_percent:  0.50000, // editable from etpl_ops (default 0.5%)
+    seller_fee_percent: 0.50000, // editable from etpl_ops (default 0.5%)
     gas_fee_bps:        50,     // legacy field
     seats:              null,
     trial_days:         0,
@@ -899,8 +905,117 @@ router.get('/history',
 router.get('/invoice/:paymentId', authenticate, serveInvoice);
 
 // ═══════════════════════════════════════════════════════════════════
-// 9. POST /api/subscription/webhook/razorpay
+// 9. POST /api/subscription/corporate/payment-link
 // ═══════════════════════════════════════════════════════════════════
+// Admin/Sales creates a Razorpay Payment Link for custom corporate subscriptions
+router.post('/corporate/payment-link',
+  authenticate,
+  requireKYC,
+  [
+    body('planName').isString().trim().isLength({ min: 1, max: 100 }),
+    body('companyName').isString().trim().isLength({ min: 1, max: 100 }),
+    body('amountINR').isInt({ min: 100 }),
+    body('cycle').isIn(['monthly', 'annual', 'custom']),
+    body('notes').optional().isString().trim().isLength({ max: 500 }),
+    body('customerEmail').isEmail().normalizeEmail(),
+    body('customerName').isString().trim().isLength({ min: 1, max: 100 }),
+    body('customerPhone').optional().isString().trim().isLength({ max: 20 }),
+    body('expiresInDays').optional().isInt({ min: 1, max: 30 }),
+  ],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ error: errors.array()[0].msg });
+
+    const { planName, companyName, amountINR, cycle, notes, customerEmail, customerName, customerPhone, expiresInDays = 7 } = req.body;
+
+    try {
+      const rzp = getRazorpay();
+      const amountPaise = amountINR * 100;
+
+      const paymentLink = await rzp.paymentLink.create({
+        amount: amountPaise,
+        currency: 'INR',
+        accept_partial: false,
+        description: `${planName} — ${companyName} (${cycle})`,
+        customer: {
+          name: customerName,
+          email: customerEmail,
+          contact: customerPhone || undefined,
+        },
+        notify: {
+          sms: true,
+          email: true,
+        },
+        reminder_enable: true,
+        notes: {
+          plan_name: planName,
+          company_name: companyName,
+          cycle,
+          created_by: req.user.id,
+          ...(notes ? { sales_notes: notes } : {}),
+        },
+        expire_by: Math.floor(Date.now() / 1000) + (expiresInDays * 24 * 60 * 60),
+      });
+
+      // Save to DB for tracking
+      await query(
+        `INSERT INTO corporate_payment_links
+           (payment_link_id, payment_link_url, plan_name, company_name, amount_paise, cycle, customer_email, customer_name, customer_phone, notes, expires_at, created_by, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending')`,
+        [
+          paymentLink.id,
+          paymentLink.short_url,
+          planName,
+          companyName,
+          amountPaise,
+          cycle,
+          customerEmail,
+          customerName,
+          customerPhone || null,
+          notes || null,
+          new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000),
+          req.user.id,
+        ]
+      );
+
+      // Send payment link email to customer
+      const { sendCorporateSubscriptionPaymentLinkEmail } = require('../services/email');
+      const salesContactEmail = process.env.EMAIL_SALES_FROM || 'sales@ethertrack.in';
+      const salesContactPhone = process.env.SALES_CONTACT_PHONE || '+91-XXXXXXXXXX';
+      const billingUrl = `${process.env.FRONTEND_URL}/billing`;
+
+      await sendCorporateSubscriptionPaymentLinkEmail(customerEmail, {
+        name: customerName,
+        companyName,
+        planName,
+        amountINR,
+        cycle,
+        paymentLinkUrl: paymentLink.short_url,
+        paymentLinkId: paymentLink.id,
+        expiresAt: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toLocaleDateString('en-IN'),
+        salesContactEmail,
+        salesContactPhone,
+        notes: notes || undefined,
+        billingUrl,
+      }).catch(e => req.log.warn('[corporate/payment-link] email send failed:', e.message));
+
+      res.json({
+        paymentLinkId: paymentLink.id,
+        paymentLinkUrl: paymentLink.short_url,
+        amount: amountINR,
+        currency: 'INR',
+        expiresAt: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString(),
+      });
+    } catch (err) {
+      req.log.error('[POST /subscription/corporate/payment-link]', err.message);
+      return res.status(500).json({ error: 'Failed to create payment link.' });
+    }
+  }
+);
+
+// ══════════════════════════════════════════════════════════════════
+// 10. POST /api/subscription/webhook/razorpay
+// ══════════════════════════════════════════════════════════════════
 router.post('/webhook/razorpay',
   express.raw({ type: 'application/json' }),
   async (req, res) => {

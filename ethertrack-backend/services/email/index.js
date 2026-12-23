@@ -97,6 +97,8 @@ module.exports = {
     send('trade-invoice-chain-confirmed', to, { invoiceNumber, invoiceUrl }, opts),
   sendTradeBillEthEmail: (to, { buyerName, invoiceNumber, projectName, qty, invoiceUrl }, opts) =>
     send('trade-bill-eth', to, { buyerName, invoiceNumber, projectName, qty, invoiceUrl }, opts),
+  sendCertificateEmail: (to, { name, certId, certType, projectName, quantity, verifyUrl }, opts) =>
+    send('certificate-issued', to, { name, certId, certType, projectName, quantity, verifyUrl }, opts),
   sendBuyOrderCancelledEmail: (to, { orderId, reason, ethEscrowed }) =>
     send('buy-order-cancelled', to, { orderId, reason, ethEscrowed }),
 
@@ -110,6 +112,10 @@ module.exports = {
   // ── Sales (sales@) ────────────────────────────────────────────────────────
   sendCorporatePlanActivatedEmail: (to, { name, seatDisplay, cycle, renewalDateLabel, priceINR, notes, billingUrl }) => send('corporate-plan-activated', to, { name, seatDisplay, cycle, renewalDateLabel, priceINR, notes, billingUrl }),
 
+  // ── Corporate subscription payment link (sales@) ───────────────────────────
+  sendCorporateSubscriptionPaymentLinkEmail: (to, { name, companyName, planName, amountINR, cycle, paymentLinkUrl, paymentLinkId, expiresAt, salesContactEmail, salesContactPhone, notes, billingUrl }) =>
+    send('corporate-subscription-payment-link', to, { name, companyName, planName, amountINR, cycle, paymentLinkUrl, paymentLinkId, expiresAt, salesContactEmail, salesContactPhone, notes, billingUrl }),
+
   // ── Wallet (support@ / billing@) ──────────────────────────────────────────
   sendWalletConnectedEmail: (to, { name, walletAddress, walletUrl }) => send('wallet-connected', to, { name, walletAddress, walletUrl }),
   sendDepositConfirmedEmail: (to, { name, amount, method, balanceAfter, reference, walletUrl }) => send('deposit-confirmed', to, { name, amount, method, balanceAfter, reference, walletUrl }),
@@ -121,4 +127,8 @@ module.exports = {
   // ── Plan selection (support@ / billing@) ──────────────────────────────────
   sendPlanSelectedEmail: (to, { name, dashboardUrl }) => send('plan-selected', to, { name, dashboardUrl }),
   sendSubscriptionCancelledEmail: (to, { name, fromPlan, downgradeTo, effectiveNow, renewUrl }) => send('subscription-cancelled', to, { name, fromPlan, downgradeTo, effectiveNow, renewUrl }),
+
+  // ── Legal document updates ───────────────────────────────────────────────
+  sendLegalUpdateEmail: (to, { name, documentName, version, effectiveDate, changeClassification, changeSummary, reviewUrl, requiresReacceptance }) =>
+    send('legal-document-updated', to, { name, documentName, version, effectiveDate, changeClassification, changeSummary, reviewUrl, requiresReacceptance }),
 };

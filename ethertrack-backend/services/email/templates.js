@@ -580,6 +580,29 @@ const TEMPLATES = {
     }),
   }),
 
+  'corporate-subscription-payment-link': ({ name, companyName, planName, amountINR, cycle, paymentLinkUrl, paymentLinkId, expiresAt, salesContactEmail, salesContactPhone, notes, billingUrl }) => ({
+    subject: `EtherTrack — Your ${planName} Subscription Payment Link 🏢`,
+    html: layout({
+      eyebrow: 'SALES', title: 'Corporate Subscription — Payment Required', titleColor: '#f59e0b',
+      bodyHtml: `
+        <p style="margin:0 0 16px">Hi ${name || 'there'},</p>
+        <p style="margin:0 0 16px">Your custom <strong style="color:#f0fdf4">${planName}</strong> plan for <strong style="color:#facc15">${companyName || 'your organization'}</strong> is ready. Please complete payment to activate your subscription.</p>
+        ${kv([
+          ['Plan', planName],
+          ['Organization', companyName || '—'],
+          ['Amount', `₹${Number(amountINR).toLocaleString('en-IN')}`],
+          ['Billing cycle', cycle || 'Annual'],
+          ['Payment Link ID', paymentLinkId || '—'],
+          ['Expires', expiresAt || '7 days from now'],
+        ])}
+        ${notes ? `<div style="background:#0a130e;border:1px solid #1a4d30;border-radius:8px;padding:16px;margin:20px 0;font-size:12px;color:#d6f5e3;white-space:pre-wrap"><strong style="color:#f59e0b">Notes from sales:</strong><br>${notes}</div>` : ''}
+        <p style="font-size:12px;margin:0 0 16px">This payment link expires on <strong>${expiresAt || 'the date shown above'}</strong>. After payment, your plan will be activated automatically.</p>
+        ${button(paymentLinkUrl, 'Pay Now →', 'linear-gradient(135deg,#f59e0b,#d97706)')}
+        <p style="margin:24px 0 0;font-size:11px;color:#6ee7b788">Questions? Contact our sales team at ${salesContactEmail || 'sales@ethertrack.in'}${salesContactPhone ? ` · ${salesContactPhone}` : ''}.</p>
+        ${billingUrl ? `<p style="margin:16px 0 0;font-size:11px;color:#6ee7b788">View your billing details: ${button(billingUrl, 'Go to Billing →', 'linear-gradient(135deg,#3b82f6,#2563eb)')}</p>` : ''}`,
+    }),
+  }),
+
   // ═══════════════════════════════ ADMIN ALERTS ═══════════════════════════════
 
   'retirement-certificate': ({ name, amount, certificateId, projectName, beneficiary, txHash, certUrl }) => ({
@@ -837,7 +860,7 @@ const TEMPLATES = {
     }),
   }),
 
-  'subscription-cancelled': ({ name, fromPlan, downgradeTo, effectiveNow, renewUrl }) => ({
+'subscription-cancelled': ({ name, fromPlan, downgradeTo, effectiveNow, renewUrl }) => ({
     subject: `EtherTrack — Your ${fromPlan} Plan Was Cancelled`,
     html: layout({
       eyebrow: 'BILLING', title: 'Subscription Cancelled', ...AMBER,
@@ -848,6 +871,35 @@ const TEMPLATES = {
     }),
   }),
 
+  // ═══════════════════════════════ LEGAL DOCUMENT UPDATES ══════════════════
+
+  'legal-document-updated': ({ name, documentName, version, effectiveDate, changeClassification, changeSummary, reviewUrl, requiresReacceptance }) => ({
+    subject: `EtherTrack — ${documentName} Updated ${requiresReacceptance ? '· Action Required' : ''}`,
+    html: layout({
+      eyebrow: 'LEGAL UPDATE',
+      title: `${documentName} Updated`,
+      titleColor: requiresReacceptance ? '#f59e0b' : '#60a5fa',
+      headerBg: requiresReacceptance ? 'linear-gradient(135deg,#2a1f05,#1a1400)' : 'linear-gradient(135deg,#0d2e1f,#052e16)',
+      headerBorder: requiresReacceptance ? '#5c4a1f' : '#1a4d30',
+      bodyHtml: `
+        <p style="margin:0 0 16px">Hi ${name || 'there'},</p>
+        <p style="margin:0 0 16px">We've updated the <strong style="color:#f0fdf4">${documentName}</strong> for the EtherTrack platform.</p>
+        ${kv([
+          ['Version', version],
+          ['Effective date', effectiveDate],
+          ['Change type', changeClassification.charAt(0).toUpperCase() + changeClassification.slice(1)],
+        ])}
+        ${changeSummary ? `<div style="background:#0a130e;border:1px solid #1a4d30;border-radius:8px;padding:16px;margin:20px 0;font-size:12px;color:#d6f5e3;white-space:pre-wrap"><strong style="color:#f59e0b">Summary of changes:</strong><br>${changeSummary}</div>` : ''}
+        ${requiresReacceptance ? warnBox(
+          'This update contains material changes to your rights or obligations. You must review and accept the updated document to continue using affected platform features.',
+          '#f59e0b'
+        ) : `<p style="margin:16px 0 0;font-size:12px;color:#6ee7b799">This is an informational update. No action is required on your part.</p>`}
+        ${button(reviewUrl, requiresReacceptance ? 'Review & Accept →' : 'View Updated Document →', requiresReacceptance ? 'linear-gradient(135deg,#f59e0b,#d97706)' : undefined)},
+        <p style="margin:16px 0 0;font-size:12px;color:#6ee7b799">You can also review all legal documents anytime in your Account Settings → Legal & Privacy.</p>
+      `,
+      footer: 'EtherTrack Technologies Private Limited · Legal & Compliance'
+    }),
+  }),
 };
 
 module.exports = { TEMPLATES, layout, button, kv, warnBox };

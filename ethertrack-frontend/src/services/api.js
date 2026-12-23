@@ -449,6 +449,11 @@ export const subscriptionAPI = {
         signature, message, gstin: gstDetails.gstin || undefined, pan: gstDetails.pan || undefined,
         coupon_code: couponCode || undefined }),
     }),
+  createCorporatePaymentLink: (payload) =>
+    apiFetch('/api/subscription/corporate/payment-link', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   getHistory: ({ limit = 20, cursor } = {}) =>
     apiFetch(`/api/subscription/history?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
   getCurrentPlan: () => apiFetch('/api/org/plan'),
