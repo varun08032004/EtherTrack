@@ -16,9 +16,12 @@
  //      high OR requests are actually queued waiting for a connection.
  // [P6] Added read replica support for read-heavy workloads (SEPARATE_POOL)
  //      DATABASE_READ_URL env var enables separate read pool
+ // [P7] Parse numeric/decimal types as JavaScript numbers to avoid string mismatches in tests and API responses
 'use strict';
 
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
+
+types.setTypeParser(1700, (val) => val === null ? null : parseFloat(val));
 
 if (!process.env.DATABASE_URL) {
   console.error('[DB] FATAL: DATABASE_URL environment variable is not set');
@@ -36,9 +39,11 @@ const RETRY_DELAY_MS     = 500;    // [P3] 1000 → 500ms — faster recovery
 const READ_MAX_CONNECTIONS = parseInt(process.env.DB_READ_MAX_CONNECTIONS) || 10;
 const HAS_READ_REPLICA = !!process.env.DATABASE_READ_URL;
 
+const isLocal = process.env.NODE_ENV === 'development' || process.env.DATABASE_URL?.includes('localhost') || process.env.DATABASE_URL?.includes('127.0.0.1');
+const isSupabase = process.env.DATABASE_URL?.includes('supabase.co') || process.env.DATABASE_URL?.includes('pooler.supabase.com');
 const pool = new Pool({
   connectionString        : process.env.DATABASE_URL,
-  ssl                     : { rejectUnauthorized: false },
+  ssl                     : (isLocal && !isSupabase) ? false : { rejectUnauthorized: false },
   max                     : MAX_CONNECTIONS,
   idleTimeoutMillis       : IDLE_TIMEOUT_MS,
   connectionTimeoutMillis : CONNECT_TIMEOUT_MS,
@@ -47,9 +52,10 @@ const pool = new Pool({
 
 let readPool = null;
 if (HAS_READ_REPLICA) {
+  const isReadSupabase = process.env.DATABASE_READ_URL?.includes('supabase.co') || process.env.DATABASE_READ_URL?.includes('pooler.supabase.com');
   readPool = new Pool({
     connectionString        : process.env.DATABASE_READ_URL,
-    ssl                     : { rejectUnauthorized: false },
+    ssl                     : (isLocal && !isReadSupabase) ? false : { rejectUnauthorized: false },
     max                     : READ_MAX_CONNECTIONS,
     idleTimeoutMillis       : IDLE_TIMEOUT_MS,
     connectionTimeoutMillis : CONNECT_TIMEOUT_MS,
@@ -130,7 +136,12 @@ const getPool = (text) => {
 const safeQuery = async (text, params = [], retries = MAX_RETRIES) => {
   const targetPool = getPool(text);
   try {
-    return await targetPool.query(text, params);
+    console.log('[safeQuery] Executing query:', text.slice(0, 200));
+    console.log('[safeQuery] Params:', params);
+    const result = await targetPool.query(text, params);
+    console.log('[safeQuery] Query executed, rows returned:', result?.rows?.length ?? 'undefined');
+    console.log('[safeQuery] Result:', JSON.stringify(result, null, 2));
+    return result;
   } catch (err) {
     const isRetriable =
       RETRIABLE_CODES.has(err.code) ||
