@@ -7,6 +7,7 @@ import { usePortfolio } from '@/hooks/usePortfolio';
 import { useEmissions } from '@/hooks/useEmissions';
 import { useMRV } from '@/hooks/useMRV';
 import { Card, StatCard, Button } from '@/components/ui';
+import { apiFetch } from '@/services/api';
 
 export default function DashboardScreen() {
   const { user, isAuthenticated } = useAuth();
@@ -16,53 +17,134 @@ export default function DashboardScreen() {
   const router = useRouter();
 
   const [refreshing, setRefreshing] = useState(false);
+  const [esgData, setEsgData] = useState(null);
+  const [trades, setTrades] = useState([]);
+  const [brsrFiled, setBrsrFiled] = useState(false);
 
   const onRefresh = async () => {
     setRefreshing(true);
     await Promise.all([
       refetchPortfolio(),
+      fetchEsgData(),
+      fetchTrades(),
+      fetchBrsrStatus(),
     ]);
     setRefreshing(false);
   };
+
+  const fetchEsgData = async () => {
+    try {
+      const year = new Date().getFullYear();
+      const data = await apiFetch(`/api/brsr/esg-summary/${year}`);
+      setEsgData(data);
+      setBrsrFiled(data?.brsr?.filed || false);
+    } catch (error) {
+      console.error('Failed to fetch ESG data:', error);
+    }
+  };
+
+  const fetchTrades = async () => {
+    try {
+      const data = await apiFetch('/api/transactions/my?limit=10');
+      setTrades(data?.transactions || []);
+    } catch (error) {
+      console.error('Failed to fetch trades:', error);
+    }
+  };
+
+  const fetchBrsrStatus = async () => {
+    try {
+      const year = new Date().getFullYear();
+      const data = await apiFetch(`/api/brsr/summary?year=${year}`);
+      setBrsrFiled(data?.data !== null);
+    } catch (error) {
+      console.error('Failed to fetch BRSR status:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchEsgData();
+      fetchTrades();
+      fetchBrsrStatus();
+    }
+  }, [isAuthenticated]);
 
   if (!isAuthenticated) {
     return null;
   }
 
+  const heldCredits = portfolio?.holdings?.reduce((sum, h) => sum + (h.quantity || 0), 0) || 0;
+  const retiredCredits = esgData?.offsets?.retired_tco2e || 0;
+  const purchasedCredits = esgData?.offsets?.purchased_tco2e || 0;
+  const totalEmissions = esgData?.emissions?.gross_tco2e || emissionsSummary?.totalEmissions || 0;
+  const netEmissions = esgData?.net?.net_emissions_tco2e ?? (emissionsSummary?.netEmissions ?? 0);
+  const offsetRatio = esgData?.net?.offset_ratio_pct ?? 0;
+
   const stats = [
     {
-      title: 'Portfolio Value',
-      value: portfolio?.totalValue ? `₹${portfolio.totalValue.toLocaleString()}` : '₹0',
-      change: portfolio?.change24h ? `${portfolio.change24h >= 0 ? '+' : ''}${portfolio.change24h.toFixed(2)}%` : '0%',
-      icon: 'briefcase',
-      color: '#22c55e',
-    },
-    {
-      title: 'Credits Owned',
-      value: portfolio?.totalCredits?.toLocaleString() || '0',
+      title: 'Held Credits',
+      value: heldCredits.toLocaleString() + ' tCO₂e',
       change: '',
       icon: 'leaf',
       color: '#22c55e',
     },
     {
+      title: 'Retired Credits',
+      value: retiredCredits.toLocaleString() + ' tCO₂e',
+      change: '',
+      icon: 'checkmark-circle',
+      color: '#3b82f6',
+    },
+    {
       title: 'Total Emissions',
-      value: emissionsSummary?.totalEmissions ? `${emissionsSummary.totalEmissions.toFixed(2)} tCO₂e` : '0 tCO₂e',
-      change: emissionsSummary?.change24h ? `${emissionsSummary.change24h >= 0 ? '+' : ''}${emissionsSummary.change24h.toFixed(1)}%` : '0%',
+      value: totalEmissions.toFixed(2) + ' tCO₂e',
+      change: esgData?.emissions?.yoy_change_pct ? `${esgData.emissions.yoy_change_pct >= 0 ? '+' : ''}${esgData.emissions.yoy_change_pct.toFixed(1)}% YoY` : '',
       icon: 'cloud',
       color: '#f97316',
     },
     {
       title: 'Net Position',
-      value: emissionsSummary?.netEmissions !== undefined
-        ? `${emissionsSummary.netEmissions >= 0 ? '+' : ''}${emissionsSummary.netEmissions.toFixed(2)} tCO₂e`
-        : '0 tCO₂e',
-      change: '',
+      value: `${netEmissions >= 0 ? '+' : ''}${netEmissions.toFixed(2)} tCO₂e`,
+      change: `${offsetRatio.toFixed(1)}% offset`,
       icon: 'balance',
-      color: '#3b82f6',
+      color: netEmissions <= 0 ? '#22c55e' : '#f97316',
     },
   ];
 
   const recentActivity = emissionsActivities?.slice(0, 5) || [];
+
+  const actionItems = [];
+  if (!brsrFiled && totalEmissions > 0) {
+    actionItems.push({
+      id: 'brsr',
+      title: 'BRSR Not Filed',
+      description: 'File BRSR for current year to report emissions',
+      action: () => router.push('brsr'),
+      color: '#ef4444',
+      icon: 'alert-circle',
+    });
+  }
+  if (netEmissions > 0) {
+    actionItems.push({
+      id: 'offset',
+      title: 'Emissions Unoffset',
+      description: `${netEmissions.toFixed(2)} tCO₂e need offsetting`,
+      action: () => router.push('marketplace'),
+      color: '#f97316',
+      icon: 'shield',
+    });
+  }
+  if (plans?.some(p => p.state === 'draft')) {
+    actionItems.push({
+      id: 'mrv',
+      title: 'Draft MRV Plans',
+      description: 'Submit pending MRV plans for verification',
+      action: () => router.push('mrv'),
+      color: '#3b82f6',
+      icon: 'document-text',
+    });
+  }
 
   const handleQuickAction = (action: string) => {
     switch (action) {
@@ -100,6 +182,26 @@ export default function DashboardScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         contentContainerStyle={styles.scrollContent}>
+        {actionItems.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Action Required</Text>
+            <View style={styles.actionItems}>
+              {actionItems.map((item) => (
+                <TouchableOpacity key={item.id} style={styles.actionItem} onPress={item.action}>
+                  <View style={[styles.actionItemIcon, { backgroundColor: item.color }]}>
+                    <Icon name={item.icon} size={20} color="#ffffff" />
+                  </View>
+                  <View style={styles.actionItemContent}>
+                    <Text style={styles.actionItemTitle}>{item.title}</Text>
+                    <Text style={styles.actionItemDesc}>{item.description}</Text>
+                  </View>
+                  <Icon name="chevron-forward" size={20} color="#6b7280" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Overview</Text>
           <View style={styles.statsGrid}>
@@ -132,6 +234,44 @@ export default function DashboardScreen() {
             <Text style={styles.chartPlaceholder}>Emissions Chart - {emissionsActivities?.length || 0} activities</Text>
           </Card>
         </View>
+
+        {trades.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Recent Trades</Text>
+              <TouchableOpacity onPress={() => router.push('transactions')}>
+                <Text style={styles.viewAll}>View All</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.tradesList}>
+              {trades.slice(0, 5).map((trade) => (
+                <Card key={trade.id} style={styles.tradeCard}>
+                  <View style={styles.tradeRow}>
+                    <View style={styles.tradeInfo}>
+                      <Text style={styles.tradeType}>
+                        {trade.tx_type === 'BUY' ? 'Bought' : trade.tx_type === 'SELL' ? 'Sold' : trade.tx_type}
+                      </Text>
+                      <Text style={styles.tradeMeta}>
+                        {trade.project_name || 'Unknown Project'} • {new Date(trade.created_at).toLocaleDateString()}
+                      </Text>
+                    </View>
+                    <View style={styles.tradeValue}>
+                      <Text style={[
+                        styles.tradeAmount,
+                        { color: trade.tx_type === 'BUY' ? '#22c55e' : trade.tx_type === 'SELL' ? '#ef4444' : '#ffffff' }
+                      ]}>
+                        {trade.tx_type === 'BUY' ? '+' : trade.tx_type === 'SELL' ? '-' : ''}{trade.quantity?.toLocaleString() || '0'} tCO₂e
+                      </Text>
+                      <Text style={styles.tradePrice}>
+                        {trade.total_price_inr ? `₹${Number(trade.total_price_inr).toLocaleString()}` : ''}
+                      </Text>
+                    </View>
+                  </View>
+                </Card>
+              ))}
+            </View>
+          </View>
+        )}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -218,6 +358,11 @@ export default function DashboardScreen() {
               </Card>
             )}
           </View>
+        </View>
+
+        <View style={styles.footer}>
+          <View style={styles.statusDot} />
+          <Text style={styles.footerText}>Backend online</Text>
         </View>
       </ScrollView>
     </View>
@@ -307,6 +452,39 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     fontSize: 14,
   },
+  actionItems: {
+    gap: 8,
+  },
+  actionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#111812',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#1f2917',
+    gap: 12,
+  },
+  actionItemIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionItemContent: {
+    flex: 1,
+  },
+  actionItemTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#ffffff',
+  },
+  actionItemDesc: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginTop: 2,
+  },
   quickActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -382,6 +560,42 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
+  tradesList: {
+    gap: 8,
+  },
+  tradeCard: {
+    padding: 16,
+  },
+  tradeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  tradeInfo: {
+    flex: 1,
+  },
+  tradeType: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#ffffff',
+    marginBottom: 2,
+  },
+  tradeMeta: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  tradeValue: {
+    alignItems: 'flex-end',
+  },
+  tradeAmount: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  tradePrice: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 2,
+  },
   activityList: {
     gap: 8,
   },
@@ -422,6 +636,27 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 3,
     marginTop: 4,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#1f2917',
+    marginHorizontal: 16,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#22c55e',
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#6b7280',
   },
 });
 

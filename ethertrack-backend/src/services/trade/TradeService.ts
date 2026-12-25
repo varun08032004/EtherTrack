@@ -59,7 +59,7 @@ export class TradeService {
       paramIndex += 2;
     }
 
-    queryParams.push(limit + 1);
+    queryParams.push((limit + 1) as any);
 
     const { rows } = await query(
       `SELECT t.*, l.price_per_unit, ca.project_name, ca.standard, ca.project_type

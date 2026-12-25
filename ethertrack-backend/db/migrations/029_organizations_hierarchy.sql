@@ -5,7 +5,7 @@
 BEGIN;
 
 -- Consolidation Approaches (GHGP-defined)
-CREATE TABLE consolidation_approaches (
+CREATE TABLE IF NOT EXISTS consolidation_approaches (
     approach_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     code            VARCHAR(50) UNIQUE NOT NULL,  -- 'equity_share', 'financial_control', 'operational_control'
     name            VARCHAR(100) NOT NULL,
@@ -20,10 +20,11 @@ CREATE TABLE consolidation_approaches (
 INSERT INTO consolidation_approaches (code, name, description, ghgp_reference) VALUES
 ('equity_share', 'Equity Share', 'Consolidate emissions based on equity ownership percentage', 'GHG Protocol Corporate Standard, Chapter 3'),
 ('financial_control', 'Financial Control', 'Consolidate emissions from operations over which the organization has financial control', 'GHG Protocol Corporate Standard, Chapter 3'),
-('operational_control', 'Operational Control', 'Consolidate emissions from operations over which the organization has operational control', 'GHG Protocol Corporate Standard, Chapter 3');
+('operational_control', 'Operational Control', 'Consolidate emissions from operations over which the organization has operational control', 'GHG Protocol Corporate Standard, Chapter 3')
+ON CONFLICT (code) DO NOTHING;
 
 -- Organizations (root entities - parent companies, groups)
-CREATE TABLE organizations (
+CREATE TABLE IF NOT EXISTS organizations (
     org_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     parent_org_id       UUID REFERENCES organizations(org_id),  -- For holding company structures
     name                VARCHAR(300) NOT NULL,
@@ -38,9 +39,7 @@ CREATE TABLE organizations (
     website             VARCHAR(200),
     industry_sector     VARCHAR(100),
     industry_subsector  VARCHAR(100),
-    consolidation_approach_id UUID REFERENCES consolidation_approaches(approach_id) DEFAULT (
-        SELECT approach_id FROM consolidation_approaches WHERE code = 'operational_control'
-    ),
+    consolidation_approach_id UUID REFERENCES consolidation_approaches(approach_id),
     -- GHGP base year for the organization
     base_year           INTEGER,
     base_year_recalculation_policy JSONB,  -- Triggers, thresholds, methodology
@@ -58,7 +57,7 @@ CREATE TABLE organizations (
 );
 
 -- Business Units / Subsidiaries / Divisions
-CREATE TABLE business_units (
+CREATE TABLE IF NOT EXISTS business_units (
     bu_id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id              UUID NOT NULL REFERENCES organizations(org_id),
     parent_bu_id        UUID REFERENCES business_units(bu_id),  -- Nested BUs
@@ -84,7 +83,7 @@ CREATE TABLE business_units (
 );
 
 -- Organization Members (linking users to orgs/BUs with roles)
-CREATE TABLE organization_members (
+CREATE TABLE IF NOT EXISTS organization_members (
     member_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id              UUID NOT NULL REFERENCES organizations(org_id),
     bu_id               UUID REFERENCES business_units(bu_id),
@@ -105,7 +104,7 @@ CREATE TABLE organization_members (
 );
 
 -- Organization Hierarchy Closure Table (for efficient ancestor/descendant queries)
-CREATE TABLE organization_hierarchy (
+CREATE TABLE IF NOT EXISTS organization_hierarchy (
     org_id              UUID NOT NULL REFERENCES organizations(org_id),
     ancestor_org_id     UUID NOT NULL REFERENCES organizations(org_id),
     depth               INTEGER NOT NULL,  -- 0 = self, 1 = parent, 2 = grandparent, etc.
@@ -113,7 +112,7 @@ CREATE TABLE organization_hierarchy (
 );
 
 -- Business Unit Hierarchy Closure Table
-CREATE TABLE business_unit_hierarchy (
+CREATE TABLE IF NOT EXISTS business_unit_hierarchy (
     bu_id               UUID NOT NULL REFERENCES business_units(bu_id),
     ancestor_bu_id      UUID NOT NULL REFERENCES business_units(bu_id),
     depth               INTEGER NOT NULL,
@@ -121,18 +120,18 @@ CREATE TABLE business_unit_hierarchy (
 );
 
 -- Indexes
-CREATE INDEX idx_organizations_parent ON organizations(parent_org_id);
-CREATE INDEX idx_organizations_active ON organizations(is_active) WHERE is_active = TRUE;
-CREATE INDEX idx_business_units_org ON business_units(org_id);
-CREATE INDEX idx_business_units_parent ON business_units(parent_bu_id);
-CREATE INDEX idx_business_units_active ON business_units(is_active) WHERE is_active = TRUE;
-CREATE INDEX idx_org_members_org ON organization_members(org_id);
-CREATE INDEX idx_org_members_bu ON organization_members(bu_id);
-CREATE INDEX idx_org_members_user ON organization_members(user_id);
-CREATE INDEX idx_org_hierarchy_org ON organization_hierarchy(org_id);
-CREATE INDEX idx_org_hierarchy_ancestor ON organization_hierarchy(ancestor_org_id);
-CREATE INDEX idx_bu_hierarchy_bu ON business_unit_hierarchy(bu_id);
-CREATE INDEX idx_bu_hierarchy_ancestor ON business_unit_hierarchy(ancestor_bu_id);
+CREATE INDEX IF NOT EXISTS idx_organizations_parent ON organizations(parent_org_id);
+CREATE INDEX IF NOT EXISTS idx_organizations_active ON organizations(is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_business_units_org ON business_units(org_id);
+CREATE INDEX IF NOT EXISTS idx_business_units_parent ON business_units(parent_bu_id);
+CREATE INDEX IF NOT EXISTS idx_business_units_active ON business_units(is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_org_members_org ON organization_members(org_id);
+CREATE INDEX IF NOT EXISTS idx_org_members_bu ON organization_members(bu_id);
+CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_org_hierarchy_org ON organization_hierarchy(org_id);
+CREATE INDEX IF NOT EXISTS idx_org_hierarchy_ancestor ON organization_hierarchy(ancestor_org_id);
+CREATE INDEX IF NOT EXISTS idx_bu_hierarchy_bu ON business_unit_hierarchy(bu_id);
+CREATE INDEX IF NOT EXISTS idx_bu_hierarchy_ancestor ON business_unit_hierarchy(ancestor_bu_id);
 
 -- Triggers for updated_at
 CREATE OR REPLACE FUNCTION update_organizations_updated_at()
@@ -140,6 +139,7 @@ RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_organizations_updated_at ON organizations;
 CREATE TRIGGER trg_organizations_updated_at
 BEFORE UPDATE ON organizations
 FOR EACH ROW EXECUTE FUNCTION update_organizations_updated_at();
@@ -149,6 +149,7 @@ RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_business_units_updated_at ON business_units;
 CREATE TRIGGER trg_business_units_updated_at
 BEFORE UPDATE ON business_units
 FOR EACH ROW EXECUTE FUNCTION update_business_units_updated_at();
@@ -158,6 +159,7 @@ RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_org_members_updated_at ON organization_members;
 CREATE TRIGGER trg_org_members_updated_at
 BEFORE UPDATE ON organization_members
 FOR EACH ROW EXECUTE FUNCTION update_org_members_updated_at();
@@ -192,6 +194,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_maintain_org_hierarchy ON organizations;
 CREATE TRIGGER trg_maintain_org_hierarchy
 AFTER INSERT OR UPDATE OR DELETE ON organizations
 FOR EACH ROW EXECUTE FUNCTION maintain_org_hierarchy();
@@ -222,6 +225,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_maintain_bu_hierarchy ON business_units;
 CREATE TRIGGER trg_maintain_bu_hierarchy
 AFTER INSERT OR UPDATE OR DELETE ON business_units
 FOR EACH ROW EXECUTE FUNCTION maintain_bu_hierarchy();

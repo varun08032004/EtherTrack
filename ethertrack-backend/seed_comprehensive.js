@@ -34,15 +34,15 @@ async function seed() {
       orgId,
       year,
       JSON.stringify({
-        p1: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 14001'], commitments: 'Net zero by 2050', performance: 'On track' },
-        p2: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 14001'], commitments: 'Reduce waste', performance: 'On track' },
-        p3: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 45001'], commitments: 'Zero accidents', performance: 'On track' },
-        p4: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 26000'], commitments: 'Stakeholder engagement', performance: 'On track' },
-        p5: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['UN Guiding Principles'], commitments: 'Human rights', performance: 'On track' },
-        p6: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 14001'], commitments: 'Net zero', performance: 'On track' },
-        p7: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 14001'], commitments: 'Policy advocacy', performance: 'On track' },
-        p8: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 26000'], commitments: 'Inclusive growth', performance: 'On track' },
-        p9: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'https://testcorp.com/policy', standards: ['ISO 27001'], commitments: 'Data privacy', performance: 'On track' }
+        p1: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 14001'], commitments: 'Net zero by 2050', performance: 'On track' },
+        p2: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 14001'], commitments: 'Reduce waste', performance: 'On track' },
+        p3: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 45001'], commitments: 'Zero accidents', performance: 'On track' },
+        p4: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 26000'], commitments: 'Stakeholder engagement', performance: 'On track' },
+        p5: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['UN Guiding Principles'], commitments: 'Human rights', performance: 'On track' },
+        p6: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 14001'], commitments: 'Net zero', performance: 'On track' },
+        p7: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 14001'], commitments: 'Policy advocacy', performance: 'On track' },
+        p8: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 26000'], commitments: 'Inclusive growth', performance: 'On track' },
+        p9: { hasPolicy: true, boardApproved: true, hasPolicy: true, extendsToValueChain: true, weblink: 'POLICY NOT PUBLICLY AVAILABLE', standards: ['ISO 27001'], commitments: 'Data privacy', performance: 'On track' }
       }),
       JSON.stringify({
         p1: { reason: 'not_material' },

@@ -12,12 +12,29 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "ignoreDeprecations": "6.0",
-    "types": ["jest", "node"],
-    "noEmit": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": false
+    "types": ["node", "jest"],
+    "baseUrl": ".",
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "../../routes/subscription*": ["__mocks__/subscription"],
+      "../../services/pricing*": ["__mocks__/pricing"]
+    }
   },
-  "include": ["src/tests/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "include": [
+    "src/services/marketplace/**/*",
+    "src/services/settlement/**/*",
+    "src/services/listing/**/*",
+    "src/services/trade/**/*",
+    "src/services/inventory/**/*",
+    "src/services/cacheStrategy*",
+    "src/services/creditLedger*",
+    "src/services/certificates*",
+    "src/services/email*",
+    "src/db/**/*",
+    "src/middleware/**/*",
+    "src/routes/**/*",
+    "e2e/**/*",
+    "__mocks__/**/*"
+  ],
+  "exclude": ["node_modules", "dist", "src/lib", "src/services/analytics", "src/services/compliance", "src/services/emissions", "src/services/ingestion"]
 }

@@ -20,10 +20,9 @@ import { usePortfolio }          from '../../context/PortfolioContext';
 
 import { DashboardErrorBoundary }   from './DashboardErrorBoundary';
 import { SessionExpiredModal,
-         KYCSuccessBanner,
-         KYCExpiryWarning,
-         PageSkeleton,
-         Clock }                    from './DashboardPrimitives';
+          KYCExpiryWarning,
+          PageSkeleton,
+          Clock }                    from './DashboardPrimitives';
 import {
   PortfolioValueCard, INRWalletCard, ETHWalletCard, PlatformTradesCard,
   MarketCard, QuickActionsCard, EmissionOffsetCard,
@@ -166,7 +165,6 @@ function DashboardInner() {
             </div>
           )}
           {isKYC && kycExpiresAt && <KYCExpiryWarning expiresAt={kycExpiresAt} onNavigate={navigate} />}
-          {isKYC && <KYCSuccessBanner kycCompleted={isKYC} />}
 
           {/* Main grid */}
           {!isPageReady ? <PageSkeleton /> : (

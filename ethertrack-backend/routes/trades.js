@@ -14,6 +14,8 @@ const Razorpay    = require('razorpay');
 const crypto      = require('crypto');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { safeQuery: query, withTransaction } = require('../db/pool');
+const { SettlementEngine } = require('../src/services/settlement/SettlementEngine');
+const { PaymentService } = require('../src/services/payment/PaymentService');
 const { authenticate, requireKYC }          = require('../middleware/auth');
 const { createNotification }                = require('./notifications');
 const chainLogger                           = require('../services/chainLogger');
@@ -22,12 +24,13 @@ const { pdfQueue } = require('../services/pdfQueue');
 const { sendCreditsSoldEmail } = require('../services/email');
 const { issueOwnershipCertificate } = require('../services/certificates');
 const { generateIdempotencyLockKey, acquireAdvisoryLockInt } = require('../lib/advisoryLock');
-const { SettlementEngine } = require('../src/services/settlement/SettlementEngine');
 const { TradeService } = require('../src/services/trade/TradeService');
 const { ListingService } = require('../src/services/listing/ListingService');
+const { getEffectiveBuyerFeeBps, getEffectiveSellerFeeBps } = require('../services/pricing');
 
 const settlementEngine = new SettlementEngine();
 const tradeService = new TradeService(settlementEngine, new ListingService());
+const paymentService = new PaymentService();
 
 const logger = require('../services/logger');
 
@@ -67,7 +70,6 @@ const withRazorpay = (fn) => razorpayBreaker.execute(async () => {
   return fn(rzp);
 });
 
-const PLATFORM_FEE_BPS  = 100;
 const GST_RATE          = 0.18;
 const COMPANY_USER_ID   = process.env.COMPANY_USER_ID;
 const MAX_SLIPPAGE      = 0.01;
@@ -109,15 +111,43 @@ const getLiveETHRate = async () => {
   return _cachedRate;
 };
 
-function calcFees(subtotalINR) {
-  const buyerFeeINR    = parseFloat((subtotalINR * PLATFORM_FEE_BPS / 2 / 10000).toFixed(2));
-  const sellerFeeINR   = parseFloat((subtotalINR * PLATFORM_FEE_BPS / 2 / 10000).toFixed(2));
+// Dynamic fee calculation based on user subscription plans
+// Platform fee: 0.75% from buyer + 0.75% from seller = 1.5% total
+// GST: 18% on buyer's fee (0.75% * 18% = 0.135%) + 18% on seller's fee (0.75% * 18% = 0.135%)
+async function calcFees(subtotalINR, buyerId, sellerId) {
+  const { rows: users } = await query(
+    `SELECT id, subscription_plan FROM users WHERE id IN ($1, $2)`,
+    [buyerId, sellerId]
+  );
+  const buyerPlan = users.find(u => u.id === buyerId)?.subscription_plan || 'starter';
+  const sellerPlan = users.find(u => u.id === sellerId)?.subscription_plan || 'starter';
+  
+  const [buyerFeePct, sellerFeePct] = await Promise.all([
+    getEffectiveBuyerFeePercent(buyerPlan, 'annual', require('./subscription').PLAN_CONFIG).catch(() => 0.0075), // 0.75% = 0.0075
+    getEffectiveSellerFeePercent(sellerPlan, 'annual', require('./subscription').PLAN_CONFIG).catch(() => 0.0075)  // 0.75% = 0.0075
+  ]);
+  
+  console.log('[calcFees]', { subtotalINR, buyerPlan, sellerPlan, buyerFeePct, sellerFeePct });
+  
+  // Platform fees (strictly using percentages with 5 decimals)
+  const buyerFeePctExact = parseFloat(buyerFeePct.toFixed(5));
+  const sellerFeePctExact = parseFloat(sellerFeePct.toFixed(5));
+  const GST_RATE_EXACT = 0.18; // 18% = 0.18
+  
+  const buyerFeeINR    = parseFloat((subtotalINR * buyerFeePctExact).toFixed(2));
+  const sellerFeeINR   = parseFloat((subtotalINR * sellerFeePctExact).toFixed(2));
+  
+  // GST on each party's fee separately (18% on each party's platform fee)
+  const buyerGstINR    = parseFloat((buyerFeeINR * 0.18).toFixed(2));
+  const sellerGstINR   = parseFloat((sellerFeeINR * 0.18).toFixed(2));
+  
   const totalFeeINR    = parseFloat((buyerFeeINR + sellerFeeINR).toFixed(2));
-  const gstINR         = parseFloat((totalFeeINR * GST_RATE).toFixed(2));
-  const buyerPaysINR   = parseFloat((subtotalINR + buyerFeeINR + gstINR / 2).toFixed(2));
-  const sellerGetsINR  = parseFloat((subtotalINR - sellerFeeINR - gstINR / 2).toFixed(2));
-  const platformNetINR = parseFloat((totalFeeINR - gstINR).toFixed(2));
-  return { buyerFeeINR, sellerFeeINR, totalFeeINR, gstINR, buyerPaysINR, sellerGetsINR, platformNetINR };
+  const totalGstINR    = parseFloat((buyerGstINR + sellerGstINR).toFixed(2));
+  const buyerPaysINR   = parseFloat((subtotalINR + buyerFeeINR + buyerGstINR).toFixed(2));
+  const sellerGetsINR  = parseFloat((subtotalINR - sellerFeeINR - sellerGstINR).toFixed(2));
+  const platformNetINR = parseFloat((totalFeeINR - (buyerGstINR + sellerGstINR)).toFixed(2));
+  
+  return { buyerFeeINR, sellerFeeINR, totalFeeINR, gstINR: totalGstINR, buyerPaysINR, sellerGetsINR, platformNetINR };
 }
 
 async function checkIdempotency(userId, key, client) {
@@ -137,7 +167,8 @@ async function fireTradeInvoice({ tradeId, buyerId, projectName, standard, regis
       `SELECT full_name, email FROM users WHERE id = $1`, [buyerId]
     );
     const user = userRows[0] || {};
-    await pdfQueue.generateTradeInvoice({
+    const { generateTradeInvoice } = require('../services/invoice');
+    await generateTradeInvoice({
       tradeId,
       buyerName:   user.full_name || '',
       buyerEmail:  user.email     || '',
@@ -162,7 +193,8 @@ async function fireTradeBill({ tradeId, buyerId, projectName, standard, registry
       `SELECT full_name, email FROM users WHERE id = $1`, [buyerId]
     );
     const user = userRows[0] || {};
-    await pdfQueue.generateTradeBill({
+    const { generateTradeBill } = require('../services/invoice');
+    await generateTradeBill({
       tradeId,
       buyerName:   user.full_name || '',
       buyerEmail:  user.email     || '',
@@ -217,9 +249,8 @@ router.post('/checkout-order', authenticate, requireKYC, tradeLimiter, async (re
 
   try {
     const { rows: batches } = await query(
-      `SELECT cb.*, u.id AS seller_id, u.wallet_address AS seller_wallet,
-              u.razorpay_contact_id, u.razorpay_fund_account_id
-       FROM carbon_batches cb JOIN users u ON u.id = cb.user_id
+      `SELECT cb.*, u.id AS seller_id, u.wallet_address AS seller_wallet
+       FROM carbon_batches cb JOIN users u ON u.id = cb.developer_id
        WHERE cb.id = $1`, [batchId]
     );
     if (!batches.length) return res.status(404).json({ error: 'Batch not found' });
@@ -230,48 +261,95 @@ router.post('/checkout-order', authenticate, requireKYC, tradeLimiter, async (re
     if (batch.available_credits < qty)
       return res.status(400).json({ error: `Only ${batch.available_credits} credits available` });
 
-    const subtotalINR = parseFloat((pricePerCredit * qty).toFixed(2));
-    const fees        = calcFees(subtotalINR);
+    // Generate quote via SettlementEngine for proper fee calculation
+    const quote = await settlementEngine.generateQuote(listingId, qty, req.user.id, 'razorpay');
+
+    // Store quote in session/DB for verification step
+    const quoteId = quote.quoteId;
+    await query(
+      `INSERT INTO trade_quotes (quote_id, listing_id, buyer_id, quantity, execution_price, currency,
+           buyer_gross, buyer_fee, buyer_tax, buyer_total_debit,
+           seller_gross, seller_fee, seller_tax, seller_net_credit,
+           platform_revenue, platform_tax_liability, expires_at, idempotency_key, payment_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+       ON CONFLICT (quote_id) DO UPDATE SET
+         quantity = EXCLUDED.quantity,
+         execution_price = EXCLUDED.execution_price,
+         buyer_gross = EXCLUDED.buyer_gross,
+         buyer_fee = EXCLUDED.buyer_fee,
+         buyer_tax = EXCLUDED.buyer_tax,
+         buyer_total_debit = EXCLUDED.buyer_total_debit,
+         seller_gross = EXCLUDED.seller_gross,
+         seller_fee = EXCLUDED.seller_fee,
+         seller_tax = EXCLUDED.seller_tax,
+         seller_net_credit = EXCLUDED.seller_net_credit,
+         platform_revenue = EXCLUDED.platform_revenue,
+         platform_tax_liability = EXCLUDED.platform_tax_liability,
+         expires_at = EXCLUDED.expires_at,
+         updated_at = NOW()`,
+      [
+        quote.quoteId, quote.listingId, req.user.id, quote.quantity, quote.executionPrice, quote.currency,
+        quote.buyerGross, quote.buyerFee, quote.buyerTax, quote.buyerTotalDebit,
+        quote.sellerGross, quote.sellerFee, quote.sellerTax, quote.sellerNetCredit,
+        quote.platformRevenue, quote.platformTaxLiability, quote.expiresAt, quote.idempotencyKey, 'razorpay'
+      ]
+    ).catch(() => {
+      // Table might not exist yet, continue without storing quote
+    });
+
+    // Create Razorpay order with explicit auto-capture via PaymentService
+    const { rows: sellerRows } = await query(
+      `SELECT u.razorpay_fund_account_id
+       FROM users u WHERE u.id = $1`, [batch.seller_id]
+    );
+    const sellerFundAccount = sellerRows[0]?.razorpay_fund_account_id;
 
     const transfers = [];
-    if (batch.razorpay_fund_account_id) {
+    if (sellerFundAccount) {
       transfers.push({
-        account:  batch.razorpay_fund_account_id,
-        amount:   Math.round(fees.sellerGetsINR * 100),
+        account:  sellerFundAccount,
+        amount:   Math.round(quote.sellerNetCredit * 100),
         currency: 'INR',
         notes: { trade_batch_id: batchId, project_name: batch.project_name, quantity: String(qty) },
         on_hold: 0,
       });
     }
 
-    const order = await withRazorpay((rzp) => rzp.orders.create({
-      amount:   Math.round(fees.buyerPaysINR * 100),
-      currency: 'INR',
+    const paymentId = quote.idempotencyKey; // Use idempotency key as payment ID
+    const orderResult = await paymentService.createRazorpayOrder({
+      paymentId,
+      amount:   Math.round(quote.buyerTotalDebit * 100),
+      buyerId: req.user.id,
+      sellerId: batch.seller_id,
       transfers,
+      paymentCapture: true, // Explicit auto-capture
       notes: {
         buyer_id: String(req.user.id), seller_id: String(batch.seller_id),
         batch_id: String(batchId), quantity: String(qty),
         price_per_credit: String(pricePerCredit), payment_mode: 'direct_razorpay',
+        quote_id: quoteId,
       },
-    }));
+    });
 
     await query(
       `INSERT INTO razorpay_checkout_orders
          (razorpay_order_id, buyer_id, seller_id, batch_id, listing_id,
-          quantity, price_per_credit_inr, subtotal_inr,
-          buyer_pays_inr, seller_gets_inr, total_fee_inr, gst_inr,
-          status, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending',NOW())`,
-      [order.id, req.user.id, batch.seller_id, batchId, listingId || null,
-       qty, pricePerCredit, subtotalINR,
-       fees.buyerPaysINR, fees.sellerGetsINR, fees.totalFeeINR, fees.gstINR]
+           quantity, price_per_credit_inr, subtotal_inr,
+           buyer_pays_inr, seller_gets_inr, total_fee_inr, gst_inr,
+           status, created_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending',NOW())`,
+      [orderResult.orderId, req.user.id, batch.seller_id, batchId, listingId || null,
+       qty, pricePerCredit, quote.buyerGross,
+       quote.buyerTotalDebit, quote.sellerNetCredit, quote.platformRevenue, quote.platformTaxLiability]
     );
 
     return res.json({
-      orderId: order.id, amount: order.amount, currency: order.currency,
+      orderId: orderResult.orderId, amount: orderResult.amount, currency: orderResult.currency,
       keyId: process.env.RAZORPAY_KEY_ID,
-      buyerPaysINR: fees.buyerPaysINR, sellerGetsINR: fees.sellerGetsINR,
-      totalFeeINR: fees.totalFeeINR, gstINR: fees.gstINR,
+      buyerPaysINR: quote.buyerTotalDebit, sellerGetsINR: quote.sellerNetCredit,
+      totalFeeINR: quote.platformRevenue, gstINR: quote.platformTaxLiability,
+      quoteId: quote.quoteId,
+      idempotencyKey: quote.idempotencyKey,
     });
   } catch (e) {
     req.log.error('[trades/checkout-order]', e.message);
@@ -280,17 +358,10 @@ router.post('/checkout-order', authenticate, requireKYC, tradeLimiter, async (re
 });
 
 router.post('/checkout-verify', authenticate, requireKYC, tradeLimiter, async (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, idempotencyKey } = req.body;
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, idempotencyKey, quoteId } = req.body;
 
   if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature)
     return res.status(400).json({ error: 'razorpay_order_id, razorpay_payment_id, razorpay_signature required' });
-
-  const expectedSig = crypto
-    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-    .digest('hex');
-  if (expectedSig !== razorpay_signature)
-    return res.status(400).json({ error: 'Invalid payment signature' });
 
   const { rows: orders } = await query(
     `SELECT * FROM razorpay_checkout_orders WHERE razorpay_order_id = $1 AND buyer_id = $2`,
@@ -298,233 +369,73 @@ router.post('/checkout-verify', authenticate, requireKYC, tradeLimiter, async (r
   );
   if (!orders.length) return res.status(404).json({ error: 'Order not found' });
   const order = orders[0];
-  if (order.status === 'completed')
+  if (order.status === 'verified' || order.status === 'completed')
     return res.json({ success: true, tradeId: order.trade_id, idempotent: true });
+
+  // Idempotency check on checkout order itself (prevents duplicate trade creation)
+  if (order.trade_id) {
+    return res.json({ success: true, tradeId: order.trade_id, idempotent: true });
+  }
+
+  // Load quote if provided
+  let quote = null;
+  if (quoteId) {
+    const { rows: quotes } = await query(
+      `SELECT * FROM trade_quotes WHERE quote_id = $1 AND buyer_id = $2 AND expires_at > NOW()`,
+      [quoteId, req.user.id]
+    );
+    if (quotes.length) quote = quotes[0];
+  }
 
   const existing = await checkIdempotency(req.user.id, idempotencyKey);
   if (existing) return res.json({ success: true, tradeId: existing.id, idempotent: true });
 
-  // Use advisory lock to prevent concurrent trades on the same batch
-  const batchLockKey = parseInt(order.batch_id.replace(/-/g, ''), 16) % 2147483647;
-  await query(`SELECT pg_advisory_xact_lock($1)`, [batchLockKey]);
+  try {
+    // Verify payment with Razorpay (signature + actual payment status)
+    const verification = await paymentService.verifyRazorpayPayment(
+      order.id, // paymentId is the checkout order id
+      razorpay_payment_id,
+      razorpay_signature
+    );
 
-  await withTransaction(async (client) => {
-      // Lock the batch row FIRST -- eliminates race window
-      const { rows: batchLocked } = await client.query(
-        `SELECT cb.*, u.id AS seller_id, u.wallet_address AS seller_wallet,
-                u.email AS seller_email, u.full_name AS seller_name
-         FROM carbon_batches cb JOIN users u ON u.id = cb.user_id
-         WHERE cb.id = $1 FOR UPDATE`, [order.batch_id]
-      );
-      if (!batchLocked.length) throw Object.assign(new Error('Batch not found'), { statusCode: 404 });
-      const batch    = batchLocked[0];
-      const sellerId = batch.seller_id;
+    if (!verification.verified) {
+      // Payment not successful (failed, pending, etc.)
+      return res.status(400).json({ 
+        error: 'Payment not successful', 
+        razorpayStatus: verification.razorpayStatus 
+      });
+    }
 
-      const { rows: bl } = await client.query(
-        `SELECT available_credits, listed_quantity FROM carbon_batches WHERE id = $1 FOR UPDATE`, [order.batch_id]
-      );
-      if (!bl.length || bl[0].available_credits < qty)
-        throw Object.assign(new Error(`Only ${bl[0]?.available_credits || 0} credits available`), { statusCode: 400 });
+    // Create trade via TradeService (state = CREATED initially)
+    const trade = await tradeService.createTrade(quote, req.user.id, {
+      razorpayOrderId: razorpay_order_id,
+    });
 
-      const { rows: tr } = await client.query(
-        `INSERT INTO trades (
-          buyer_id, seller_id, buyer_wallet, seller_wallet,
-          batch_id, token_id, listing_id_onchain, quantity,
-          price_per_credit_inr, subtotal_inr,
-          buyer_fee_inr, seller_fee_inr, total_fee_inr, gst_inr,
-          buyer_pays_inr, seller_receives_inr, platform_net_inr,
-          price_per_credit_eth, total_eth, eth_inr_rate, fee_eth,
-          payment_mode, status, razorpay_payment_id, razorpay_order_id,
-          buyer_inr_deducted, seller_inr_credited,
-          inr_settlement_at, completed_at, idempotency_key, chain_status
-        ) VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
-          $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
-          'direct_razorpay','completed',$22,$23,
-          true, true, NOW(), NOW(), $24, 'pending'
-        ) RETURNING id`,
-        [
-          req.user.id, sellerId, req.user.wallet_address || null, batch.seller_wallet,
-          order.batch_id, batch.token_id, order.listing_id || null, qty,
-          pricePerCredit, subtotal,
-          fees.buyerFeeINR, fees.sellerFeeINR, fees.totalFeeINR, fees.gstINR,
-          fees.buyerPaysINR, fees.sellerGetsINR, fees.platformNetINR,
-          pricePerCredit / ethRate, subtotal / ethRate, ethRate, fees.totalFeeINR / ethRate,
-          razorpay_payment_id, razorpay_order_id,
-          idempotencyKey || null,
-        ]
-      );
-      tradeId = tr[0].id;
+    // Transition trade to VALIDATED state (payment verified, awaiting fund reservation)
+    await settlementEngine.transitionToValidated(trade.tradeId);
 
-      if (COMPANY_USER_ID) {
-        await client.query(
-          `UPDATE users SET inr_balance = inr_balance + $1, updated_at = NOW() WHERE id = $2`,
-          [fees.totalFeeINR, COMPANY_USER_ID]
-        );
-        await client.query(
-          `INSERT INTO wallet_transactions (user_id, type, method, amount, status, notes, trade_id, trade_type)
-           VALUES ($1,'credit','inr',$2,'success',$3,$4,'platform_fee')`,
-          [COMPANY_USER_ID, fees.totalFeeINR, `Razorpay checkout fee: trade ${tradeId}`, tradeId]
-        );
-      }
-
-      const cgstInr2 = fees.gstINR / 2;
-      const sgstInr2 = fees.gstINR / 2;
-
-      await client.query(
-        `INSERT INTO platform_fees
-           (trade_id, buyer_fee_inr, seller_fee_inr, total_fee_inr, gst_inr,
-            platform_net_inr, fee_eth, eth_rate, payment_mode, status, razorpay_payment_id,
-            gst_type, cgst_inr, sgst_inr, igst_inr)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'direct_razorpay','collected',$9,'cgst_sgst',$10,$11,0)
-         ON CONFLICT DO NOTHING`,
-        [tradeId, fees.buyerFeeINR, fees.sellerFeeINR, fees.totalFeeINR, fees.gstINR,
-         fees.platformNetINR, fees.totalFeeINR / ethRate, ethRate, razorpay_payment_id,
-         cgstInr2, sgstInr2]
-      ).catch(() => {});
-
-      await client.query(
-        `UPDATE carbon_batches
-         SET available_credits = GREATEST(0, available_credits - $1),
-             listed_quantity   = GREATEST(0, listed_quantity - $1),
-             last_traded_price_inr = $2, updated_at = NOW()
-         WHERE id = $3`,
-        [qty, pricePerCredit, order.batch_id]
-      );
-
+    // Update checkout order with trade ID and verified status (atomic with trade creation)
+    await withTransaction(async (client) => {
       await client.query(
         `UPDATE razorpay_checkout_orders
-         SET status = 'completed', trade_id = $1, razorpay_payment_id = $2, completed_at = NOW()
+         SET status = 'verified', trade_id = $1, razorpay_payment_id = $2, verified_at = NOW()
          WHERE razorpay_order_id = $3`,
-        [tradeId, razorpay_payment_id, razorpay_order_id]
-      );
-
-      await client.query(
-        `INSERT INTO registry_transactions
-           (type, token_id, batch_id, trade_id, from_user_id, to_user_id,
-            amount, price_inr, fee_inr, total_price_inr, payment_mode, project_name, standard)
-         VALUES ('TRADE',$1,$2,$3,$4,$5,$6,$7,$8,$9,'direct_razorpay',$10,$11)`,
-        [batch.token_id, order.batch_id, tradeId, sellerId, req.user.id,
-         qty, pricePerCredit, fees.totalFeeINR, subtotal, batch.project_name, batch.standard]
+        [trade.tradeId, razorpay_payment_id, razorpay_order_id]
       );
     });
 
-    let chainTxHash = null, chainBlockNumber = null, custodyModel = 'wallet';
-    try {
-      if (req.user.wallet_address) {
-        const { settleINRTradeOnChain } = require('../services/minter');
-        const result = await settleINRTradeOnChain({
-          listingIdOnchain : order.listing_id,
-          buyerWallet      : req.user.wallet_address,
-          amount           : qty,
-          priceINRPaise    : Math.round(pricePerCredit * 100),
-          dbTradeId        : tradeId,
-          payMode          : 'razorpay',
-          timestamp        : Math.floor(Date.now() / 1000),
-        });
-
-        await query(
-          `UPDATE trades SET chain_status = 'confirmed', chain_tx_hash = $1, chain_block = $2 WHERE id = $3`,
-          [result.txHash, result.blockNumber, tradeId]
-        );
-        chainTxHash = result.txHash; chainBlockNumber = result.blockNumber; custodyModel = 'wallet';
-        req.log.info(`[checkout-verify] Trade ${tradeId} settled on-chain (wallet) -- TX: ${result.txHash}`);
-      } else {
-        const { logOwnershipChangeOnChain } = require('../services/creditLedger');
-        const result = await logOwnershipChangeOnChain({
-          userId      : req.user.id,
-          tokenId     : batch.token_id,
-          amountDelta : qty,
-          actionType  : 'BUY',
-          refTable    : 'trades',
-          refId       : tradeId,
-          note        : `Purchase -- ${batch.project_name}`,
-        });
-
-        await query(
-          `UPDATE trades SET chain_status = 'confirmed', chain_tx_hash = $1, chain_block = $2 WHERE id = $3`,
-          [result.txHash, result.blockNumber, tradeId]
-        );
-        chainTxHash = result.txHash; chainBlockNumber = result.blockNumber; custodyModel = 'pooled';
-req.log.info(`[checkout-verify] Trade ${tradeId} logged on-chain (ledger, no wallet) -- TX: ${result.txHash}`);
-      }
-    } catch (chainErr) {
-      await query(
-        `UPDATE trades SET chain_status = 'failed' WHERE id = $1`,
-        [tradeId]
-      ).catch(() => {});
-      await query(
-        `INSERT INTO admin_audit_log (admin_id, action, target_user_id, details)
-         VALUES ($1,$2,$3,$4)`,
-        [req.user.id, 'INR_TRADE_ONCHAIN_SETTLEMENT_FAILED', req.user.id,
-         `Trade ${tradeId} -- payment captured but on-chain settlement failed: ${chainErr.message}`]
-      ).catch(() => {});
-      req.log.error(`[checkout-verify] [WARNING] On-chain settlement FAILED for trade ${tradeId} -- payment already captured. Needs manual remediation:`, chainErr.message);
-    }
-
-    // [CERT-OWNERSHIP] Issue Certificate of Ownership regardless of which
-    // branch above ran -- covers both real wallet transfer and ledger log.
-    let ownershipCertId = null;
-    try {
-      ownershipCertId = await issueOwnershipCertificate({
-        userId: req.user.id,
-        tokenId: batch.token_id,
-        quantity: qty,
-        tradeId,
-        txHash: chainTxHash,
-        blockNumber: chainBlockNumber,
-        custodyModel,
-      });
-    } catch (certErr) {
-      req.log.error('[checkout-verify] certificate issuance failed (trade unaffected):', certErr.message);
-    }
-
-    fireTradeInvoice({
-      tradeId,
-      buyerId:     req.user.id,
-      projectName: batch.project_name,
-      standard:       batch.standard,
-      registrySerial: batch.registry_serial,
-      qty,
-      subtotalINR: subtotal,
-      fees,
-      paymentMode: 'direct_razorpay',
-    });
-
-    await Promise.all([
-      createNotification(req.user.id, 'TRADE', 'Purchase Complete',
-        `${qty} x ${batch.project_name} -- Rs.${fees.buyerPaysINR.toLocaleString('en-IN')} via Razorpay`,
-        '/portfolio', { tradeId, quantity: qty }).catch(() => {}),
-      createNotification(sellerId, 'TRADE', 'Credits Sold via Razorpay',
-        `${qty} x ${batch.project_name} -- Rs.${fees.sellerGetsINR.toLocaleString('en-IN')} to your bank`,
-        '/wallet', { tradeId, quantity: qty }).catch(() => {}),
-    ]);
-
-    if (batch.seller_email) {
-      sendCreditsSoldEmail(batch.seller_email, {
-        name: batch.seller_name, projectName: batch.project_name, quantity: qty,
-        amountINR: fees.sellerGetsINR.toLocaleString('en-IN'), pending: false,
-        walletUrl: `${process.env.FRONTEND_URL}/wallet`,
-      }).catch(e => req.log.warn('[trades/checkout-verify] seller email failed:', e.message));
-    }
-
-    // Invalidate portfolio cache for both buyer and seller
-    const cacheStrategy = require('../services/cacheStrategy');
-    cacheStrategy.invalidate(cacheStrategy.KEYS.portfolioCredits(req.user.id));
-    cacheStrategy.invalidate(cacheStrategy.KEYS.portfolioBought(req.user.id));
-    cacheStrategy.invalidate(cacheStrategy.KEYS.portfolioCredits(sellerId));
-    cacheStrategy.invalidate(cacheStrategy.KEYS.portfolioBought(sellerId));
-
+    // The settlement processor will handle the rest of the state transitions
+    // Return immediately - settlement is async
     return res.json({
-      success: true, tradeId, quantity: qty,
-      pricePerCredit, subtotalINR: subtotal,
-      ...fees, ethRate,
-      razorpayPaymentId: razorpay_payment_id,
-      chainLogging:      'queued',
-      invoiceQueued:     true,
-      ownershipCertId,
-      message: `Trade completed -- ${qty} credits purchased via Razorpay`,
-});
+      success: true,
+      tradeId: trade.tradeId,
+      status: 'VALIDATED',
+      message: 'Payment verified. Funds reservation in progress.',
+    });
+  } catch (e) {
+    req.log.error('[trades/checkout-verify]', e.message);
+    return res.status(e.statusCode || 500).json({ error: e.message || 'Trade settlement failed' });
+  }
 });
 
 router.post('/wallet-checkout', authenticate, requireKYC, tradeLimiter, async (req, res) => {
@@ -548,42 +459,50 @@ router.post('/wallet-checkout', authenticate, requireKYC, tradeLimiter, async (r
   }
 
   try {
-    // Generate quote
+    // Generate quote via SettlementEngine
     const quote = await settlementEngine.generateQuote(listingId, qty, req.user.id, 'inr_wallet');
-    
-    // Create trade from quote
-    const trade = await tradeService.createTrade(quote, req.user.id, { paymentMode: 'inr_wallet', idempotencyKey: idemKey });
-    
-    // Execute full settlement synchronously for INR wallet
-    await settlementEngine.transitionToFundsReserved(trade.tradeId);
-    await settlementEngine.transitionToCreditsReserved(trade.tradeId);
-    await settlementEngine.transitionToSettlementPending(trade.tradeId);
-    
-    // For INR wallet, payment is already reserved in transitionToFundsReserved
-    await settlementEngine.transitionToPaymentSettled(trade.tradeId, { 
-      providerReference: `wallet_${trade.paymentId}`, 
-      capturedAt: new Date() 
-    });
-    
-    await settlementEngine.transitionToFeesCollected(trade.tradeId);
-    await settlementEngine.transitionToSellerPaid(trade.tradeId);
-    await settlementEngine.transitionToBuyerCredited(trade.tradeId);
-    await settlementEngine.transitionToSettled(trade.tradeId);
 
-    // Fetch updated trade
-    const updatedTrade = await tradeService.getTrade(trade.tradeId);
-    
-    // Update user's INR balance
-    const { rows: buyerRows } = await query('SELECT inr_balance FROM users WHERE id = $1', [req.user.id]);
-    
+    // Store quote for verification step
+    const quoteId = quote.quoteId;
+    await query(
+      `INSERT INTO trade_quotes (quote_id, listing_id, buyer_id, quantity, execution_price, currency,
+           buyer_gross, buyer_fee, buyer_tax, buyer_total_debit,
+           seller_gross, seller_fee, seller_tax, seller_net_credit,
+           platform_revenue, platform_tax_liability, expires_at, idempotency_key, payment_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ON CONFLICT (quote_id) DO UPDATE SET
+         quantity = EXCLUDED.quantity,
+         execution_price = EXCLUDED.execution_price,
+         buyer_gross = EXCLUDED.buyer_gross,
+         buyer_fee = EXCLUDED.buyer_fee,
+         buyer_tax = EXCLUDED.buyer_tax,
+         buyer_total_debit = EXCLUDED.buyer_total_debit,
+         seller_gross = EXCLUDED.seller_gross,
+         seller_fee = EXCLUDED.seller_fee,
+         seller_tax = EXCLUDED.seller_tax,
+         seller_net_credit = EXCLUDED.seller_net_credit,
+         platform_revenue = EXCLUDED.platform_revenue,
+         platform_tax_liability = EXCLUDED.platform_tax_liability,
+         expires_at = EXCLUDED.expires_at,
+         updated_at = NOW()`,
+      [
+        quote.quoteId, quote.listingId, req.user.id, quote.quantity, quote.executionPrice, quote.currency,
+        quote.buyerGross, quote.buyerFee, quote.buyerTax, quote.buyerTotalDebit,
+        quote.sellerGross, quote.sellerFee, quote.sellerTax, quote.sellerNetCredit,
+        quote.platformRevenue, quote.platformTaxLiability, quote.expiresAt, quote.idempotencyKey, 'inr_wallet'
+      ]
+    ).catch(() => {});
+
+    // Create trade via TradeService (state = CREATED)
+    const trade = await tradeService.createTrade(quote, req.user.id, {});
+
+    // The settlement processor will handle the state transitions
+    // For INR wallet, the processor will immediately transition to FUNDS_RESERVED
     return res.json({
       success: true,
       tradeId: trade.tradeId,
-      quantity: qty,
-      pricePerCredit,
-      ...updatedTrade,
-      buyerBalance: buyerRows[0]?.inr_balance?.toString(),
-      message: `Trade completed -- ${qty} credits purchased from INR wallet`,
+      status: 'CREATED',
+      message: 'Trade created. Settlement in progress.',
     });
   } catch (e) {
     req.log.error('[trades/wallet-checkout]', e.message);
@@ -629,7 +548,7 @@ router.post('/record-eth', authenticate, requireKYC, tradeLimiter, async (req, r
   try {
     const { rows: batches } = await query(
       `SELECT cb.*, u.id AS seller_id, u.wallet_address AS seller_wallet
-       FROM carbon_batches cb JOIN users u ON u.id = cb.user_id
+       FROM carbon_batches cb JOIN users u ON u.id = cb.developer_id
        WHERE cb.id = $1`, [batchId]
     );
     if (!batches.length) return res.status(404).json({ error: 'Batch not found' });
@@ -642,7 +561,7 @@ router.post('/record-eth', authenticate, requireKYC, tradeLimiter, async (req, r
 
     const ethRate = await getLiveETHRate();
     const subtotalINR = parseFloat((pricePerCredit * qty).toFixed(2));
-    const fees = calcFees(subtotalINR);
+    const fees = await calcFees(subtotalINR, req.user.id, batch.seller_id);
 
     // Generate quote and create trade via SettlementEngine
     const quote = await settlementEngine.generateQuote(listingId, qty, req.user.id, 'eth');
@@ -760,23 +679,35 @@ router.get('/history', authenticate, readLimiter, async (req, res) => {
 
 router.get('/stats', readLimiter, async (req, res) => {
   try {
-    const [volume, count, avgPrice, fees, chainStats] = await Promise.all([
-      query(`SELECT COALESCE(SUM(subtotal_inr),0) AS total FROM trades WHERE status='completed'`),
-      query(`SELECT COUNT(*) FROM trades WHERE status='completed'`),
-      query(`SELECT COALESCE(AVG(price_per_credit_inr),0) AS avg FROM trades WHERE status='completed' AND created_at > NOW()-INTERVAL '30 days'`),
-      query(`SELECT COALESCE(SUM(total_fee_inr),0) AS total, COALESCE(SUM(gst_inr),0) AS gst FROM trades WHERE status='completed'`),
-      query(`SELECT COUNT(*) AS on_chain FROM trades WHERE chain_status='confirmed'`),
-    ]);
-    const ethRate = await getLiveETHRate();
-    res.json({
-      totalVolumeINR:    parseFloat(volume.rows[0].total),
-      totalTrades:       parseInt(count.rows[0].count),
-      avgPriceINR:       parseFloat(avgPrice.rows[0].avg),
-      totalPlatformFees: parseFloat(fees.rows[0].total),
-      totalGSTCollected: parseFloat(fees.rows[0].gst),
-      tradesOnChain:     parseInt(chainStats.rows[0].on_chain),
-      ethRate,
-    });
+    const cacheStrategy = require('../services/cacheStrategy');
+    const stats = await cacheStrategy.getOrSet(
+      cacheStrategy.KEYS.marketStats(),
+      async () => {
+        const [volume, count, avgPrice, fees, chainStats] = await Promise.all([
+          query(`SELECT COALESCE(SUM(subtotal_inr),0) AS total FROM trades WHERE status='completed'`),
+          query(`SELECT COUNT(*) FROM trades WHERE status='completed'`),
+          query(`SELECT COALESCE(AVG(price_per_credit_inr),0) AS avg FROM trades WHERE status='completed' AND created_at > NOW()-INTERVAL '30 days'`),
+          query(`SELECT COALESCE(SUM(total_fee_inr),0) AS total, COALESCE(SUM(gst_inr),0) AS gst FROM trades WHERE status='completed'`),
+          query(`SELECT COUNT(*) AS on_chain FROM trades WHERE chain_status='confirmed'`),
+        ]);
+        const ethRate = await getLiveETHRate();
+        return {
+          totalVolumeINR:    parseFloat(volume.rows[0].total),
+          totalTrades:       parseInt(count.rows[0].count),
+          avgPriceINR:       parseFloat(avgPrice.rows[0].avg),
+          totalPlatformFees: parseFloat(fees.rows[0].total),
+          totalGSTCollected: parseFloat(fees.rows[0].gst),
+          tradesOnChain:     parseInt(chainStats.rows[0].on_chain),
+          ethRate,
+        };
+      },
+      30 // TTL 30 seconds
+    );
+    // Cache-Control: public, max-age=30, stale-while-revalidate=300
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+    const etag = require('crypto').createHash('sha256').update(JSON.stringify(stats)).digest('hex').slice(0, 16);
+    res.set('ETag', etag);
+    res.json(stats);
   } catch {
     res.status(500).json({ error: 'Failed to fetch stats' });
   }

@@ -13,10 +13,26 @@
       ],
       "name": "AddressEmptyCode",
       "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        }
+      ],
+      "name": "AddressInsufficientBalance",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "FailedInnerCall",
+      "type": "error"
     }
   ],
-  "bytecode": "0x6080806040523460175760399081601c823930815050f35b5f80fdfe5f80fdfea2646970667358221220abbc3f983d581325f2df13be7f43109479d85c8effe32fbb78f51abef63d9f0164736f6c634300081a0033",
-  "deployedBytecode": "0x5f80fdfea2646970667358221220abbc3f983d581325f2df13be7f43109479d85c8effe32fbb78f51abef63d9f0164736f6c634300081a0033",
+  "bytecode": "0x6080806040523460175760399081601c823930815050f35b5f80fdfe5f80fdfea264697066735822122046472d18c828374e52e5ab14083fd3e698ba8c5b3ddff421d1618f91367bbffb64736f6c634300081a0033",
+  "deployedBytecode": "0x5f80fdfea264697066735822122046472d18c828374e52e5ab14083fd3e698ba8c5b3ddff421d1618f91367bbffb64736f6c634300081a0033",
   "linkReferences": {},
   "deployedLinkReferences": {}
 }

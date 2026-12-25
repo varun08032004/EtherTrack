@@ -166,7 +166,11 @@ export function useDashboardData() {
     patch({ newsLoading: true });
     try {
       const data = await CB.news.call(() => withRetry(() => fetchWithTimeout(() => apiFetch('/api/news/carbon'))));
-      if (data?.items?.length) patch({ newsItems: data.items.slice(0, 6).map(sanitizeNewsItem), newsLive: true });
+      if (data?.items?.length) {
+        const isLive = data.source === 'newsdata' || data.source === 'gnews';
+        const isStale = data.stale === true;
+        patch({ newsItems: data.items.slice(0, 6).map(sanitizeNewsItem), newsLive: isLive && !isStale });
+      }
     } catch { /* keep static fallback */ }
     finally { patch({ newsLoading: false }); }
   }), [patch]);

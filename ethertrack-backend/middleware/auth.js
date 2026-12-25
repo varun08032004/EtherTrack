@@ -106,20 +106,19 @@ async function verifyToken(token) {
 // Single place to update if schema changes again.
 const USER_SELECT = `
   SELECT id, email, full_name, role, wallet_address,
-         kyc_status, kyc_verified, inr_balance,
-         is_active, frozen, freeze_reason,
+         kyc_status, kyc_verified_at as kyc_verified, inr_balance,
+         is_active,
          avatar_url,
-         corporate_managed,
          subscription_plan,
          subscription_cycle,
          subscription_renewal_date,
          org_id, team_role, is_company_account, designation,
          company_name, company_gstin, company_pan, company_cin,
          company_type, industry_sector
-  FROM users
-  WHERE id::text = $1
-     OR firebase_uid = $1
-  LIMIT 1
+   FROM users
+   WHERE id::text = $1
+      OR firebase_uid = $1
+   LIMIT 1
 `;
 
 // ── authenticate ──────────────────────────────────────────────────
@@ -131,6 +130,12 @@ const authenticate = async (req, res, next) => {
       req.cookies?.et_access ||
       null;
 
+    console.log('[authenticate] token source:', authHeader ? 'Bearer' : (req.cookies?.et_access ? 'cookie' : 'none'));
+    console.log('[authenticate] token preview:', token ? token.substring(0, 20) + '...' : 'none');
+    console.log('[authenticate] user after query:', req.user ? { id: req.user.id, kyc_status: req.user.kyc_status, kyc_verified: req.user.kyc_verified } : 'null');
+    console.log('[authenticate] calling next()');
+    console.log('[authenticate] JWT_SECRET:', process.env.JWT_SECRET ? 'set' : 'NOT SET');
+
     if (!token) {
       return res.status(401).json({ error: 'No token provided', code: 'NO_TOKEN' });
     }
@@ -138,7 +143,9 @@ const authenticate = async (req, res, next) => {
     let decoded;
     try {
       decoded = await verifyToken(token);
+      console.log('[authenticate] decoded:', decoded);
     } catch (e) {
+      console.log('[authenticate] verifyToken error:', e.message, e.name);
       const isExpired =
         e.name === 'TokenExpiredError' || e.code === 'auth/id-token-expired';
       return res.status(401).json({
@@ -197,13 +204,16 @@ const authenticate = async (req, res, next) => {
 
 // ── requireKYC ───────────────────────────────────────────────────
 const requireKYC = (req, res, next) => {
+  console.log('[requireKYC] checking user:', req.user ? { id: req.user.id, kyc_status: req.user.kyc_status, kyc_verified: req.user.kyc_verified } : 'null');
   const u = req.user;
   if (!u?.kyc_verified && u?.kyc_status !== 'verified') {
+    console.log('[requireKYC] KYC check failed, returning 403');
     return res.status(403).json({
       error: 'KYC verification required to perform this action',
       code:  'KYC_REQUIRED',
     });
   }
+  console.log('[requireKYC] KYC check passed, calling next()');
   next();
 };
 

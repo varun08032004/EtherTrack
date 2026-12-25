@@ -14,8 +14,7 @@ SET classification = CASE
          )
          AND co2e = (SELECT ec.co2e FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
          AND factor_id = (SELECT ec.factor_version_id FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
-         AND calculation_hash = (SELECT ec.calculation_hash FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
-         AND organization_id = (SELECT ec.org_id FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
+         AND organization_id = (SELECT ec.user_id FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
     THEN 'AUTHORITATIVE'::ghg_ledger_classification
     WHEN state = 'REVERSED'
     THEN 'REVERSED'::ghg_ledger_classification
@@ -40,8 +39,7 @@ BEGIN
               AND ec.status = 'SUCCESS'
               AND ec.co2e = NEW.co2e
               AND ec.factor_version_id = NEW.factor_id
-              AND ec.calculation_hash = NEW.calculation_hash
-              AND ec.org_id = NEW.organization_id
+              AND ec.user_id = NEW.organization_id
         ) THEN
             NEW.classification := 'AUTHORITATIVE';
         ELSIF NEW.state IN ('REVERSED', 'SUPERSEDED') THEN

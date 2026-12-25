@@ -284,7 +284,7 @@ router.get('/auto-populate/:year', authenticate, async (req, res) => {
   if (!year) return res.status(400).json({ error: 'Invalid year' });
 
   try {
-    const [tradeRows, emissionRows, brsrRows] = await Promise.all([
+    const [tradeRows, emissionRows, brsrRows, retirementRows] = await Promise.all([
 
       // Carbon credits bought = voluntary offsets this year
       // Uses confirmed DB: trades.buyer_id, trades.quantity, trades.buyer_pays_inr
@@ -321,22 +321,33 @@ router.get('/auto-populate/:year', authenticate, async (req, res) => {
          WHERE user_id = $1 AND year = $2`,
         [req.user.id, year]
       ),
+
+      // Retirements — confirmed columns: retired_by, amount, retire_year
+      query(
+        `SELECT COALESCE(SUM(amount), 0) AS retired_tco2e
+         FROM retirements
+         WHERE retired_by = $1
+           AND retire_year = $2`,
+        [req.user.id, year]
+      ).catch(() => ({ rows: [{ retired_tco2e: 0 }] })),
     ]);
 
     const t  = tradeRows.rows[0];
     const e  = emissionRows.rows[0];
+    const r  = retirementRows.rows[0];
     const existing = brsrRows.rows[0] || null;
 
     const grossEmissions  = parseFloat(e.total  || 0);
-    const offsetPurchased = parseFloat(t.total_credits || 0); // 1 credit = 1 tCO2e
-    const netEmissions    = grossEmissions - offsetPurchased;
+    const offsetPurchased = parseFloat(t.total_credits || 0);
+    const retiredCredits  = parseFloat(r.retired_tco2e || 0);
+    const netEmissions    = grossEmissions - retiredCredits;
 
     res.json({
       year,
       brsr_section:   'Principle 6 — Environment',
       disclosure:     'E1 — GHG Emissions',
       auto_populated: true,
-      source:         'EtherTrack Trade History + Emission Activities',
+      source:         'EtherTrack Trade History + Emission Activities + Retirements',
 
       // GHG data
       gross_emissions_tco2e:   +grossEmissions.toFixed(4),
@@ -347,6 +358,8 @@ router.get('/auto-populate/:year', authenticate, async (req, res) => {
 
       // Offsets
       offsets_purchased_tco2e: +offsetPurchased.toFixed(4),
+      offsets_retired_tco2e:   +retiredCredits.toFixed(4),
+      offsets_held_tco2e:      +(offsetPurchased - retiredCredits).toFixed(4),
       offset_spend_inr:        +parseFloat(t.total_spend_inr || 0).toFixed(2),
       trade_count:             parseInt(t.trade_count || 0),
 
@@ -367,7 +380,7 @@ router.get('/auto-populate/:year', authenticate, async (req, res) => {
         ghg_scope1: +parseFloat(e.scope1 || 0).toFixed(4),
         ghg_scope2: +parseFloat(e.scope2 || 0).toFixed(4),
         ghg_scope3: +parseFloat(e.scope3 || 0).toFixed(4),
-        ghg_offset: +offsetPurchased.toFixed(4),
+        ghg_offset: +retiredCredits.toFixed(4),
         ghg_net:    +netEmissions.toFixed(4),
       },
     });
@@ -453,7 +466,8 @@ router.get('/esg-summary/:year', authenticate, async (req, res) => {
 
     const grossEmissions  = parseFloat(e.total  || 0);
     const offsetPurchased = parseFloat(t.offset_tco2e || 0);
-    const netEmissions    = grossEmissions - offsetPurchased;
+    const retiredCredits  = parseFloat(r.retired_tco2e || 0);
+    const netEmissions    = grossEmissions - retiredCredits;
     const prevTotal       = parseFloat(py.total || 0);
     const yoyChange       = prevTotal > 0
       ? +((grossEmissions - prevTotal) / prevTotal * 100).toFixed(1)
@@ -478,15 +492,16 @@ router.get('/esg-summary/:year', authenticate, async (req, res) => {
         spend_inr:       +parseFloat(t.spend_inr || 0).toFixed(2),
         trade_count:     parseInt(t.trade_count || 0),
         on_chain_tco2e:  +parseFloat(t.on_chain_tco2e || 0).toFixed(4),
-        retired_tco2e:   +parseFloat(r.retired_tco2e || 0).toFixed(4),
+        retired_tco2e:   +retiredCredits.toFixed(4),
         cert_count:      parseInt(r.cert_count || 0),
+        held_tco2e:      +(offsetPurchased - retiredCredits).toFixed(4),
       },
 
       net: {
         net_emissions_tco2e: +netEmissions.toFixed(4),
         carbon_neutral:      netEmissions <= 0,
         offset_ratio_pct:    grossEmissions > 0
-          ? +((offsetPurchased / grossEmissions) * 100).toFixed(1)
+          ? +((retiredCredits / grossEmissions) * 100).toFixed(1)
           : 0,
       },
 

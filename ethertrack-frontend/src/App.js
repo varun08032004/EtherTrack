@@ -455,6 +455,12 @@ function AppInner() {
           paddingTop: isAuthenticated && !isAdmin ? '20px' : '0',
           background: '#080c0a',
           minHeight:  '100vh',
+          maxWidth: '1680px',
+          margin: '0 auto',
+          paddingLeft: '32px',
+          paddingRight: '32px',
+          paddingBottom: '60px',
+          boxSizing: 'border-box',
         }}
       >
         <Routes>

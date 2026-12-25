@@ -233,9 +233,6 @@ export class OnChainCustodyAdapter implements CustodyAdapter {
     }
     
     try {
-      let tx: ethers.ContractTransactionResponse;
-      let receipt: ethers.ContractTransactionReceipt;
-      
       if (operation.type === 'ERC1155_TRANSFER') {
         // Direct ETH purchase via MetaMask - already executed on-chain
         // This is just confirmation
@@ -245,7 +242,7 @@ export class OnChainCustodyAdapter implements CustodyAdapter {
         const tradeIdHash = ethers.keccak256(ethers.toUtf8Bytes(transferId));
         const payMode = operation.custodyType === 'ledger' ? PAY_MODE.RAZORPAY : PAY_MODE.INR_WALLET;
         
-        tx = await this.marketplace.settleINRTrade(
+        const tx = await this.marketplace.settleINRTrade(
           onchainListingId,
           buyerWallet,
           quantity,
@@ -254,22 +251,33 @@ export class OnChainCustodyAdapter implements CustodyAdapter {
           payMode,
           Math.floor(Date.now() / 1000)
         );
-        receipt = await tx.wait();
+        const receipt = await tx.wait();
         
         if (receipt.status !== 1) {
           throw new Error(`settleINRTrade reverted: ${tx.hash}`);
         }
+        
+        return {
+          ...operation,
+          blockchainTxHash: tx.hash,
+          blockchainLogIndex: receipt.logs.findIndex((l: ethers.Log) => {
+            try {
+              const parsed = this.marketplace.interface.parseLog(l);
+              return parsed?.name === 'CreditTraded' || parsed?.name === 'INRTradeLogged';
+            } catch { return false; }
+          }) ?? 0,
+          chainId: this.config.chainId,
+          contractAddress: this.config.contracts.marketplace,
+          status: 'CONFIRMED',
+          confirmedAt: new Date()
+        };
       }
       
+      // Fallback for other operation types
       return {
         ...operation,
-        blockchainTxHash: tx?.hash,
-        blockchainLogIndex: receipt?.logs.findIndex(l => {
-          try {
-            const parsed = this.marketplace.interface.parseLog(l);
-            return parsed?.name === 'CreditTraded' || parsed?.name === 'INRTradeLogged';
-          } catch { return false; }
-        }) ?? 0,
+        blockchainTxHash: '',
+        blockchainLogIndex: 0,
         chainId: this.config.chainId,
         contractAddress: this.config.contracts.marketplace,
         status: 'CONFIRMED',
@@ -317,7 +325,7 @@ export class OnChainCustodyAdapter implements CustodyAdapter {
         throw new Error(`retireCreditFor reverted: ${tx.hash}`);
       }
       
-      const logIndex = receipt.logs.findIndex(l => {
+      const logIndex = receipt.logs.findIndex((l: ethers.Log) => {
         try {
           const parsed = this.token.interface.parseLog(l);
           return parsed?.name === 'CreditRetired';

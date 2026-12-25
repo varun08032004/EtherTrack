@@ -1110,9 +1110,12 @@ export class ActivityNormalizationEngine {
     let category = rawInput.category;
     let ghgpCategoryCode = '';
 
-    if (!scope) {
+    // Classify activity type first (needed for scope/category inference)
+    const activityClassification = this.classifyActivity(rawInput);
+    const activityType = activityClassification.matchedType;
+
+if (!scope) {
       // Infer from activity type
-      const activityType = this.classifyActivity({ activity: rawInput.activity } as any).matchedType;
       const scopeMap: Record<string, 1 | 2 | 3> = {
         // Scope 1
         'DIESEL_COMBUSTION': 1,

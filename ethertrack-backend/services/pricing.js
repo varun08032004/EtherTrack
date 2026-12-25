@@ -85,7 +85,8 @@ async function getEffectiveBuyerFeeBps(plan, cycle, PLAN_CONFIG) {
   const override = overrides.get(`${plan}:${cycle}`);
   if (override !== undefined) return override.buyer_fee_bps;
 
-  return cfg.buyer_fee_bps;
+  // Convert percent to bps (0.75% = 75 bps)
+  return Math.round((cfg.buyer_fee_percent || 0) * 100);
 }
 
 // getEffectiveSellerFeeBps(plan, cycle, PLAN_CONFIG) — returns seller platform fee in bps
@@ -99,7 +100,8 @@ async function getEffectiveSellerFeeBps(plan, cycle, PLAN_CONFIG) {
   const override = overrides.get(`${plan}:${cycle}`);
   if (override !== undefined) return override.seller_fee_bps;
 
-  return cfg.seller_fee_bps;
+  // Convert percent to bps (0.75% = 75 bps)
+  return Math.round((cfg.seller_fee_percent || 0) * 100);
 }
 
 // getAllEffectivePrices(PLAN_CONFIG) — used by GET /api/subscription/prices
@@ -111,8 +113,8 @@ async function getAllEffectivePrices(PLAN_CONFIG) {
     const annualOverride = overrides.get(`${key}:annual`);
     out[key] = {
       annual: annualOverride !== undefined ? annualOverride.annual_paise / 100 : (cfg.annual_paise || 0) / 100,
-      buyer_fee_bps: annualOverride !== undefined ? annualOverride.buyer_fee_bps : (cfg.buyer_fee_bps || 0),
-      seller_fee_bps: annualOverride !== undefined ? annualOverride.seller_fee_bps : (cfg.seller_fee_bps || 0),
+      buyer_fee_bps: annualOverride !== undefined ? annualOverride.buyer_fee_bps : Math.round((cfg.buyer_fee_percent || 0) * 100),
+      seller_fee_bps: annualOverride !== undefined ? annualOverride.seller_fee_bps : Math.round((cfg.seller_fee_percent || 0) * 100),
       isStartingFrom: key === 'corporate',
     };
   }

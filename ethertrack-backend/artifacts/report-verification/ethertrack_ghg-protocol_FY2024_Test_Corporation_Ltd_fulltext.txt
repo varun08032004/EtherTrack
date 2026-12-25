@@ -1,0 +1,103 @@
+E T H E R T R A C K T E C H N O L O G I E S P R I V A T E L I M I T E D
+GHG Protocol Corporate Standard
+Greenhouse Gas Inventory · ISO 14064-1 · Operational Control Boundary · Dual Scope 2
+Test Corporation Ltd
+FY 2024
+Generated: 19 Oct 2026
+Blockchain verified · EtherTrack
+S E C T I O N 1 — O R G A N I S A T I O N D E T A I L S
+O R G A N I S A T I O N
+Test Corporation Ltd
+R E P O R T I N G Y E A R
+FY 2024
+B A S E Y E A R
+2020
+I N D U S T R Y
+Manufacturing
+C I N
+U12345MH2020PLC123456
+G S T I N
+27AAACT1234A1Z5
+C O N S O L I D A T I O N M E T H O D
+Operational Control
+G W P B A S I S
+IPCC AR6 GWP100
+G R I D E F ( I N D I A )
+0.727 tCO₂/MWh · CEA V20.0
+Dec 2024
+S E C T I O N 2 — G H G I N V E N T O R Y W I T H Y E A R - O N - Y E A R C O M P A R I S O N
+S C O P E 1 — D I R E C T
+440.76
+tCO₂e · 97.8% of total
+S C O P E 2 — L O C A T I O N - B A S E D
+0.22
+tCO₂e · CEA V20.0 0.727
+tCO₂/MWh
+S C O P E 2 — M A R K E T - B A S E D
+0.00
+tCO₂e · REC / PPA / Green
+Tariff
+S C O P E 3 — V A L U E C H A I N
+9.73
+tCO₂e · All 15 categories
+METRIC 	FY 2024 (CURRENT) 	FY 2023 (PREV) 	CHANGE % UNIT
+Scope 1 — Direct Emissions 	440.76 	— 	— 	tCO₂e
+Scope 2 — Location-based (CEA V20.0) 	0.22 	— 	— 	tCO₂e
+Scope 2 — Market-based (REC/PPA) 	0.00 	— 	— 	tCO₂e
+Scope 3 — Value Chain (All 15 Cats) 	9.73 	— 	— 	tCO₂e
+TOTAL GHG EMISSIONS 	450.71 	— 	— 	tCO₂e
+Carbon Credits Retired 	150 	— 	— 	tCO₂e
+Net Emissions After Offset 	300.71 	— 	— 	tCO₂e
+Revenue Carbon Intensity 	2.9947 	— 	— 	tCO₂e/₹Cr
+Revenue Intensity — PPP-adjusted (ISF Dec 2024) 	8.176 	— 	— 	tCO₂e/$M PPP
+FTE Carbon Intensity 	0.9014 	— 	— 	tCO₂e/FTE
+S E C T I O N 3 — E M I S S I O N A C T I V I T I E S D E T A I L ( 3 r e c o r d s )
+DATE 	ACTIVITY 	SCOPE 	CATEGORY 	QTY 	tCO₂e 	FACTOR SOURCE
+— 	— 	S1 	— 	— 	440.76 	DEFRA 2024
+— 	— 	S2 	— 	— 	0.22 	DEFRA 2024
+10/19/26, 6:46 AM
+Page 1 of 3
+
+-- 1 of 3 --
+
+DATE 	ACTIVITY 	SCOPE 	CATEGORY 	QTY 	tCO₂e 	FACTOR SOURCE
+— 	— 	S3 	— 	— 	9.73 	DEFRA 2024
+S E C T I O N 4 — S C O P E 3 C A T E G O R Y B R E A K D O W N ( A L L 1 5 G H G P R O T O C O L C A T E G O R I E S )
+GHG PROTOCOL CATEGORY 	tCO₂e 	% OF SCOPE 3 	METHODOLOGY
+No Scope 3 category data in this period
+10/19/26, 6:46 AM
+Page 2 of 3
+
+-- 2 of 3 --
+
+S E C T I O N 5 — C A R B O N C R E D I T R E T I R E M E N T S — F Y 2 0 2 4
+PROJECT 	STANDARD 	VINTAGE 	AMOUNT (tCO₂e) 	SERIAL NO.
+Forest Conservation Brazil 	GS 	— 	50 	GS-5678-50
+Renewable Energy India 	VCS 	— 	100 	VCS-1234-100
+TOTAL RETIRED 	150
+Q U A N T I F I C A T I O N U N C E R T A I N T Y — I S O 1 4 0 6 4 - 1 : 2 0 1 8 § 7 / G H G P R O T O C O L C H A P T E R 7
+EMISSION SOURCE 	METHODOLOGY TIER 	FACTOR SOURCE 	UNCERTAINTY CONFIDENCE
+Scope 1 — Stationary & Mobile 	Tier 1 (Activity-based) 	DEFRA 2024 	±5% 	LOW
+Scope 1 — Fugitive Emissions 	Tier 1 (Activity-based) 	IPCC AR6 GWP100 	±15% 	MEDIUM
+Scope 2 — Grid Electricity 	Tier 1 (Grid average) 	CEA India V20.0 Dec 2024 	±5% 	LOW
+Scope 2 — Market-based 	Tier 2 (Supplier-specific) 	REC/PPA certificates 	±2% 	LOW
+Scope 3 — All 15 Categories 	Tier 1 (Spend/activity) 	IPCC AR6 	±30% 	HIGH
+Overall combined uncertainty: ±15–35% (industry standard for Tier 1). Improve by moving to Tier 2/3.
+V E R I F I C A T I O N S T A T U S
+⚠ No third-party verifier assigned. Add a verifier in the Audit Trail tab to enable ISO 14064-3 verification disclosure.
+D E C L A R A T I O N & A U T H O R I S E D S I G N A T O R Y
+I hereby confirm that the GHG Protocol Corporate Standard disclosures above are accurate and complete to the best of my knowledge, prepared
+in accordance with applicable standards and regulations.
+NAME & DESIGNATION
+DIN / PAN NUMBER
+DATE (DD/MM/YYYY)
+REVIEWER / CFO
+DATE (DD/MM/YYYY)
+COMPANY SEAL / STAMP
+EtherTrack Technologies Private Limited · GHG Protocol · CEA V20.0 Dec 2024 (0.727 tCO₂/MWh) · DEFRA 2024 · IPCC AR6 GWP100 · Generated
+19/10/2026, 6:45:58 am
+10/19/26, 6:46 AM
+Page 3 of 3
+
+-- 3 of 3 --
+

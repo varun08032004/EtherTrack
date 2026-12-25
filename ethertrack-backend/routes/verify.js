@@ -130,7 +130,54 @@ router.get('/:certId', verifyLimiter, verifyDailyLimiter, async (req, res) => {
     );
 
     if (!txRows.length) {
-      return res.status(404).json({ error: 'Certificate not found' });
+      // Fall back to unified certificates table (ownership + ledger retirements)
+      const { rows: certRows } = await query(
+        `SELECT
+           c.cert_id, c.cert_type, c.quantity, c.custody_model, c.tx_hash, c.block_number, c.created_at,
+           cb.project_name, cb.standard, cb.project_type, cb.developer, cb.vintage_year, cb.country, cb.project_location AS location,
+           cb.registry_serial AS serial_number,
+           u.full_name AS beneficiary_name
+         FROM certificates c
+         LEFT JOIN carbon_batches cb ON cb.token_id = c.token_id
+         LEFT JOIN users u ON u.id = c.user_id
+         WHERE c.cert_id = $1
+         LIMIT 1`,
+        [certId]
+      );
+
+      if (!certRows.length) {
+        return res.status(404).json({ error: 'Certificate not found' });
+      }
+
+      const c = certRows[0];
+      const isRetirement = c.cert_type === 'RETIREMENT';
+      return res.json({
+        certificate_id:           c.cert_id,
+        cert_type:                c.cert_type,
+        tx_hash:                  c.tx_hash,
+        block_number:             c.block_number,
+        amount:                   c.quantity,
+        retire_scope:             isRetirement ? '1' : null,
+        retired_at:               c.created_at,
+        project_name:             c.project_name || '—',
+        project_type:             c.project_type || '—',
+        vintage_year:             c.vintage_year || '—',
+        serial_number:            c.serial_number || '—',
+        developer:                c.developer || '—',
+        location:                 c.location || '—',
+        country:                  c.country || '—',
+        standard:                 c.standard || 'VCS',
+        corresponding_adjustment: 'none',
+        beneficiary_name:         c.beneficiary_name || '',
+        beneficiary_entity:       '',
+        beneficiary_gstin:        '',
+        reporting_standard:       '',
+        purpose:                  isRetirement ? 'voluntary_offset' : 'ownership',
+        icvcm_ccp_eligible:       false,
+        wallet_address:           '',
+        custody_model:            c.custody_model,
+        source:                   'certificates',
+      });
     }
 
     const r = txRows[0];

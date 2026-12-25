@@ -1,0 +1,43 @@
+{
+  "timestamp": "2026-10-26T06:00:12.748Z",
+  "orgId": "00000000-0000-0000-0000-000000000001",
+  "userId": "c83408a5-926c-4c45-b9c8-48e1c35d3c20",
+  "year": 2024,
+  "results": [
+    {
+      "reportType": "ghg-protocol",
+      "elapsed": 2717,
+      "filename": "ethertrack_ghg_protocol_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf",
+      "size": 277493,
+      "sha256": "459C2E58AEF714C96C12E987A989DD571E3C615054F35097392129F4CC7C0AAF"
+    },
+    {
+      "reportType": "brsr",
+      "elapsed": 4045,
+      "filename": "ethertrack_brsr_core_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf",
+      "size": 1432939,
+      "sha256": "ABC46967C80F8988325560447847C5C8B7045F55A2295C5C5B11D8E1B380C627"
+    },
+    {
+      "reportType": "cdp",
+      "elapsed": 2157,
+      "filename": "ethertrack_cdp_climate_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf",
+      "size": 265178,
+      "sha256": "5F318776B145A8CBC785B026C9A7F94FCC5071AC703B72EDB27816AD8A91402A"
+    },
+    {
+      "reportType": "tcfd",
+      "elapsed": 2111,
+      "filename": "ethertrack_tcfd_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf",
+      "size": 295954,
+      "sha256": "311E76EE8BA128C863C2F670AEADA1CE7C9AC87C31A01E76BE806C9B86CCFC2C"
+    },
+    {
+      "reportType": "gri",
+      "elapsed": 3965,
+      "filename": "ethertrack_gri_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf",
+      "size": 1070419,
+      "sha256": "4B2A49C0A0078CD0AE5AB1601C2A85E95B2B250CFBDA90ABFCFBB6F76397F499"
+    }
+  ]
+}

@@ -301,87 +301,64 @@ cron.schedule('0 * * * *', async () => {
 
 
 // ══════════════════════════════════════════════════════════════════
-// CRON #3 — Listing expiry cleanup
+// CRON #3 — Listing & Order expiry cleanup
 // Runs every hour at :30
+// Expires listings and orders, releases reserved credits back to available balance
 // ══════════════════════════════════════════════════════════════════
 cron.schedule('30 * * * *', async () => {
-  const LOCK_KEY = 'cron:listing-expiry:lock';
+  const LOCK_KEY = 'cron:expiry-cleanup:lock';
   const LOCK_TTL = 25 * 60; // 25 minutes
 
   // [FIX-2] Distributed lock
   const locked = await acquireLock(LOCK_KEY, LOCK_TTL);
   if (!locked) {
-    console.log('📋 [CRON] Listing expiry — lock held by another instance, skipping');
+    console.log('📋 [CRON] Expiry cleanup — lock held by another instance, skipping');
     return;
   }
 
-  console.log('📋 [CRON] Running listing expiry cleanup...');
+  console.log('📋 [CRON] Running expiry cleanup (listings & orders)...');
   try {
-// LEGACY: market_listings table removed in Phase 6
-        // const { rows: expiredListings } = await query(`
-        //   SELECT ml.listing_id, ml.batch_id, ml.seller_id,
-        //          ml.available_credits, ml.project_name,
-        //          ml.seller_email, ml.seller_name,
-        //          ml.expires_at
-        //   FROM market_listings ml
-        //   WHERE ml.expires_at IS NOT NULL
-        //     AND ml.expires_at < NOW()
-        //     AND ml.available_credits > 0
-        //   LIMIT 50
-        // `).catch(() => ({ rows: [] }));
-        const expiredListings = []; // LEGACY: market_listings table removed
+    // Use InventoryService to expire reservations and release credits
+    const { inventoryService } = require('../src/services/inventory/InventoryService');
+    
+    const expiredCount = await inventoryService.expireReservations();
+    console.log(`📋 [CRON] Expired ${expiredCount} reservations, credits released`);
 
-    if (!expiredListings.length) {
-      console.log('📋 [CRON] No expired listings found');
-      return;
-    }
+    // Also expire marketplace orders that have passed their expires_at
+    const { rows: expiredOrders } = await query(`
+      UPDATE marketplace_orders
+      SET state = 'EXPIRED', filled_at = NOW(), updated_at = NOW()
+      WHERE state IN ('OPEN', 'PARTIALLY_FILLED')
+        AND expires_at IS NOT NULL
+        AND expires_at <= NOW()
+      RETURNING order_id, listing_id, side, quantity, filled_quantity
+    `).catch(() => ({ rows: [] }));
 
-    console.log(`📋 [CRON] Found ${expiredListings.length} expired listing(s)`);
-    let cleaned = 0;
-
-    for (const listing of expiredListings) {
-      try {
-        // [FIX-3] Wrap in transaction — credit return and delete are atomic
-        await withTransaction(async (client) => {
-          if (listing.batch_id && listing.available_credits > 0) {
-            await client.query(`
-              UPDATE carbon_batches
-              SET available_credits = available_credits + $1,
-                  status = CASE WHEN status='listed' THEN 'tokenised' ELSE status END,
-                  updated_at = NOW()
-              WHERE id = $2
-            `, [listing.available_credits, listing.batch_id]);
-          }
-          await client.query(
-            `DELETE FROM market_listings WHERE listing_id=$1`,
-            [listing.listing_id]
-          );
-        });
-
-        await createNotification(listing.seller_id, 'CREDIT', '⏰ Listing Expired',
-          `Your listing for "${listing.project_name}" has expired and been removed. ${listing.available_credits} credits returned to your portfolio.`,
-          '/portfolio', { listingId: listing.listing_id });
-
-        try {
-          await sendListingExpiredEmail(listing.seller_email, {
-            name: listing.seller_name,
-            projectName: listing.project_name,
-            expiredOn: new Date(listing.expires_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
-            creditsReturned: listing.available_credits,
-            portfolioUrl: `${process.env.FRONTEND_URL}/portfolio`,
-          });
-        } catch {}
-
-        console.log(`📋 [CRON] Cleaned listing ${listing.listing_id} — ${listing.project_name}`);
-        cleaned++;
-      } catch (e) {
-        console.error(`❌ [CRON] Listing cleanup error ${listing.listing_id}:`, e.message);
+    if (expiredOrders.length > 0) {
+      console.log(`📋 [CRON] Expired ${expiredOrders.length} orders`);
+      
+      // Release any remaining reserved credits for partially filled expired orders
+      for (const order of expiredOrders) {
+        const remaining = order.quantity - order.filled_quantity;
+        if (remaining > 0) {
+          // Release reservation for the remaining quantity
+          await query(`
+            UPDATE credit_reservations
+            SET status = 'released', released_at = NOW()
+            WHERE reference_type = 'trade' 
+              AND reference_id = $1 
+              AND status = 'active'
+          `, [order.order_id]).catch(() => {});
+        }
       }
     }
 
-    console.log(`📋 [CRON] Listing cleanup done — ${cleaned}/${expiredListings.length} cleaned`);
+    // Log inventory health
+    const health = await inventoryService.checkInventoryHealth();
+    console.log(`📋 [CRON] Inventory health: ${health.expiredReservations} expired, ${health.activeReservations} active, ${health.totalReserved} total reserved`);
+
   } catch (e) {
-    console.error('❌ [CRON] Listing expiry cron error:', e.message);
+    console.error('❌ [CRON] Expiry cleanup error:', e.message);
   } finally {
     await releaseLock(LOCK_KEY);
   }
@@ -564,37 +541,33 @@ console.log('   ⛓ On-chain KYC sync self-heal — every 30 minutes');
 // later via a support ticket. This periodically compares DB vs on-chain
 // for every user with a ledger balance and logs any mismatch loudly.
 // ══════════════════════════════════════════════════════════════════
-// LEGACY: ledger_listings table removed in Phase 6
-// cron.schedule('15 * * * *', async () => {
-//   const LOCK_KEY = 'cron:ledger-reconcile:lock';
-//   const LOCK_TTL = 50 * 60;
+cron.schedule('15 * * * *', async () => {
+  const LOCK_KEY = 'cron:ledger-reconcile:lock';
+  const LOCK_TTL = 50 * 60;
 
-//   const locked = await acquireLock(LOCK_KEY, LOCK_TTL);
-//   if (!locked) {
-//     console.log('📒 [CRON] Ledger reconciliation — lock held by another instance, skipping');
-//     return;
-//   }
+  const locked = await acquireLock(LOCK_KEY, LOCK_TTL);
+  if (!locked) {
+    console.log('📒 [CRON] Ledger reconciliation — lock held by another instance, skipping');
+    return;
+  }
 
-//   console.log('📒 [CRON] Running credit ledger reconciliation...');
-//   try {
-//     const { verifyLedgerBalance } = require('../services/creditLedger');
+  console.log('📒 [CRON] Running credit ledger reconciliation...');
+  try {
+    const { verifyLedgerBalance } = require('../services/creditLedger');
 
-//     const { rows: balances } = await query(`
-//       SELECT user_id, token_id FROM credit_ledger_balances
-//       WHERE balance > 0 OR total_retired > 0
-//     `).catch(() => ({ rows: [] }));
+    const { rows: balances } = await query(`
+      SELECT user_id, token_id FROM credit_ledger_balances
+      WHERE balance > 0 OR total_retired > 0
+    `).catch(() => ({ rows: [] }));
 
-//     if (!balances.length) {
-//       console.log('📒 [CRON] No ledger balances to reconcile.');
-//       return;
-//     }
+    if (!balances.length) {
+      console.log('📒 [CRON] No ledger balances to reconcile.');
+      return;
+    }
 
-//     let matched = 0, mismatched = 0, errored = 0;
+    let matched = 0, mismatched = 0, errored = 0;
 
-//     for (const b of balances) {
-//   });
-
-// }
+    for (const b of balances) {
       try {
         const result = await verifyLedgerBalance(b.user_id, b.token_id);
         if (result.matches) {

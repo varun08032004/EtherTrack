@@ -32,7 +32,9 @@ export type CreditTransferOperationType =
   | 'ERC1155_TRANSFER'
   | 'LEDGER_SELL'
   | 'LEDGER_BUY'
-  | 'CUSTODY_WALLET_MOVE';
+  | 'CUSTODY_WALLET_MOVE'
+  | 'LIST'
+  | 'DELIST';
 
 export type FeeType = 'BUYER_TRANSACTION_FEE' | 'SELLER_TRANSACTION_FEE';
 export type TaxType = 'CGST_SGST' | 'IGST';
@@ -126,6 +128,36 @@ export interface Trade {
   createdAt: Date;
   settledAt: Date | null;
   updatedAt: Date;
+  // On-chain fields
+  chainTxHash?: string | null;
+  chainLogIndex?: number | null;
+  chainBlockNumber?: number | null;
+  chainStatus?: string | null;
+  // Additional fields from trades table (snake_case from DB)
+  paymentMode?: PaymentMode;
+  paymentIdDb?: string | null;      // razorpay_order_id
+  buyerWallet?: string | null;
+  sellerWallet?: string | null;
+  batchId?: string | null;
+  tokenId?: number | null;
+  listingIdOnchain?: number | null;
+  subtotalInr?: number;
+  buyerFeeInr?: number;
+  sellerFeeInr?: number;
+  totalFeeInr?: number;
+  gstInr?: number;
+  buyerPaysInr?: number;
+  sellerReceivesInr?: number;
+  platformNetInr?: number;
+  pricePerCreditEth?: number;
+  totalEth?: number;
+  ethInrRate?: number;
+  feeEth?: number;
+  buyerInrDeducted?: boolean;
+  sellerInrCredited?: boolean;
+  inrSettlementAt?: Date | null;
+  completedAt?: Date | null;
+  chainStatusDb?: string | null;
 }
 
 export interface Payment {
@@ -140,6 +172,7 @@ export interface Payment {
   providerReference: string | null;
   status: PaymentStatus;
   idempotencyKey: string;
+  metadata: Record<string, any> | null;
   createdAt: Date;
   completedAt: Date | null;
   updatedAt: Date;
@@ -307,7 +340,7 @@ export interface TaxContext {
   buyerGstin: string | null;
   sellerGstin: string | null;
   platformGstin: string;
-  placeOfSupply: string;
+  placeOfSupply?: string;
   transactionType: 'B2B' | 'B2C' | 'EXPORT';
 }
 
@@ -319,7 +352,8 @@ export interface TaxBreakdown {
   totalTax: number;
   taxRate: number;
   hsCode: string;
-  explanation: string;
+  taxType: TaxType;
+  explanation?: string;
 }
 
 export interface Quote {
@@ -374,21 +408,6 @@ export interface TaxCalculator {
   calculate(amount: number, party: 'BUYER' | 'SELLER', context: TaxContext): TaxBreakdown;
 }
 
-export interface TaxContext {
-  gstin?: string;
-  placeOfSupply?: string;
-  isInterState?: boolean;
-}
-
-export interface TaxBreakdown {
-  taxableAmount: number;
-  taxRate: number;
-  cgst: number;
-  sgst: number;
-  igst: number;
-  totalTax: number;
-}
-
 export const defaultTaxCalculator: TaxCalculator = {
   calculate(amount: number, party: 'BUYER' | 'SELLER', context: TaxContext): TaxBreakdown {
     const taxRate = 0.18;
@@ -397,7 +416,7 @@ export const defaultTaxCalculator: TaxCalculator = {
     // Auto-detect inter-state from GSTINs if not explicitly provided
     const buyerState = context?.buyerGstin?.slice(0, 2);
     const sellerState = context?.sellerGstin?.slice(0, 2);
-    const isInterState = context?.isInterState ?? (buyerState && sellerState && buyerState !== sellerState);
+    const isInterState = (buyerState && sellerState && buyerState !== sellerState);
     
     return {
       taxableAmount: amount,
@@ -406,7 +425,9 @@ export const defaultTaxCalculator: TaxCalculator = {
       sgst: isInterState ? 0 : Math.round(amount * 0.09),
       igst: isInterState ? totalTax : 0,
       totalTax,
-      hsCode: '999799'
+      hsCode: '999799',
+      taxType: isInterState ? 'IGST' : 'CGST_SGST',
+      explanation: `GST @ 18% on ${party} transaction fee`
     };
   }
 };

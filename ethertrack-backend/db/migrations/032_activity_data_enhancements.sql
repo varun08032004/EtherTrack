@@ -365,57 +365,57 @@ BEGIN
         -- Calculation engine version
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'engine_version') THEN
             ALTER TABLE emission_calculations ADD COLUMN engine_version VARCHAR(50);
-        END IF.
+        END IF;
         
         -- Unit conversion tracking
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'unit_conversion_applied') THEN
             ALTER TABLE emission_calculations ADD COLUMN unit_conversion_applied JSONB;
-        END IF.
+        END IF;
         
         -- Normalized values
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'normalized_quantity') THEN
             ALTER TABLE emission_calculations ADD COLUMN normalized_quantity NUMERIC(20,6);
-        END IF.
+        END IF;
         
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'normalized_unit') THEN
             ALTER TABLE emission_calculations ADD COLUMN normalized_unit VARCHAR(50);
-        END IF.
+        END IF;
         
         -- Uncertainty
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'uncertainty_pct') THEN
             ALTER TABLE emission_calculations ADD COLUMN uncertainty_pct NUMERIC(5,2);
-        END IF.
+        END IF;
         
         -- Gas breakdown
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'ghg_breakdown') THEN
             ALTER TABLE emission_calculations ADD COLUMN ghg_breakdown JSONB;
-        END IF.
+        END IF;
         
         -- Allocation
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'allocation_method') THEN
             ALTER TABLE emission_calculations ADD COLUMN allocation_method VARCHAR(50);
-        END IF.
+        END IF;
         
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'allocation_factor') THEN
             ALTER TABLE emission_calculations ADD COLUMN allocation_factor NUMERIC(10,6);
-        END IF.
+        END IF;
         
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'allocation_basis') THEN
             ALTER TABLE emission_calculations ADD COLUMN allocation_basis VARCHAR(100);
-        END IF.
+        END IF;
         
         -- Verification
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'verification_status') THEN
             ALTER TABLE emission_calculations ADD COLUMN verification_status VARCHAR(50) DEFAULT 'unverified';
-        END IF.
+        END IF;
         
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'verified_by') THEN
             ALTER TABLE emission_calculations ADD COLUMN verified_by UUID;
-        END IF.
+        END IF;
         
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'emission_calculations' AND column_name = 'verified_at') THEN
             ALTER TABLE emission_calculations ADD COLUMN verified_at TIMESTAMP;
-        END IF.
+        END IF;
     END IF;
 END $$;
 

@@ -1,6 +1,8 @@
 // Test Setup and Configuration - CommonJS for Jest on Windows
 // jest is already available as a global in Jest environment
 
+require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
+
 console.log('setup.js loaded');
 
 const mockPool = {
@@ -140,17 +142,17 @@ jest.mock('../../services/settlement/SettlementEngine.ts', () => {
   };
 }, { virtual: true });
 
-// Mock CreditTransferService for E2E tests
-jest.mock('../../services/credit-transfer/CreditTransferService.ts', () => {
-  const mockCreditTransferServiceInstance = {
-    executeTransfer: jest.fn(),
-    getTransfer: jest.fn(),
-    getTransfersByTrade: jest.fn()
-  };
-  return {
-    CreditTransferService: jest.fn().mockImplementation(() => mockCreditTransferServiceInstance)
-  };
-}, { virtual: true });
+// Mock CreditTransferService for E2E tests - disabled for unit tests
+// jest.mock('../../services/credit-transfer/CreditTransferService.ts', () => {
+//   const mockCreditTransferServiceInstance = {
+//     executeTransfer: jest.fn(),
+//     getTransfer: jest.fn(),
+//     getTransfersByTrade: jest.fn()
+//   };
+//   return {
+//     CreditTransferService: jest.fn().mockImplementation(() => mockCreditTransferServiceInstance)
+//   };
+// }, { virtual: true });
 
 // Mock ListingService for E2E tests
 jest.mock('../../services/listing/ListingService.ts', () => {
@@ -399,21 +401,6 @@ jest.mock('uuid', () => ({
   v4: () => '00000000-0000-4000-8000-000000000000',
   v5: () => '00000000-0000-5000-8000-000000000000',
   default: { v4: () => '00000000-0000-4000-8000-000000000000' }
-}));
-
-// Mock pg
-jest.mock('pg', () => ({
-  Pool: jest.fn().mockImplementation(() => mockPool),
-  Client: jest.fn().mockImplementation(() => ({
-    query: jest.fn().mockResolvedValue({ rows: [] }),
-    release: jest.fn()
-  })),
-  types: {
-    setTypeParser: jest.fn(),
-    getTypeParser: jest.fn()
-  },
-  defaults: {},
-  default: { Pool: jest.fn().mockImplementation(() => mockPool) }
 }));
 
 // Mock razorpay

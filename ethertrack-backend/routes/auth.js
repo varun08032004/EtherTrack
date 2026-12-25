@@ -145,7 +145,7 @@ router.post('/register', [
       console.warn('[register] Firebase user creation failed:', firebaseErr.message);
     }
 
-    const { rows } = await safeQuery(
+    const result = await safeQuery(
       `INSERT INTO users
          (email, password_hash, full_name, company_name, designation, is_company_account,
           email_otp, email_otp_expires, otp_attempts, firebase_uid, provider)
@@ -160,13 +160,18 @@ router.post('/register', [
       ]
     );
 
+    console.log('[register] safeQuery result:', JSON.stringify(result, null, 2));
+
+    const rows = result?.rows;
+    console.log('[register] rows:', JSON.stringify(rows, null, 2));
+
     sendVerificationEmail(email, { name: fullName, otp }).catch(e =>
       console.error('[register] verification email failed:', e.message)
     );
 
     res.status(201).json({
       message: 'Account created. Check your email for the OTP.',
-      userId:  rows[0].id,
+      userId:  rows?.[0]?.id,
     });
   } catch (e) {
     const isDev = process.env.NODE_ENV !== 'production';
@@ -355,12 +360,12 @@ router.post('/login', [
 
   const { email, password } = req.body;
   try {
-    const { rows } = await safeQuery(
+const { rows } = await safeQuery(
       `SELECT id, email, password_hash, full_name, company_name, role,
-              wallet_address, kyc_status, kyc_verified, email_verified, is_active,
+              wallet_address, kyc_status, kyc_verified_at as kyc_verified, email_verified, is_active,
               subscription_plan, plan_selected, subscription_renewal_date,
               subscription_cycle, inr_balance, two_fa_enabled, provider
-       FROM users WHERE email=$1`,
+         FROM users WHERE email=$1`,
       [email]
     );
 
@@ -632,7 +637,7 @@ router.get('/me', authenticate, async (req, res) => {
     const { rows } = await safeQuery(
       `SELECT
          id, email, full_name, company_name, role,
-         wallet_address, kyc_status, kyc_verified, email_verified, last_login,
+         wallet_address, kyc_status, kyc_verified_at as kyc_verified, email_verified, last_login,
          phone, bio, timezone, avatar_url, notification_prefs,
          company_gstin, company_pan, company_cin, industry_sector, company_type,
          is_company_account, designation, org_id, team_role,

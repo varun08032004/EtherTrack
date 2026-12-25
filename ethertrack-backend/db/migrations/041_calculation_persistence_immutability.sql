@@ -19,26 +19,27 @@ ALTER TABLE emission_calculations
     ADD COLUMN IF NOT EXISTS error_message TEXT,
     ADD COLUMN IF NOT EXISTS requested_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     ADD COLUMN IF NOT EXISTS started_at TIMESTAMP WITH TIME ZONE,
-    ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP WITH TIME ZONE;
+    ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP WITH TIME ZONE,
+    ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100);
 
 -- Index for status queries
 CREATE INDEX IF NOT EXISTS idx_emission_calculations_status ON emission_calculations(status);
-CREATE INDEX IF NOT EXISTS idx_emission_calculations_org_status ON emission_calculations(org_id, status);
+CREATE INDEX IF NOT EXISTS idx_emission_calculations_user_status ON emission_calculations(user_id, status);
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- DATABASE-LEVEL IDEMPOTENCY PROTECTION
 -- ─────────────────────────────────────────────────────────────────────────────
 
--- Make idempotency unique per organization
+-- Make idempotency unique per user
 -- This prevents race conditions at the database level
 DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_indexes 
-        WHERE indexname = 'unq_emission_calculations_idempotency_org'
+        WHERE indexname = 'unq_emission_calculations_idempotency_user'
     ) THEN
-        CREATE UNIQUE INDEX unq_emission_calculations_idempotency_org 
-        ON emission_calculations(idempotency_key, org_id) 
+        CREATE UNIQUE INDEX unq_emission_calculations_idempotency_user 
+        ON emission_calculations(idempotency_key, user_id) 
         WHERE idempotency_key IS NOT NULL;
     END IF;
 END $$;
@@ -122,7 +123,7 @@ CREATE TYPE calculation_audit_event_type AS ENUM (
 );
 
 CREATE TABLE IF NOT EXISTS calculation_audit_events (
-    event_id            UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    event_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     calculation_id      UUID NOT NULL REFERENCES emission_calculations(calculation_id) ON DELETE CASCADE,
     event_type          calculation_audit_event_type NOT NULL,
     actor_id            UUID REFERENCES users(id),
@@ -150,11 +151,16 @@ CREATE TYPE recalculation_trigger AS ENUM (
     'DATA_QUALITY_IMPROVEMENT'
 );
 
--- Enhance recalculation table with trigger type
-ALTER TABLE emission_calculation_recalculations
-    ADD COLUMN IF NOT EXISTS trigger_type recalculation_trigger DEFAULT 'MANUAL_CORRECTION',
-    ADD COLUMN IF NOT EXISTS original_hash VARCHAR(64), -- input_hash of original
-    ADD COLUMN IF NOT EXISTS new_hash VARCHAR(64);      -- input_hash of new
+-- Enhance recalculation table with trigger type (if table exists)
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'emission_calculation_recalculations') THEN
+        ALTER TABLE emission_calculation_recalculations
+            ADD COLUMN IF NOT EXISTS trigger_type recalculation_trigger DEFAULT 'MANUAL_CORRECTION',
+            ADD COLUMN IF NOT EXISTS original_hash VARCHAR(64), -- input_hash of original
+            ADD COLUMN IF NOT EXISTS new_hash VARCHAR(64);      -- input_hash of new
+    END IF;
+END $$;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- HELPER FUNCTIONS

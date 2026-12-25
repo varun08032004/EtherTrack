@@ -5,7 +5,7 @@
 BEGIN;
 
 -- Reporting Periods (fiscal years, calendar years, custom periods)
-CREATE TABLE reporting_periods (
+CREATE TABLE IF NOT EXISTS reporting_periods (
     period_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id            UUID NOT NULL REFERENCES organizations(org_id),
     bu_id             UUID REFERENCES business_units(bu_id),  -- Null = org-level
@@ -34,7 +34,7 @@ CREATE TABLE reporting_periods (
 );
 
 -- Base Years (GHGP base year management with recalculation triggers)
-CREATE TABLE base_years (
+CREATE TABLE IF NOT EXISTS base_years (
     base_year_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id            UUID NOT NULL REFERENCES organizations(org_id),
     bu_id             UUID REFERENCES business_units(bu_id),  -- Null = org-level base year
@@ -71,7 +71,7 @@ CREATE TABLE base_years (
 );
 
 -- Base Year Recalculation Log (audit trail for every recalculation)
-CREATE TABLE base_year_recalculations (
+CREATE TABLE IF NOT EXISTS base_year_recalculations (
     recalc_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     base_year_id      UUID NOT NULL REFERENCES base_years(base_year_id),
     trigger_type      VARCHAR(50) NOT NULL,  -- 'structural_change', 'methodology_change', 'factor_version_change', 'manual', 'error_correction'
@@ -107,7 +107,7 @@ CREATE TABLE base_year_recalculations (
 );
 
 -- Structural Changes Log (triggers for base year recalculation)
-CREATE TABLE structural_changes (
+CREATE TABLE IF NOT EXISTS structural_changes (
     change_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id            UUID NOT NULL REFERENCES organizations(org_id),
     bu_id             UUID REFERENCES business_units(bu_id),
@@ -135,7 +135,7 @@ CREATE TABLE structural_changes (
 );
 
 -- Methodology Versions (for tracking which methodology version was used per period)
-CREATE TABLE methodology_versions (
+CREATE TABLE IF NOT EXISTS methodology_versions (
     version_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     template_code     VARCHAR(50) NOT NULL REFERENCES methodology_templates(template_code),
     version           VARCHAR(50) NOT NULL,  -- '1.0', '2024.1', etc.
@@ -152,7 +152,7 @@ CREATE TABLE methodology_versions (
 );
 
 -- Period-Methodology Mapping (which methodology version used for which period)
-CREATE TABLE period_methodology_mapping (
+CREATE TABLE IF NOT EXISTS period_methodology_mapping (
     mapping_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     period_id         UUID NOT NULL REFERENCES reporting_periods(period_id),
     methodology_version_id UUID NOT NULL REFERENCES methodology_versions(version_id),
@@ -164,22 +164,22 @@ CREATE TABLE period_methodology_mapping (
 );
 
 -- Indexes
-CREATE INDEX idx_reporting_periods_org ON reporting_periods(org_id);
-CREATE INDEX idx_reporting_periods_bu ON reporting_periods(bu_id);
-CREATE INDEX idx_reporting_periods_year ON reporting_periods(year);
-CREATE INDEX idx_reporting_periods_dates ON reporting_periods(start_date, end_date);
-CREATE INDEX idx_reporting_periods_status ON reporting_periods(status);
-CREATE INDEX idx_base_years_org ON base_years(org_id);
-CREATE INDEX idx_base_years_bu ON base_years(bu_id);
-CREATE INDEX idx_base_years_year ON base_years(year);
-CREATE INDEX idx_base_years_active ON base_years(is_active) WHERE is_active = TRUE;
-CREATE INDEX idx_base_year_recalculations_base ON base_year_recalculations(base_year_id);
-CREATE INDEX idx_base_year_recalculations_status ON base_year_recalculations(status);
-CREATE INDEX idx_structural_changes_org ON structural_changes(org_id);
-CREATE INDEX idx_structural_changes_bu ON structural_changes(bu_id);
-CREATE INDEX idx_structural_changes_status ON structural_changes(status);
-CREATE INDEX idx_methodology_versions_template ON methodology_versions(template_code);
-CREATE INDEX idx_period_methodology_period ON period_methodology_mapping(period_id);
+CREATE INDEX IF NOT EXISTS idx_reporting_periods_org ON reporting_periods(org_id);
+CREATE INDEX IF NOT EXISTS idx_reporting_periods_bu ON reporting_periods(bu_id);
+CREATE INDEX IF NOT EXISTS idx_reporting_periods_year ON reporting_periods(year);
+CREATE INDEX IF NOT EXISTS idx_reporting_periods_dates ON reporting_periods(start_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_reporting_periods_status ON reporting_periods(status);
+CREATE INDEX IF NOT EXISTS idx_base_years_org ON base_years(org_id);
+CREATE INDEX IF NOT EXISTS idx_base_years_bu ON base_years(bu_id);
+CREATE INDEX IF NOT EXISTS idx_base_years_year ON base_years(year);
+CREATE INDEX IF NOT EXISTS idx_base_years_active ON base_years(is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_base_year_recalculations_base ON base_year_recalculations(base_year_id);
+CREATE INDEX IF NOT EXISTS idx_base_year_recalculations_status ON base_year_recalculations(status);
+CREATE INDEX IF NOT EXISTS idx_structural_changes_org ON structural_changes(org_id);
+CREATE INDEX IF NOT EXISTS idx_structural_changes_bu ON structural_changes(bu_id);
+CREATE INDEX IF NOT EXISTS idx_structural_changes_status ON structural_changes(status);
+CREATE INDEX IF NOT EXISTS idx_methodology_versions_template ON methodology_versions(template_code);
+CREATE INDEX IF NOT EXISTS idx_period_methodology_period ON period_methodology_mapping(period_id);
 
 -- Triggers for updated_at
 CREATE OR REPLACE FUNCTION update_reporting_periods_updated_at()
@@ -187,6 +187,7 @@ RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_reporting_periods_updated_at ON reporting_periods;
 CREATE TRIGGER trg_reporting_periods_updated_at
 BEFORE UPDATE ON reporting_periods
 FOR EACH ROW EXECUTE FUNCTION update_reporting_periods_updated_at();
@@ -196,6 +197,7 @@ RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_base_years_updated_at ON base_years;
 CREATE TRIGGER trg_base_years_updated_at
 BEFORE UPDATE ON base_years
 FOR EACH ROW EXECUTE FUNCTION update_base_years_updated_at();
@@ -203,8 +205,9 @@ FOR EACH ROW EXECUTE FUNCTION update_base_years_updated_at();
 CREATE OR REPLACE FUNCTION update_base_year_recalculations_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
-$$ LANGUAGE plpgsql.
+$$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_base_year_recalculations_updated_at ON base_year_recalculations;
 CREATE TRIGGER trg_base_year_recalculations_updated_at
 BEFORE UPDATE ON base_year_recalculations
 FOR EACH ROW EXECUTE FUNCTION update_base_year_recalculations_updated_at();
@@ -212,8 +215,9 @@ FOR EACH ROW EXECUTE FUNCTION update_base_year_recalculations_updated_at();
 CREATE OR REPLACE FUNCTION update_structural_changes_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
-$$ LANGUAGE plpgsql.
+$$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_structural_changes_updated_at ON structural_changes;
 CREATE TRIGGER trg_structural_changes_updated_at
 BEFORE UPDATE ON structural_changes
 FOR EACH ROW EXECUTE FUNCTION update_structural_changes_updated_at();
@@ -221,8 +225,9 @@ FOR EACH ROW EXECUTE FUNCTION update_structural_changes_updated_at();
 CREATE OR REPLACE FUNCTION update_methodology_versions_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
-$$ LANGUAGE plpgsql.
+$$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_methodology_versions_updated_at ON methodology_versions;
 CREATE TRIGGER trg_methodology_versions_updated_at
 BEFORE UPDATE ON methodology_versions
 FOR EACH ROW EXECUTE FUNCTION update_methodology_versions_updated_at();
@@ -230,8 +235,9 @@ FOR EACH ROW EXECUTE FUNCTION update_methodology_versions_updated_at();
 CREATE OR REPLACE FUNCTION update_period_methodology_mapping_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
-$$ LANGUAGE plpgsql.
+$$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_period_methodology_mapping_updated_at ON period_methodology_mapping;
 CREATE TRIGGER trg_period_methodology_mapping_updated_at
 BEFORE UPDATE ON period_methodology_mapping
 FOR EACH ROW EXECUTE FUNCTION update_period_methodology_mapping_updated_at();
@@ -245,8 +251,9 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql.
+$$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_validate_reporting_period_dates ON reporting_periods;
 CREATE TRIGGER trg_validate_reporting_period_dates
 BEFORE INSERT OR UPDATE ON reporting_periods
 FOR EACH ROW EXECUTE FUNCTION validate_reporting_period_dates();
@@ -262,6 +269,6 @@ BEGIN
     -- Actual recalculation triggering logic would be in application layer
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql.
+$$ LANGUAGE plpgsql;
 
 COMMIT;

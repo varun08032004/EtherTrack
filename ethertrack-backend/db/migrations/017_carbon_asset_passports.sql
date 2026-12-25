@@ -32,7 +32,7 @@ CREATE TYPE eligibility_scheme AS ENUM (
 
 -- Carbon Asset Passports
 CREATE TABLE carbon_asset_passports (
-    passport_id           UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    passport_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     asset_id              UUID NOT NULL REFERENCES carbon_batches(id) ON DELETE CASCADE,
     CONSTRAINT uq_carbon_asset_passports_asset UNIQUE (asset_id),
     
@@ -114,7 +114,7 @@ CREATE TABLE carbon_asset_passports (
 
 -- Asset Eligibility Rules (per scheme)
 CREATE TABLE asset_eligibility_rules (
-    rule_id               UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    rule_id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     scheme                eligibility_scheme NOT NULL,
     instrument_type       carbon_instrument_type NOT NULL,
     
@@ -137,7 +137,7 @@ CREATE TABLE asset_eligibility_rules (
 
 -- Asset Quality Scores (ECS breakdown)
 CREATE TABLE asset_quality_scores (
-    score_id              UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    score_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     batch_id              UUID NOT NULL REFERENCES carbon_batches(id) ON DELETE CASCADE,
     
     -- Dimension Scores (0-100)
@@ -167,12 +167,12 @@ CREATE TABLE asset_quality_scores (
     calculated_at         TIMESTAMP DEFAULT NOW(),
     calculated_by         UUID REFERENCES users(id),
     
-    UNIQUE (asset_id)
+    UNIQUE (batch_id)
 );
 
 -- Asset Price History
 CREATE TABLE asset_price_history (
-    history_id            UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    history_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     batch_id              UUID NOT NULL REFERENCES carbon_batches(id) ON DELETE CASCADE,
     
     -- Price Point
@@ -190,11 +190,10 @@ CREATE TABLE asset_price_history (
     high_price            NUMERIC(20,2),
     low_price             NUMERIC(20,2),
     close_price           NUMERIC(20,2),
-    volume                BIGINT DEFAULT 0,
     
     created_at            TIMESTAMP DEFAULT NOW(),
     
-    UNIQUE (asset_id, date, source)
+    UNIQUE (batch_id, date, source)
 );
 
 -- Indexes
@@ -213,11 +212,11 @@ CREATE INDEX idx_carbon_asset_passports_ccts_compliance ON carbon_asset_passport
 CREATE INDEX idx_asset_eligibility_rules_scheme ON asset_eligibility_rules(scheme);
 CREATE INDEX idx_asset_eligibility_rules_active ON asset_eligibility_rules(is_active) WHERE is_active = TRUE;
 
-CREATE INDEX idx_asset_quality_scores_asset ON asset_quality_scores(asset_id);
+CREATE INDEX idx_asset_quality_scores_asset ON asset_quality_scores(batch_id);
 CREATE INDEX idx_asset_quality_scores_score ON asset_quality_scores(overall_score DESC);
 CREATE INDEX idx_asset_quality_scores_grade ON asset_quality_scores(grade);
 
-CREATE INDEX idx_asset_price_history_asset ON asset_price_history(asset_id);
+CREATE INDEX idx_asset_price_history_asset ON asset_price_history(batch_id);
 CREATE INDEX idx_asset_price_history_date ON asset_price_history(date DESC);
 CREATE INDEX idx_asset_price_history_source ON asset_price_history(source);
 

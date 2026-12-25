@@ -17,7 +17,7 @@
 
 const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
-const { requireServiceTokenFor } = require('../middleware/serviceAuth');
+const { requireServiceToken, requireServiceTokenFor } = require('../middleware/serviceAuth');
 const { setPrice, listPrices } = require('../services/pricing');
 
 const pricingOpsLimiter = rateLimit({
@@ -29,10 +29,23 @@ const pricingOpsLimiter = rateLimit({
 });
 
 router.use(pricingOpsLimiter);
+
+// GET uses read token (OPS_SYNC_SERVICE_TOKEN), PATCH uses write token (PLATFORM_SYNC_PRICING_WRITE_TOKEN)
+router.get('/', requireServiceToken, async (req, res) => {
+  console.log(`[ops-integration-pricing] ${req.method} ${req.originalUrl} — service call authorized (read)`);
+  try {
+    const prices = await listPrices();
+    res.json({ prices });
+  } catch (e) {
+    console.error('[ops-integration-pricing:list]', e.message);
+    res.status(500).json({ error: 'Failed to fetch prices' });
+  }
+});
+
 router.use(requireServiceTokenFor('PLATFORM_SYNC_PRICING_WRITE_TOKEN'));
 
 router.use((req, res, next) => {
-  console.log(`[ops-integration-pricing] ${req.method} ${req.originalUrl} — service call authorized`);
+  console.log(`[ops-integration-pricing] ${req.method} ${req.originalUrl} — service call authorized (write)`);
   next();
 });
 
@@ -79,17 +92,6 @@ router.patch('/:plan/:cycle', async (req, res) => {
   } catch (e) {
     console.error('[ops-integration-pricing:patch]', e.message);
     res.status(500).json({ error: e.message });
-  }
-});
-
-// GET /api/ops-integration-pricing — current overrides
-router.get('/', async (req, res) => {
-  try {
-    const prices = await listPrices();
-    res.json({ prices });
-  } catch (e) {
-    console.error('[ops-integration-pricing:list]', e.message);
-    res.status(500).json({ error: 'Failed to fetch prices' });
   }
 });
 

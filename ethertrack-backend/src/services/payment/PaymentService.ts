@@ -41,27 +41,36 @@ export class PaymentService {
     sellerId: string;
     transfers?: Array<{ account: string; amount: number; notes?: any }>;
     notes?: Record<string, string>;
-  }): Promise<{ orderId: string; amount: number; currency: string }> {
+    paymentCapture?: boolean; // true = auto-capture (default), false = manual capture
+  }): Promise<{ orderId: string; amount: number; currency: string; paymentCapture: boolean }> {
     if (!this.razorpay) {
       throw new Error('Razorpay not configured');
     }
 
+    const paymentCapture = input.paymentCapture !== false; // default to auto-capture
     const order = await this.razorpay.orders.create({
       amount: input.amount,
       currency: 'INR',
       transfers: input.transfers || [],
+      payment_capture: paymentCapture ? 1 : 0,
       notes: {
         payment_id: input.paymentId,
         buyer_id: input.buyerId,
         seller_id: input.sellerId,
         ...input.notes
       },
-    });
+    } as any) as any;
 
     // Update payment with Razorpay order ID
     await query(
       `UPDATE payments SET provider_reference = $1, updated_at = NOW() WHERE payment_id = $2`,
       [order.id, input.paymentId]
+    );
+
+    // Store capture strategy in payment metadata
+    await query(
+      `UPDATE payments SET metadata = jsonb_set(coalesce(metadata, '{}'), '{paymentCapture}', $1) WHERE payment_id = $2`,
+      [JSON.stringify(paymentCapture), input.paymentId]
     );
 
     // Record payment attempt
@@ -71,10 +80,20 @@ export class PaymentService {
       [uuidv4(), input.paymentId, order.id]
     );
 
-    return { orderId: order.id, amount: order.amount, currency: order.currency };
+    return { orderId: order.id, amount: order.amount, currency: order.currency, paymentCapture };
   }
 
-  async verifyRazorpayPayment(paymentId: string, razorpayPaymentId: string, razorpaySignature: string): Promise<{ verified: boolean; payment: Payment }> {
+  async fetchRazorpayPayment(razorpayPaymentId: string): Promise<any> {
+    if (!this.razorpay) throw new Error('Razorpay not configured');
+    return this.razorpay.payments.fetch(razorpayPaymentId);
+  }
+
+  async fetchRazorpayOrder(razorpayOrderId: string): Promise<any> {
+    if (!this.razorpay) throw new Error('Razorpay not configured');
+    return this.razorpay.orders.fetch(razorpayOrderId);
+  }
+
+  async verifyRazorpayPayment(paymentId: string, razorpayPaymentId: string, razorpaySignature: string): Promise<{ verified: boolean; payment: Payment; razorpayStatus?: string }> {
     const { rows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
     if (!rows.length) throw new Error('Payment not found');
 
@@ -91,38 +110,91 @@ export class PaymentService {
       .update(`${orderId}|${razorpayPaymentId}`)
       .digest('hex');
 
-    const verified = expectedSignature === razorpaySignature;
+    const signatureValid = expectedSignature === razorpaySignature;
 
-    await withTransaction(async (client) => {
-      if (verified) {
-        await client.query(
-          `UPDATE payments 
-           SET status = 'CAPTURED', provider_reference = $1, completed_at = NOW(), updated_at = NOW()
-           WHERE payment_id = $2`,
-          [razorpayPaymentId, paymentId]
-        );
-
-        await client.query(
-          `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, completed_at)
-           VALUES ($1,$2,$3,'SUCCESS',NOW())`,
-          [uuidv4(), paymentId, razorpayPaymentId]
-        );
-      } else {
+    if (!signatureValid) {
+      await withTransaction(async (client) => {
         await client.query(
           `UPDATE payments SET status = 'FAILED', updated_at = NOW() WHERE payment_id = $1`,
           [paymentId]
         );
-
         await client.query(
           `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, error_message, completed_at)
            VALUES ($1,$2,$3,'FAILED','Invalid signature',NOW())`,
           [uuidv4(), paymentId, razorpayPaymentId]
         );
+      });
+      const { rows: updatedRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
+      return { verified: false, payment: this.mapRowToPayment(updatedRows[0]) };
+    }
+
+    // Signature valid - now verify actual payment status with Razorpay
+    let razorpayPayment;
+    let razorpayStatus = 'unknown';
+    try {
+      razorpayPayment = await this.fetchRazorpayPayment(razorpayPaymentId);
+      razorpayStatus = razorpayPayment.status;
+    } catch (e) {
+      // If we can't fetch from Razorpay, log but don't fail - signature was valid
+      razorpayStatus = 'unverified';
+    }
+
+    // For auto-capture orders (payment_capture=1), payment MUST be 'captured'
+    // 'authorized' status means capture hasn't happened yet (race condition or manual capture order)
+    // We only accept 'captured' as verified for auto-capture orders
+    const isAutoCapture = payment.metadata?.paymentCapture === true || payment.metadata?.paymentCapture === 'true';
+    
+    let isPaymentSuccessful = false;
+    let newInternalStatus = 'FAILED';
+    
+    if (razorpayStatus === 'captured') {
+      isPaymentSuccessful = true;
+      newInternalStatus = 'SETTLED';
+    } else if (razorpayStatus === 'authorized') {
+      if (isAutoCapture) {
+        // Auto-capture order but still authorized - capture may be in progress or failed
+        // Don't treat as successful yet; require explicit capture confirmation
+        isPaymentSuccessful = false;
+        newInternalStatus = 'AUTHORIZED'; // Keep as authorized, will be retried
+      } else {
+        // Manual capture order - authorized means ready for capture
+        isPaymentSuccessful = true;
+        newInternalStatus = 'AUTHORIZED';
+      }
+    } else if (razorpayStatus === 'failed' || razorpayStatus === 'refunded') {
+      isPaymentSuccessful = false;
+      newInternalStatus = 'FAILED';
+    } else {
+      // created, unverified, unknown - not successful yet
+      isPaymentSuccessful = false;
+      newInternalStatus = 'PENDING';
+    }
+
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE payments 
+         SET status = $1, provider_reference = $2, completed_at = CASE WHEN $1 IN ('SETTLED', 'FAILED') THEN NOW() ELSE completed_at END, updated_at = NOW()
+         WHERE payment_id = $3`,
+        [newInternalStatus, razorpayPaymentId, paymentId]
+      );
+
+      if (isPaymentSuccessful) {
+        await client.query(
+          `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, completed_at)
+           VALUES ($1,$2,$3,'SUCCESS',NOW())`,
+          [uuidv4(), paymentId, razorpayPaymentId]
+        );
+      } else if (newInternalStatus === 'FAILED') {
+        await client.query(
+          `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, error_message, completed_at)
+           VALUES ($1,$2,$3,'FAILED',$4,NOW())`,
+          [uuidv4(), paymentId, razorpayPaymentId, `Payment status: ${razorpayStatus}`]
+        );
       }
     });
 
     const { rows: updatedRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
-    return { verified, payment: this.mapRowToPayment(updatedRows[0]) };
+    return { verified: isPaymentSuccessful, payment: this.mapRowToPayment(updatedRows[0]), razorpayStatus };
   }
 
   async captureRazorpayPayment(paymentId: string, amount?: number): Promise<Payment> {
@@ -132,22 +204,135 @@ export class PaymentService {
     if (!rows.length) throw new Error('Payment not found');
 
     const payment = rows[0];
-    const orderId = payment.provider_reference;
 
-    if (!orderId) throw new Error('No Razorpay order ID');
+    // Find the authorized payment ID from attempts
+    const { rows: attempts } = await query(
+      `SELECT provider_reference FROM payment_attempts 
+       WHERE payment_id = $1 AND status IN ('PENDING', 'SUCCESS') 
+       ORDER BY created_at DESC LIMIT 1`,
+      [paymentId]
+    );
 
-    // Razorpay auto-captures by default, but we can explicitly capture if needed
-    if (amount) {
-      await this.razorpay.payments.capture(razorpayPaymentId, amount);
+    if (!attempts.length) throw new Error('No payment attempt found to capture');
+
+    const razorpayPaymentId = attempts[0].provider_reference;
+
+    // Fetch payment to check current status and capture strategy
+    const razorpayPayment = await this.fetchRazorpayPayment(razorpayPaymentId);
+    
+    if (razorpayPayment.status === 'captured') {
+      // Already captured - idempotent success
+      await query(
+        `UPDATE payments SET status = 'SETTLED', completed_at = NOW(), updated_at = NOW() WHERE payment_id = $1`,
+        [paymentId]
+      );
+      await query(
+        `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, completed_at)
+         VALUES ($1,$2,$3,'SUCCESS',NOW())`,
+        [uuidv4(), paymentId, razorpayPaymentId]
+      );
+      const { rows: settledRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
+      return this.mapRowToPayment(settledRows[0]);
     }
+
+    if (razorpayPayment.status !== 'authorized') {
+      throw new Error(`Payment not in capturable state: ${razorpayPayment.status}`);
+    }
+
+    // Capture the payment - amount in paise (Razorpay expects paise)
+    const captureAmount = amount ? amount : razorpayPayment.amount;
+    await (this.razorpay.payments.capture as any)(razorpayPaymentId, captureAmount);
 
     await query(
       `UPDATE payments SET status = 'SETTLED', completed_at = NOW(), updated_at = NOW() WHERE payment_id = $1`,
       [paymentId]
     );
 
+    await query(
+      `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, completed_at)
+       VALUES ($1,$2,$3,'SUCCESS',NOW())`,
+      [uuidv4(), paymentId, razorpayPaymentId]
+    );
+
     const { rows: settledRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
-    return this.mapRowToPayment(rows[0]);
+    return this.mapRowToPayment(settledRows[0]);
+  }
+
+  async releaseRazorpayAuthorization(paymentId: string): Promise<Payment> {
+    if (!this.razorpay) throw new Error('Razorpay not configured');
+
+    const { rows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
+    if (!rows.length) throw new Error('Payment not found');
+
+    const payment = rows[0];
+
+    // Find the authorized payment ID from attempts
+    const { rows: attempts } = await query(
+      `SELECT provider_reference FROM payment_attempts 
+       WHERE payment_id = $1 AND status IN ('PENDING', 'SUCCESS') 
+       ORDER BY created_at DESC LIMIT 1`,
+      [paymentId]
+    );
+
+    if (!attempts.length) {
+      // No payment attempt to release, just update status
+      await query(
+        `UPDATE payments SET status = 'FAILED', updated_at = NOW() WHERE payment_id = $1`,
+        [paymentId]
+      );
+      const { rows: updatedRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
+      return this.mapRowToPayment(updatedRows[0]);
+    }
+
+    const razorpayPaymentId = attempts[0].provider_reference;
+
+    // Fetch actual payment status from Razorpay
+    let razorpayStatus = 'unknown';
+    try {
+      const razorpayPayment = await this.fetchRazorpayPayment(razorpayPaymentId);
+      razorpayStatus = razorpayPayment.status;
+      
+      if (razorpayStatus === 'captured') {
+        // Payment was already captured - cannot release, mark as settled
+        await query(
+          `UPDATE payments SET status = 'SETTLED', updated_at = NOW() WHERE payment_id = $1`,
+          [paymentId]
+        );
+        const { rows: updatedRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
+        return this.mapRowToPayment(updatedRows[0]);
+      }
+      
+      if (razorpayStatus === 'authorized') {
+        // Payment is authorized but not captured - for manual capture orders, 
+        // we cannot void via API. The authorization will expire in 7 days.
+        // Mark locally as FAILED but record actual provider status.
+        await query(
+          `UPDATE payments SET status = 'FAILED', metadata = jsonb_set(coalesce(metadata, '{}'), '{providerStatus}', $1), updated_at = NOW() WHERE payment_id = $2`,
+          [JSON.stringify(razorpayStatus), paymentId]
+        );
+      } else {
+        // Other status (failed, refunded, etc.)
+        await query(
+          `UPDATE payments SET status = 'FAILED', metadata = jsonb_set(coalesce(metadata, '{}'), '{providerStatus}', $1), updated_at = NOW() WHERE payment_id = $2`,
+          [JSON.stringify(razorpayStatus), paymentId]
+        );
+      }
+    } catch (e) {
+      // If we can't fetch from Razorpay, mark as FAILED locally but record uncertainty
+      await query(
+        `UPDATE payments SET status = 'FAILED', metadata = jsonb_set(coalesce(metadata, '{}'), '{providerStatus}', $1), updated_at = NOW() WHERE payment_id = $2`,
+        [JSON.stringify('unverified'), paymentId]
+      );
+    }
+
+    await query(
+      `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, error_message, completed_at)
+       VALUES ($1,$2,$3,'FAILED',$4,NOW())`,
+      [uuidv4(), paymentId, razorpayPaymentId, `Authorization released/expired (provider: ${razorpayStatus})`]
+    );
+
+    const { rows: updatedRows } = await query('SELECT * FROM payments WHERE payment_id = $1', [paymentId]);
+    return this.mapRowToPayment(updatedRows[0]);
   }
 
   async refundRazorpayPayment(paymentId: string, amount?: number, reason?: string): Promise<Payment> {
@@ -375,6 +560,7 @@ export class PaymentService {
       providerReference: row.provider_reference,
       status: row.status,
       idempotencyKey: row.idempotency_key,
+      metadata: row.metadata,
       createdAt: row.created_at,
       completedAt: row.completed_at,
       updatedAt: row.updated_at

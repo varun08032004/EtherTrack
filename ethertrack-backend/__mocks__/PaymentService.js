@@ -1,14 +1,13 @@
-// Mock for PaymentService
-
-class PaymentService {
-  constructor() {
-    this.createRazorpayOrder = jest.fn().mockResolvedValue({ id: 'order_test', amount: 100000, currency: 'INR', status: 'created' });
-    this.verifyRazorpayPayment = jest.fn().mockResolvedValue({ verified: true, paymentId: 'pay_test' });
-    this.createRazorpayOrder = jest.fn().mockResolvedValue({ id: 'order_test', amount: 100000, currency: 'INR', status: 'created' });
-    this.verifyRazorpayPayment = jest.fn().mockResolvedValue({ verified: true, paymentId: 'pay_test' });
-    this.processInrWalletPayment = jest.fn().mockResolvedValue({ success: true, txHash: '0xinr_tx' });
-    this.processEthPayment = jest.fn().mockResolvedValue({ success: true, txHash: '0xeth_tx' });
-  }
-}
-
-module.exports = { PaymentService };
+// Mock for ../src/services/payment/PaymentService
+module.exports = {
+  PaymentService: jest.fn().mockImplementation(() => ({
+    createRazorpayOrder: jest.fn().mockResolvedValue({ orderId: 'test-order', amount: 10000, currency: 'INR', paymentCapture: true }),
+    captureRazorpayPayment: jest.fn().mockResolvedValue({}),
+    fetchRazorpayPayment: jest.fn().mockResolvedValue({ status: 'captured' }),
+    verifyRazorpayPayment: jest.fn().mockResolvedValue({ verified: true, payment: {} }),
+    createPayment: jest.fn().mockResolvedValue({ paymentId: 'test-payment' }),
+    verifyPayment: jest.fn().mockResolvedValue({ verified: true }),
+    refundPayment: jest.fn().mockResolvedValue({}),
+    getPayment: jest.fn().mockResolvedValue({}),
+  })),
+};

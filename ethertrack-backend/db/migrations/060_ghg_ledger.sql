@@ -16,7 +16,7 @@ CREATE TYPE ghg_ledger_state AS ENUM (
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE ghg_ledger (
     -- Identity
-    ledger_id             UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    ledger_id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     calculation_id        UUID NOT NULL REFERENCES emission_calculations(calculation_id) ON DELETE RESTRICT,
     organization_id       UUID NOT NULL REFERENCES organizations(org_id) ON DELETE RESTRICT,
     facility_id           UUID REFERENCES facilities(facility_id) ON DELETE SET NULL,
@@ -391,14 +391,14 @@ SELECT
      JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED'
      WHERE ec.factor_version_id IS DISTINCT FROM gl.factor_version_id
     ) AS factor_version_mismatches,
-    (SELECT COUNT(*) FROM emission_calculations ec
-     JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED'
-     WHERE ec.calculation_hash IS DISTINCT FROM gl.calculation_hash
-    ) AS hash_mismatches,
-    (SELECT COUNT(*) FROM emission_calculations ec
-     JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED'
-     WHERE ec.org_id IS DISTINCT FROM gl.organization_id
-        OR ec.date IS DISTINCT FROM gl.activity_date
-    ) AS dimension_mismatches;
+(SELECT COUNT(*) FROM emission_calculations ec
+      JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED'
+      WHERE ec.input_hash IS DISTINCT FROM gl.calculation_hash
+     ) AS hash_mismatches,
+(SELECT COUNT(*) FROM emission_calculations ec
+      JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED'
+      WHERE ec.user_id IS DISTINCT FROM gl.organization_id
+         OR ec.date IS DISTINCT FROM gl.activity_date
+     ) AS dimension_mismatches;
 
 COMMIT;

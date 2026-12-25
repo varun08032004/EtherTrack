@@ -370,7 +370,7 @@ router.post('/credits/:id/approve', isAdmin, async (req, res) => {
   try {
     const { rows: batch } = await query(
       `SELECT b.*, u.email, u.full_name, u.wallet_address
-       FROM carbon_batches b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=$1`, [id]
+       FROM carbon_batches b LEFT JOIN users u ON u.id=b.developer_id WHERE b.id=$1`, [id]
     );
     if (!batch.length) return res.status(404).json({ error: 'Not found' });
     if (batch[0].admin_status !== 'pending') return res.status(400).json({ error: 'Already reviewed' });
@@ -449,7 +449,7 @@ router.post('/credits/:id/retry-mint', isAdmin, async (req, res) => {
   const { id } = req.params;
   try {
     const { rows } = await query(
-      `SELECT cb.*, u.wallet_address, u.email, u.full_name FROM carbon_batches cb JOIN users u ON u.id=cb.user_id WHERE cb.id=$1`, [id]
+      `SELECT cb.*, u.wallet_address, u.email, u.full_name FROM carbon_batches cb JOIN users u ON u.id=cb.developer_id WHERE cb.id=$1`, [id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Batch not found' });
     const batch = rows[0];
@@ -481,7 +481,7 @@ router.post('/credits/:id/retry-mint', isAdmin, async (req, res) => {
     }
   } catch (e) {
     try {
-      const { rows } = await query(`SELECT cb.project_name, u.email, u.full_name FROM carbon_batches cb JOIN users u ON u.id=cb.user_id WHERE cb.id=$1`, [id]);
+      const { rows } = await query(`SELECT cb.project_name, u.email, u.full_name FROM carbon_batches cb JOIN users u ON u.id=cb.developer_id WHERE cb.id=$1`, [id]);
       if (rows[0]?.email) {
         await sendTokenizationFailedEmail(rows[0].email, {
           name: rows[0].full_name, projectName: rows[0].project_name,
@@ -500,7 +500,7 @@ router.post('/credits/:id/reject', isAdmin, async (req, res) => {
   if (!reason) return res.status(400).json({ error: 'Rejection reason required' });
   try {
     const { rows: batch } = await query(
-      `SELECT b.*, u.email, u.full_name FROM carbon_batches b LEFT JOIN users u ON u.id=b.user_id WHERE b.id=$1`, [id]
+      `SELECT b.*, u.email, u.full_name FROM carbon_batches b LEFT JOIN users u ON u.id=b.developer_id WHERE b.id=$1`, [id]
     );
     if (!batch.length) return res.status(404).json({ error: 'Not found' });
 
@@ -559,7 +559,7 @@ router.post('/credits/:id/assign-wallet-and-mint', isAdmin, async (req, res) => 
   // Custodial model: walletAddress is optional - if not provided, mints to custody wallet
   try {
     const { rows } = await query(
-      `SELECT cb.*, u.id AS user_id, u.email, u.full_name FROM carbon_batches cb JOIN users u ON u.id=cb.user_id WHERE cb.id=$1`, [id]
+      `SELECT cb.*, u.id AS user_id, u.email, u.full_name FROM carbon_batches cb JOIN users u ON u.id=cb.developer_id WHERE cb.id=$1`, [id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Batch not found' });
     if (rows[0].admin_status !== 'approved') return res.status(400).json({ error: 'Batch must be approved first' });
@@ -605,7 +605,7 @@ router.get('/credits/:id/mint-errors', isAdmin, async (req, res) => {
               cb.vintage_year, cb.expiry_date, cb.admin_status, cb.status, cb.token_id,
               cb.admin_notes, cb.tx_hash_mint, cb.created_at, cb.updated_at,
               u.wallet_address, u.email, u.full_name, u.kyc_verified
-       FROM carbon_batches cb JOIN users u ON u.id = cb.user_id WHERE cb.id = $1`, [id]
+       FROM carbon_batches cb JOIN users u ON u.id = cb.developer_id WHERE cb.id = $1`, [id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Batch not found' });
     const b = rows[0];
@@ -819,7 +819,7 @@ router.post('/trades/:id/reconcile', isAdmin, async (req, res) => {
     const trade = rows[0];
     if (trade.status !== 'completed') return res.status(400).json({ error: 'Trade must be completed to reconcile' });
 
-    const { rows: existing } = await query(`SELECT id FROM carbon_batches WHERE user_id=$1 AND token_id=$2`, [trade.buyer_id, trade.token_id]);
+    const { rows: existing } = await query(`SELECT id FROM carbon_batches WHERE developer_id=$1 AND token_id=$2`, [trade.buyer_id, trade.token_id]);
     if (existing.length > 0) {
       await query(`UPDATE carbon_batches SET available_credits=available_credits+$1, total_credits=total_credits+$1, updated_at=NOW() WHERE id=$2`, [trade.quantity, existing[0].id]);
     } else {
@@ -827,7 +827,7 @@ router.post('/trades/:id/reconcile', isAdmin, async (req, res) => {
       if (!src.length) return res.status(400).json({ error: 'Source batch not found — cannot auto-reconcile' });
       const s = src[0];
       await query(
-        `INSERT INTO carbon_batches (user_id,project_id,project_name,project_location,country,standard,project_type,developer,quantity,total_credits,available_credits,retired_credits,vintage_year,expiry_date,registry_serial,token_id,status,admin_status,price_per_credit_inr,credit_type,cbam_eligible,corresponding_adjustment,sdg_tags,created_at,updated_at)
+        `INSERT INTO carbon_batches (developer_id,project_id,project_name,project_location,country,standard,project_type,developer,quantity,total_credits,available_credits,retired_credits,vintage_year,expiry_date,registry_serial,token_id,status,admin_status,price_per_credit_inr,credit_type,cbam_eligible,corresponding_adjustment,sdg_tags,created_at,updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$9,0,$10,$11,$12,$13,'tokenised','approved',$14,$15,$16,$17,$18,NOW(),NOW())`,
         [trade.buyer_id,s.project_id,s.project_name,s.project_location,s.country,s.standard,s.project_type,s.developer,trade.quantity,s.vintage_year,s.expiry_date,s.registry_serial,trade.token_id,trade.price_per_credit_inr,s.credit_type,s.cbam_eligible,s.corresponding_adjustment,s.sdg_tags]
       );
@@ -945,7 +945,7 @@ router.post('/users/:id/unfreeze', isAdmin, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Unfreeze failed' }); }
 });
 
-router.get('/users/:id/credits',    isAdmin, async (req, res) => { try { const { rows } = await query(`SELECT id, project_name, registry_serial, standard, quantity, vintage_year, token_id, admin_status, status, created_at FROM carbon_batches WHERE user_id=$1 ORDER BY created_at DESC`, [req.params.id]); res.json({ credits: rows }); } catch (e) { res.status(500).json({ error: e.message }); } });
+router.get('/users/:id/credits',    isAdmin, async (req, res) => { try { const { rows } = await query(`SELECT id, project_name, registry_serial, standard, quantity, vintage_year, token_id, admin_status, status, created_at FROM carbon_batches WHERE developer_id=$1 ORDER BY created_at DESC`, [req.params.id]); res.json({ credits: rows }); } catch (e) { res.status(500).json({ error: e.message }); } });
 router.get('/users/:id/trades',     isAdmin, async (req, res) => { try { const { rows } = await query(`SELECT t.id, t.buyer_id, t.seller_id, t.quantity, t.price_per_credit_inr, t.subtotal_inr, t.buyer_pays_inr, t.buyer_fee_inr, t.seller_fee_inr, t.payment_mode, t.status, t.tx_hash, t.created_at, bu.email AS buyer_email, bu.full_name AS buyer_name, su.email AS seller_email, su.full_name AS seller_name, cb.project_name, cb.registry_serial, cb.standard FROM trades t LEFT JOIN users bu ON bu.id=t.buyer_id LEFT JOIN users su ON su.id=t.seller_id LEFT JOIN carbon_batches cb ON cb.id=t.batch_id WHERE t.buyer_id=$1 OR t.seller_id=$1 ORDER BY t.created_at DESC LIMIT 100`, [req.params.id]); res.json({ trades: rows }); } catch (e) { res.status(500).json({ error: e.message }); } });
 router.get('/users/:id/buy-orders', isAdmin, async (req, res) => { try { const { rows } = await query(`SELECT bo.id, bo.token_id, bo.amount, bo.amount_filled, bo.limit_price_inr, bo.eth_escrowed, bo.status, bo.expires_at, bo.created_at, cb.project_name, cb.registry_serial, cb.standard FROM buy_orders bo LEFT JOIN carbon_batches cb ON cb.token_id=bo.token_id WHERE bo.buyer_id=$1 ORDER BY bo.created_at DESC`, [req.params.id]); res.json({ orders: rows }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
@@ -955,7 +955,7 @@ router.post('/users/:id/resync-portfolio', isAdmin, async (req, res) => {
     const { rows } = await query(`SELECT email, full_name, wallet_address FROM users WHERE id=$1`, [id]);
     if (!rows.length) return res.status(404).json({ error: 'User not found' });
     if (!rows[0].wallet_address) return res.status(400).json({ error: 'User has no wallet address' });
-    await query(`UPDATE carbon_batches SET updated_at=NOW() WHERE user_id=$1 AND admin_status='approved'`, [id]);
+    await query(`UPDATE carbon_batches SET updated_at=NOW() WHERE developer_id=$1 AND admin_status='approved'`, [id]);
     await auditLog(req.user.id, 'PORTFOLIO_RESYNC', id, `Resync for wallet ${rows[0].wallet_address}`);
     await createNotification(id, 'CREDIT', '🔄 Portfolio Sync Requested', 'Your portfolio has been flagged for re-sync. Refresh to see updated balances.', '/portfolio', {});
     res.json({ success: true, wallet: rows[0].wallet_address });
@@ -1111,7 +1111,7 @@ router.post('/users/:id/wipe-metadata', isSuperAdmin, async (req, res) => {
       // 1. Delete registry transactions (referencing batches)
       if (selectedTypes.includes('batches') || selectedTypes.includes('credits')) {
         const { rowCount: regTxDeleted } = await client.query(
-          `DELETE FROM registry_transactions WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM registry_transactions WHERE batch_id IN (SELECT id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.registryTransactionsDeleted = regTxDeleted;
       }
@@ -1120,37 +1120,37 @@ router.post('/users/:id/wipe-metadata', isSuperAdmin, async (req, res) => {
       if (selectedTypes.includes('batches') || selectedTypes.includes('credits')) {
         // Delete trades referencing batches
         const { rowCount: tradesBatchDeleted } = await client.query(
-          `DELETE FROM trades WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM trades WHERE batch_id IN (SELECT id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.tradesBatchDeleted = tradesBatchDeleted;
 
         // Delete market listings referencing batches via token_id
         const { rowCount: listingsBatchDeleted } = await client.query(
-          `DELETE FROM market_listings WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM market_listings WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.listingsBatchDeleted = listingsBatchDeleted;
 
         // Delete buy orders referencing batches via token_id
         const { rowCount: buyOrdersBatchDeleted } = await client.query(
-          `DELETE FROM buy_orders WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM buy_orders WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.buyOrdersBatchDeleted = buyOrdersBatchDeleted;
 
         // Delete retirements referencing batches
         const { rowCount: retirementsBatchDeleted } = await client.query(
-          `DELETE FROM retirements WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM retirements WHERE batch_id IN (SELECT id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.retirementsBatchDeleted = retirementsBatchDeleted;
 
         // Delete credit ledger entries referencing batches
         const { rowCount: ledgerBatchDeleted } = await client.query(
-          `DELETE FROM credit_ledger_entries WHERE batch_id IN (SELECT id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM credit_ledger_entries WHERE batch_id IN (SELECT id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.ledgerBatchDeleted = ledgerBatchDeleted;
 
         // Delete credit ledger balances referencing batches via token_id
         const { rowCount: balancesBatchDeleted } = await client.query(
-          `DELETE FROM credit_ledger_balances WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE user_id=$1)`, [id]
+          `DELETE FROM credit_ledger_balances WHERE token_id IN (SELECT token_id FROM carbon_batches WHERE developer_id=$1)`, [id]
         );
         counts.balancesBatchDeleted = balancesBatchDeleted;
       }
@@ -1158,7 +1158,7 @@ router.post('/users/:id/wipe-metadata', isSuperAdmin, async (req, res) => {
       // 3. Delete carbon batches (credits)
       if (selectedTypes.includes('batches') || selectedTypes.includes('credits')) {
         const { rowCount: batchesDeleted } = await client.query(
-          `DELETE FROM carbon_batches WHERE user_id=$1`, [id]
+          `DELETE FROM carbon_batches WHERE developer_id=$1`, [id]
         );
         counts.batchesDeleted = batchesDeleted;
       }

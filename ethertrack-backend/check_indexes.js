@@ -1,22 +1,28 @@
 const { Pool } = require('pg');
-require('dotenv').config();
+const pool = new Pool({ 
+  connectionString: 'postgresql://postgres.pnszmtgodypwadkuecch:4g9Ea0QWIoOyeqBt@aws-1-ap-south-1.pooler.supabase.com:6543/postgres', 
+  ssl: { rejectUnauthorized: false } 
+});
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-
-async function main() {
-  const result = await pool.query("SELECT indexname FROM pg_indexes WHERE tablename = 'emission_calculations'");
-  console.log('emission_calculations indexes:');
-  result.rows.forEach(c => console.log('  ', c.indexname));
+async function checkIndexes() {
+  // Check indexes on key tables
+  const tables = ['trades', 'carbon_batches', 'retirements', 'certificates', 'ledger_listings', 'credit_ledger_balances', 'subscription_payments', 'users', 'kyc_documents'];
   
-  const result2 = await pool.query("SELECT indexname FROM pg_indexes WHERE tablename = 'ghg_ledger'");
-  console.log('\nghg_ledger indexes:');
-  result2.rows.forEach(c => console.log('  ', c.indexname));
-  
-  const result3 = await pool.query("SELECT indexname FROM pg_indexes WHERE tablename = 'emission_factors'");
-  console.log('\nemission_factors indexes:');
-  result3.rows.forEach(c => console.log('  ', c.indexname));
+  for (const table of tables) {
+    const { rows } = await pool.query(`
+      SELECT indexname, indexdef 
+      FROM pg_indexes 
+      WHERE tablename = $1 
+      ORDER BY indexname
+    `, [table]);
+    console.log(`\n=== ${table.toUpperCase()} INDEXES ===`);
+    if (rows.length === 0) {
+      console.log('  (no indexes)');
+    } else {
+      rows.forEach(r => console.log(`  ${r.indexname}: ${r.indexdef}`));
+    }
+  }
   
   await pool.end();
 }
-
-main().catch(e => { console.error(e); pool.end(); });
+checkIndexes().catch(e => console.error(e));

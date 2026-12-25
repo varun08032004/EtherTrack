@@ -54,7 +54,7 @@ const auditLog = async (adminId, action, targetUserId, details) => {
        VALUES ($1,$2,$3,$4)`,
       [adminId, action, targetUserId || null, details || null]
     );
-  } catch (e) { req.req.log.warn({ err: e.message }, '[auditLog] failed'); }
+  } catch (e) { console.warn('[auditLog] failed:', e.message); }
 };
 
 // ── Compliance stubs ──────────────────────────────────────────────────────────
@@ -298,11 +298,16 @@ router.get('/balance', authenticate, walletReadLimiter, async (req, res) => {
        LIMIT 25`,
       [req.user.id]
     );
-    res.json({
+    const payload = {
       balance:       balance.balance,
       balanceLocked: balance.locked,
       transactions:  balance,
-    });
+    };
+    // Cache-Control: public, max-age=30, stale-while-revalidate=300
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+    const etag = require('crypto').createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
+    res.set('ETag', etag);
+    res.json(payload);
   } catch (err) {
     req.log.error({ err: err?.message, userId: req.user.id }, 'Balance fetch error');
     res.status(500).json({ error: 'Failed to fetch balance' });
@@ -388,8 +393,8 @@ router.post('/deposit/create-order', authenticate, walletWriteLimiter, async (re
       email:    req.user.email,
     });
   } catch (err) {
-    req.log.error({ err: err?.message, userId: req.user.id }, 'Create order error');
-    res.status(500).json({ error: 'Failed to create payment order' });
+    req.log.error({ err: err?.message, stack: err?.stack, userId: req.user.id }, 'Create order error');
+    res.status(500).json({ error: 'Failed to create payment order', details: err?.message });
   }
 });
 
@@ -519,7 +524,8 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       // First check if it's a trade payment
       const { rows: tradeRows } = await query(
         `SELECT id, payment_id FROM trades 
-         WHERE razorpay_order_id = $1 AND status = 'completed' AND chain_status != 'confirmed'
+         WHERE razorpay_order_id = $1 
+           AND settlement_state IN ('CREATED', 'FUNDS_RESERVED', 'CREDITS_RESERVED', 'SETTLEMENT_PENDING', 'CREDIT_TRANSFER_SUBMITTED', 'CREDIT_TRANSFER_CONFIRMED', 'PAYMENT_SETTLED')
          FOR UPDATE SKIP LOCKED`,
         [payment.order_id]
       );
@@ -921,6 +927,15 @@ router.post('/bind', authenticate, walletWriteLimiter, async (req, res) => {
   if (!walletAddress || !signature || !message)
     return res.status(400).json({ error: 'walletAddress, signature and message required' });
 
+  // Require KYC verification for wallet binding (check early to avoid unnecessary crypto)
+  const { rows: kycCheck } = await query(
+    'SELECT kyc_verified_at FROM users WHERE id = $1',
+    [req.user.id]
+  );
+  if (!kycCheck[0]?.kyc_verified_at) {
+    return res.status(400).json({ error: 'KYC verification required before wallet binding', code: 'KYC_REQUIRED' });
+  }
+
   const tsMatch = message.match(/Timestamp: (\d+)/);
   if (!tsMatch || Date.now() - parseInt(tsMatch[1]) > 5 * 60 * 1000)
     return res.status(400).json({ error: 'Challenge expired. Request a new one.', code: 'CHALLENGE_EXPIRED' });
@@ -941,38 +956,79 @@ router.post('/bind', authenticate, walletWriteLimiter, async (req, res) => {
   }
 
   try {
-    const recoveredAddress = ethers.verifyMessage(message, signature);
+    console.log('[wallet/bind] About to verify message');
+    console.log('[wallet/bind] ethers:', typeof ethers);
+    console.log('[wallet/bind] ethers.verifyMessage:', typeof ethers.verifyMessage);
+    console.log('[wallet/bind] message:', message.substring(0, 50));
+    console.log('[wallet/bind] signature:', signature.substring(0, 50));
+    console.log('[wallet/bind] walletAddress:', walletAddress);
+    let recoveredAddress;
+    try {
+      recoveredAddress = ethers.verifyMessage(message, signature);
+      console.log('[wallet/bind] ethers.verifyMessage succeeded, recovered:', recoveredAddress);
+    } catch (e) {
+      console.log('[wallet/bind] ethers.verifyMessage error:', e.message, e.stack);
+      throw e;
+    }
+    console.log('[wallet/bind] Recovered address:', recoveredAddress, 'Expected:', walletAddress);
     if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase())
       return res.status(400).json({ error: 'Signature verification failed' });
 
-    const { rows: existing } = await query(
-      'SELECT id FROM users WHERE LOWER(wallet_address) = LOWER($1) AND id != $2',
-      [walletAddress, req.user.id]
-    );
-    if (existing.length)
-      return res.status(409).json({ error: 'Wallet already bound to another account', code: 'WALLET_TAKEN' });
-
-    const { rows: currentUser } = await query(
-      'SELECT wallet_address FROM users WHERE id = $1', [req.user.id]
-    );
-    if (
-      currentUser[0]?.wallet_address &&
-      currentUser[0].wallet_address.toLowerCase() !== walletAddress.toLowerCase()
-    ) {
-      return res.status(409).json({
-        error: 'You already have a wallet bound. Contact support to change it.',
-        code:  'WALLET_ALREADY_BOUND',
-      });
+    console.log('[wallet/bind] Checking if wallet already bound to another account');
+    try {
+      const { rows: existing } = await query(
+        'SELECT id FROM users WHERE LOWER(wallet_address) = LOWER($1) AND id != $2',
+        [walletAddress, req.user.id]
+      );
+      console.log('[wallet/bind] Existing wallet check result:', existing.length);
+      if (existing.length)
+        return res.status(409).json({ error: 'Wallet already bound to another account', code: 'WALLET_TAKEN' });
+    } catch (e) {
+      console.log('[wallet/bind] Existing wallet check error:', e.message, e.stack);
+      throw e;
     }
 
-    // [FIX-2] Store lowercase to prevent case mismatch with MetaMask checksummed addresses
-    await query(
-      'UPDATE users SET wallet_address = $1, wallet_bound_at = NOW(), updated_at = NOW() WHERE id = $2',
-      [walletAddress.toLowerCase(), req.user.id]
-    );
+    console.log('[wallet/bind] Checking if user already has wallet');
+    try {
+      const { rows: currentUser } = await query(
+        'SELECT wallet_address FROM users WHERE id = $1', [req.user.id]
+      );
+      console.log('[wallet/bind] Current user wallet:', currentUser[0]?.wallet_address);
+      if (
+        currentUser[0]?.wallet_address &&
+        currentUser[0].wallet_address.toLowerCase() !== walletAddress.toLowerCase()
+      ) {
+        return res.status(409).json({
+          error: 'You already have a wallet bound. Contact support to change it.',
+          code:  'WALLET_ALREADY_BOUND',
+        });
+      }
+    } catch (e) {
+      console.log('[wallet/bind] Current user wallet check error:', e.message, e.stack);
+      throw e;
+    }
+
+    console.log('[wallet/bind] Updating user wallet_address');
+    try {
+      // [FIX-2] Store lowercase to prevent case mismatch with MetaMask checksummed addresses
+      await query(
+        'UPDATE users SET wallet_address = $1, wallet_bound_at = NOW(), updated_at = NOW() WHERE id = $2',
+        [walletAddress.toLowerCase(), req.user.id]
+      );
+      console.log('[wallet/bind] User wallet_address updated');
+    } catch (e) {
+      console.log('[wallet/bind] Update wallet_address error:', e.message, e.stack);
+      throw e;
+    }
 
     // [FIX-3] Invalidate Redis cache so next request picks up the new wallet_address
-    await invalidateUserCache(req.user.id);
+    try {
+      await invalidateUserCache(req.user.id);
+      console.log('[wallet/bind] invalidateUserCache succeeded');
+    } catch (e) {
+      console.log('[wallet/bind] invalidateUserCache error:', e.message, e.stack);
+      throw e;
+    }
 
     req.log.info({ userId: req.user.id, wallet: mask(walletAddress) }, 'Wallet bound');
 
@@ -986,13 +1042,13 @@ router.post('/bind', authenticate, walletWriteLimiter, async (req, res) => {
     // check and (re)trigger it here too.
     try {
       const { rows: kycRows } = await query(
-        'SELECT kyc_verified, kyc_data_hash FROM users WHERE id = $1',
+        'SELECT kyc_verified_at, kyc_data_hash FROM users WHERE id = $1',
         [req.user.id]
       );
-      if (kycRows[0]?.kyc_verified) {
+      if (kycRows[0]?.kyc_verified_at) {
         setImmediate(async () => {
           try {
-            const r = await verifyKYCOnChain(walletAddress.toLowerCase(), kycRows[0].kyc_data_hash);
+            const r = await verifyKYCOnChain(req.user.id, kycRows[0].kyc_data_hash);
             if (!r.skipped) {
               req.log.info({ userId: req.user.id, txHash: r.txHash }, 'KYC on-chain registered after wallet bind');
               await auditLog(req.user.id, 'KYC_ONCHAIN_REGISTERED_ON_BIND', req.user.id, `TX: ${r.txHash}`);
@@ -1023,7 +1079,7 @@ router.post('/bind', authenticate, walletWriteLimiter, async (req, res) => {
 router.get('/status', authenticate, walletReadLimiter, async (req, res) => {
   try {
     const { rows } = await query(
-      `SELECT wallet_address, wallet_bound_at, kyc_status, kyc_verified,
+      `SELECT wallet_address, wallet_bound_at, kyc_status, kyc_verified_at,
               inr_balance, inr_balance_locked FROM users WHERE id = $1`,
       [req.user.id]
     );
@@ -1033,7 +1089,7 @@ router.get('/status', authenticate, walletReadLimiter, async (req, res) => {
       walletAddress:    user?.wallet_address,
       boundAt:          user?.wallet_bound_at,
       kycStatus:        user?.kyc_status,
-      kycVerified:      !!user?.kyc_verified,
+      kycVerified:      !!user?.kyc_verified_at,
       inrBalance:       parseFloat(user?.inr_balance       || 0),
       inrBalanceLocked: parseFloat(user?.inr_balance_locked || 0),
       nodalModel:       true,
@@ -1158,7 +1214,7 @@ router.post('/bank-accounts', authenticate, walletActionLimiter, async (req, res
       walletUrl: `${process.env.FRONTEND_URL}/wallet`,
     }).catch(e => console.warn('[bank-accounts] add email failed:', e.message));
 
-    res.json({ success: true, account: rows[0] });
+    res.status(201).json({ success: true, account: rows[0] });
   } catch (err) {
     if (err.code === '23505')
       return res.status(409).json({ error: 'This bank account is already saved' });

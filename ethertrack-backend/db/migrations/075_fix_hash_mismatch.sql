@@ -7,10 +7,10 @@
 DROP TRIGGER IF EXISTS trg_prevent_ghg_ledger_mutation ON ghg_ledger;
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- FIX CALCULATION HASH
+-- FIX CALCULATION HASH (use input_hash from emission_calculations)
 -- ─────────────────────────────────────────────────────────────────────────────
 UPDATE ghg_ledger gl
-SET calculation_hash = ec.calculation_hash
+SET calculation_hash = ec.input_hash
 FROM emission_calculations ec
 WHERE gl.calculation_id = ec.calculation_id
   AND gl.calculation_id = 'f6a3289c-ec2e-4f86-bcdf-1f2698ff855a';

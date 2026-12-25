@@ -125,7 +125,7 @@ contract CarbonCreditToken is ERC1155, ERC1155Supply, ERC1155Burnable, Ownable, 
     constructor(
         address initialOwner,
         address kycRegistryAddress
-    ) ERC1155("") Ownable(initialOwner) AccessControl(initialOwner) {
+    ) ERC1155("") Ownable(initialOwner) AccessControl() {
         kycRegistry = KYCRegistry(kycRegistryAddress);
 
         // Role setup
@@ -133,10 +133,17 @@ contract CarbonCreditToken is ERC1155, ERC1155Supply, ERC1155Burnable, Ownable, 
         _setRoleAdmin(RETIREMENT_ADMIN_ROLE, DEFAULT_ADMIN_ROLE);
         _setRoleAdmin(EMERGENCY_ROLE, DEFAULT_ADMIN_ROLE);
 
-        // Grant admin role to initial owner (already done by AccessControl constructor)
+        // Grant DEFAULT_ADMIN_ROLE to deployer (AccessControl v5 doesn't do this automatically)
+        _grantRole(DEFAULT_ADMIN_ROLE, initialOwner);
+
         // Grant retirement admin to initial owner
         grantRole(RETIREMENT_ADMIN_ROLE, initialOwner);
         grantRole(EMERGENCY_ROLE, initialOwner);
+    }
+
+    // Required override for multiple inheritance
+    function supportsInterface(bytes4 interfaceId) public view override(ERC1155, AccessControl) returns (bool) {
+        return super.supportsInterface(interfaceId);
     }
 
     // ── Mint ──────────────────────────────────────────────
@@ -271,11 +278,6 @@ contract CarbonCreditToken is ERC1155, ERC1155Supply, ERC1155Burnable, Ownable, 
         }
         super.safeTransferFrom(from, to, id, amount, data);
     }
-
-    // ── Approved Receivers ──────────────────────────────
-    /// @notice Contracts that are allowed to receive credits without personal KYC
-    ///         (e.g., Marketplace escrow, CustodyWallet). Set by owner only.
-    mapping(address => bool) public approvedReceivers;
 
     /// @notice Owner-only. Approve a contract to receive credits without KYC.
     function setApprovedReceiver(address receiver, bool approved) external onlyOwner {

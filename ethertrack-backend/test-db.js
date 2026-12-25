@@ -1,16 +1,24 @@
-require('dotenv').config({ path: 'C:\\Users\\ASUS\\Desktop\\EtherTrack\\ethertrack-backend\\.env' });
 const { Pool } = require('pg');
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+require('dotenv').config();
 
-pool.query(`
-  SELECT ll.id, ll.token_id, ll.amount_remaining, ll.active, cb.project_name
-  FROM ledger_listings ll
-  JOIN carbon_batches cb ON cb.token_id = ll.token_id AND cb.user_id = ll.seller_id
-  WHERE ll.active = TRUE AND ll.amount_remaining > 0
-`)
+const pool = new Pool({ 
+  connectionString: process.env.DATABASE_URL, 
+  ssl: { rejectUnauthorized: false },
+  connectionTimeoutMillis: 10000
+});
+
+pool.query('SELECT 1 as test')
   .then(r => {
-    console.log('Ledger listings:', r.rows.length);
-    console.table(r.rows);
+    console.log('Connection successful:', r.rows);
+    return pool.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
   })
-  .catch(console.error)
-  .finally(() => pool.end());
+  .then(r => {
+    console.log('Tables:');
+    r.rows.forEach(row => console.log('  -', row.tablename));
+    pool.end();
+  })
+  .catch(e => {
+    console.error('Error:', e.message);
+    console.error('Code:', e.code);
+    pool.end();
+  });

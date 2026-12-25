@@ -34,8 +34,12 @@ CREATE TABLE IF NOT EXISTS public.trades (
   status                VARCHAR(20) DEFAULT 'completed',
   tx_hash               VARCHAR(66),
   razorpay_payment_id   VARCHAR(100),
-  razorpay_order_id     VARCHAR(100),
-  buyer_inr_deducted    BOOLEAN DEFAULT FALSE,
+  razorpay_order_id         VARCHAR(100),
+  trade_invoice_number      VARCHAR(100),
+  trade_invoice_generated_at TIMESTAMP,
+  trade_bill_number         VARCHAR(100),
+  trade_bill_generated_at   TIMESTAMP,
+  buyer_inr_deducted        BOOLEAN DEFAULT FALSE,
   seller_inr_credited   BOOLEAN DEFAULT FALSE,
   inr_settlement_at     TIMESTAMP,
   completed_at          TIMESTAMP DEFAULT NOW(),
@@ -485,7 +489,7 @@ ALTER TABLE public.platform_fees ENABLE ROW LEVEL SECURITY;
 -- Ensure RLS is enabled on existing financial tables
 ALTER TABLE public.trades ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wallet_transactions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.wallet_ledger ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE public.wallet_ledger ENABLE ROW LEVEL SECURITY; -- table doesn't exist
 ALTER TABLE public.credit_ledger_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.credit_ledger_balances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pending_chain_logs ENABLE ROW LEVEL SECURITY;
@@ -495,16 +499,16 @@ ALTER TABLE public.trades ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wallet_transactions ENABLE ROW LEVEL SECURITY;
 
 -- Add RLS policies for existing tables that may be missing
-DO $$
-BEGIN
-  -- wallet_ledger policies
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'wallet_ledger' AND policyname = 'wl_select_own') THEN
-    CREATE POLICY wl_select_own ON public.wallet_ledger FOR SELECT USING (auth.uid() = user_id);
-  END IF;
-  
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'wallet_ledger' AND policyname = 'wl_backend_all') THEN
-    CREATE POLICY wl_backend_all ON public.wallet_ledger FOR ALL USING (
-      current_setting('app.current_user_id', true) IS NOT NULL
-    );
-  END IF;
-END $$;
+-- DO $$
+-- BEGIN
+--   -- wallet_ledger policies (table doesn't exist)
+--   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'wallet_ledger' AND policyname = 'wl_select_own') THEN
+--     CREATE POLICY wl_select_own ON public.wallet_ledger FOR SELECT USING (auth.uid() = user_id);
+--   END IF;
+--   
+--   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'wallet_ledger' AND policyname = 'wl_backend_all') THEN
+--     CREATE POLICY wl_backend_all ON public.wallet_ledger FOR ALL USING (
+--       current_setting('app.current_user_id', true) IS NOT NULL
+--     );
+--   END IF;
+-- END $$;

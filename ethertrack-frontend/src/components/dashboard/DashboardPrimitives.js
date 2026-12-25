@@ -213,12 +213,15 @@ export const SessionExpiredModal = memo(function SessionExpiredModal({ visible }
 // ── Empty market state ────────────────────────────────────────────────────
 export const EmptyMarketState = memo(function EmptyMarketState({ onAction }) {
   return (
-    <div style={{ textAlign: 'center', padding: '28px 0' }} role="status">
-      <svg width="64" height="64" viewBox="0 0 64 64" style={{ marginBottom: 12 }} aria-hidden="true">
-        <circle cx="32" cy="32" r="28" fill="#0d2e1f" stroke="#22c55e22" strokeWidth="1" />
-        <text x="32" y="40" textAnchor="middle" fontSize="26">🌿</text>
-      </svg>
-      <div style={{ fontSize: 13, color: '#86efac44', marginBottom: 14, lineHeight: 1.7 }}>
+    <div className={s.emptyMarketState} role="status">
+      <div className={s.emptyMarketIcon} aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12V7H5"/>
+          <path d="M16 7l-5 5 5 5"/>
+          <path d="M21 12a1 1 0 0 1 0 20H5a1 1 0 0 1 0-20h16z"/>
+        </svg>
+      </div>
+      <div className={s.emptyMarketText}>
         No credits listed yet.<br />Be the first to tokenize and list on-chain.
       </div>
       <button onClick={onAction} className={s.listCreditsBtn}>+ LIST CARBON CREDITS</button>

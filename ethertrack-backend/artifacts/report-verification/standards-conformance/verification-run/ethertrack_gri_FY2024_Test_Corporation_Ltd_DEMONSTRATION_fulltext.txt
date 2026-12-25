@@ -1,0 +1,1316 @@
+G R I S U S T A I N A B I L I T Y R E P O R T · C O M P R E H E N S I V E E S G D I S C L O S U R E S · G R I S t a n d a r d s 2 0 2 1 	2 6 O c t o b e r 2 0 2 6
+ETHERTRACK TECHNOLOGIES PRIVATE LIMITED
+G R I S U S T A I N A B I L I T Y R E P O R T
+Comprehensive
+ESG Disclosures
+GRI 2: General Disclosures · GRI 300: Environmental · GRI 400: Social
+C O M P A N Y
+Test Corporation Ltd
+R E P O R T I N G Y E A R
+2024-2025
+G R I S T A N D A R D
+GRI Standards 2021
+D A T E O F I S S U E
+26 October 2026
+I N D U S T R Y
+Manufacturing
+A S S U R A N C E
+Pending
+Prepared in accordance with GRI Standards 2021 · GRI 2: General Disclosures · GRI 300: Environmental Topics · GRI
+400: Social Topics · CEA V20.0 Dec 2024 (Grid EF 0.727 tCO₂/MWh) · GHG Protocol · IPCC AR6 GWP100
+EtherTrack Technologies Private Limited · Blockchain-verified GHG Inventory 	Generated: 26 October 2026	⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+DEMONSTRATION
+
+-- 1 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Table of Contents
+Table of Contents
+GRI Sustainability Report · 2024-2025 · GRI Standards 2021
+1 . G E N E R A L
+General Disclosures (GRI 2) 	3
+· Organizational profile (2-1 to 2-5) 	3
+· Activities and workers (2-6 to 2-8) 	4
+· Governance (2-9 to 2-21) 	5
+· Strategy, policies and practices (2-22 to 2-27) 	7
+· Stakeholder engagement (2-28 to 2-30) 	8
+2 . G O V E R N A N C E
+Governance Disclosures 	9
+· Public Policy (415-1) 	9
+· Marketing and Labeling (417) 	9
+· Economic Performance (201) 	10
+· Indirect Economic Impacts (203) 	11
+· Procurement Practices (204) 	11
+· Anti-corruption (205) 	11
+· Anti-competitive Behavior (206) 	12
+· Tax (207) 	12
+3 . E N V I R O N M E N T A L
+Environmental Disclosures (GRI 300) 	13
+· Materials (301) 	13
+· Energy Consumption (302) 	14
+· Water and Effluents (303) 	15
+· Biodiversity (304) 	16
+· Emissions (305) 	17
+· Waste Generation & Management (306) 	18
+· Environmental Compliance (307) 	19
+· Supply Chain (308) 	19
+4 . S O C I A L
+Social Disclosures (GRI 400) 	20
+· Employment (401) 	20
+· Labor/Management Relations (402) 	20
+· Occupational Health and Safety (403) 	21
+· Training and Education (404) 	21
+DEMONSTRATION
+
+-- 2 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+· Diversity and Equal Opportunity (405) 	21
+· Human Rights (406–412) 	22
+· Community and Society (413) 	22
+· Customer Responsibility (416–419) 	22
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 2 of 22
+DEMONSTRATION
+
+-- 3 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+General Disclosure
+General Disclosure
+GRI 2: General Disclosure — Pertains to the evaluation criteria measuring a company's environmental, social, and governance
+performance concerning sustainable and ethical practices.
+2.1 The Organization and its Reporting Practices
+Disclosure 2-1: Organizational Details
+a. Legal name 	Test Corporation Ltd
+b. Nature of ownership and legal form 	Not disclosed
+c. Location of headquarters 	123 Industrial Area, Phase 1, Mumbai, Maharashtra 400001
+d. Countries of operation 	Not disclosed
+Disclosure 2-2: Entities Included in the Organization's Sustainability Reporting
+a. List all entities included in its sustainability reporting:
+Not disclosed
+b. Differences between financial reporting and
+sustainability reporting entities Not disclosed
+c.i. Whether approach involves adjustments to information
+for minority interests Not disclosed
+c.ii. How the approach takes into account mergers,
+acquisitions, and disposal of entities Not disclosed
+c.iii. Whether and how the approach differs across
+disclosures and across material topics Not disclosed
+Disclosure 2-3: Reporting Period, Frequency, and Contact Point
+a. Reporting period and frequency of sustainability
+reporting 2024-2025
+b. Reporting period for financial reporting and reason if it
+does not align Not disclosed
+c. Publication date of the report or reported information 	26 October 2026
+d. Contact point for questions about the report Rajesh Kumar, Chief Sustainability Officer, POLICY NOT PUBLICLY
+AVAILABLE
+Disclosure 2-4: Restatements of Information
+a.i. Reasons for restatements of information from previous
+reporting periods Not disclosed
+a.ii. Effect of the restatements 	Not disclosed
+Disclosure 2-5: External Assurance
+a. Policy and practice for seeking external assurance 	Not disclosed
+b.i. Link or reference to the external assurance report(s) 	Not disclosed
+b.ii. What has been assured, assurance standards, level,
+and limitations Not disclosed
+DEMONSTRATION
+
+-- 4 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+b.iii. Relationship between the organization and the
+assurance provider Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 3 of 22
+DEMONSTRATION
+
+-- 5 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 2 — Activities & Workers
+2.2 Activities and Workers
+Disclosure 2-6: Activities, Value Chain, and Other Business Relationships
+a. Sector(s) in which it is active 	Manufacturing
+b.i. Activities, products, services, and markets served 	Not disclosed
+b.ii. The organization's supply chain 	Not disclosed
+b.iii. Entities downstream from the organization and their
+activities Not disclosed
+c. Other relevant business relationships 	Not disclosed
+d. Significant changes compared to the previous reporting
+period Not disclosed
+Disclosure 2-7: Employees
+By gender:
+Male Employees 	Female Employees 	Total Employees
+Not disclosed 	Not disclosed 	Not disclosed
+b. Breakdown by employment type:
+Type 	Male 	Female 	Total
+i. Permanent employees 	Not disclosed 	Not disclosed 	Not disclosed
+ii. Temporary employees 	Not disclosed 	Not disclosed 	Not disclosed
+iii. Non-guaranteed hours employees 	Not disclosed 	Not disclosed 	Not disclosed
+iv. Full-time employees 	Not disclosed 	Not disclosed 	Not disclosed
+v. Part-time employees 	Not disclosed 	Not disclosed 	Not disclosed
+c.i. Head count, FTE, or another methodology 	Not disclosed
+c.ii. End of reporting period, average, or another
+methodology Not disclosed
+d. Contextual information to understand the data 	Not disclosed
+e. Significant fluctuations in the number of employees 	Not disclosed
+Disclosure 2-8: Workers Who Are Not Employees
+a. Total number of workers who are not employees 	Not disclosed
+a.i. Most common types of worker and contractual
+relationship Not disclosed
+a.ii. Type of work they perform 	Not disclosed
+b.i. Head count, FTE, or another methodology 	Not disclosed
+b.ii. End of reporting period, average, or another
+methodology Not disclosed
+DEMONSTRATION
+
+-- 6 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+c. Significant fluctuations in the number of non-employee
+workers Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 4 of 22
+DEMONSTRATION
+
+-- 7 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 2 — Governance
+2.3 Governance
+Disclosure 2-9: Governance Structure and Composition
+a. Governance structure, including committees of the
+highest governance body Not disclosed
+b. Committees responsible for decision making on
+impacts on economy, environment, and people Not disclosed
+c. Composition of the highest governance body:
+Attribute 	Detail
+i. Executive members 	Not disclosed
+i. Non-executive members 	Not disclosed
+ii. Independence 	Not disclosed
+iii. Tenure of members 	Not disclosed
+iv. Other significant positions and commitments held 	Not disclosed
+v. Gender — Male % 	Not disclosed
+v. Gender — Female % 	Not disclosed
+vi. Under-represented social groups 	Not disclosed
+vii. Competencies relevant to the impacts of the organization 	Not disclosed
+viii. Stakeholder representation 	Not disclosed
+Disclosure 2-10: Nomination and Selection of the Highest Governance Body
+a. Nomination and selection processes 	Not disclosed
+b.i. Views of stakeholders (including shareholders) 	Not disclosed
+b.ii. Diversity 	Not disclosed
+b.iii. Independence 	Not disclosed
+b.iv. Competencies relevant to the impacts of the
+organization Not disclosed
+Disclosure 2-11: Chair of the Highest Governance Body
+a. Whether the chair is also a senior executive in the
+organization Not disclosed
+b. If chair is also a senior executive — function, reasons,
+and conflict of interest prevention Not disclosed
+Disclosure 2-12: Role of the Highest Governance Body in Overseeing the Management of Impacts
+a. Role in developing, approving, and updating purpose,
+value, mission, strategies, policies, and goals Not disclosed
+b.i. Whether and how the highest governance body
+engages with stakeholders Not disclosed
+b.ii. How the highest governance body considers the
+outcomes of these processes Not disclosed
+DEMONSTRATION
+
+-- 8 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+c. Role in reviewing effectiveness, and frequency of
+review Not disclosed
+Disclosure 2-13: Delegation of Responsibility for Managing Impacts
+a.i. Whether it has appointed senior executives with
+responsibility for the management of impacts Not disclosed
+a.ii. Whether it has delegated responsibility to other
+employees Not disclosed
+b. Process and frequency for senior executives to report
+back to the highest governance body Not disclosed
+Disclosure 2-14: Role of the Highest Governance Body in Sustainability Reporting
+a. Whether the highest governance body is responsible
+for reviewing and approving reported information Not disclosed
+b. If not responsible — reason 	Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 5 of 22
+DEMONSTRATION
+
+-- 9 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 2 — Governance (contd.)
+Disclosure 2-15: Conflicts of Interest
+a. Processes for the highest governance body to ensure
+conflicts of interest are prevented and mitigated Not disclosed
+b.i. Cross-board membership 	Not disclosed
+b.ii. Cross-shareholding with suppliers and other
+stakeholders Not disclosed
+b.iii. Existence of controlling shareholders 	Not disclosed
+b.iv. Related parties, relationships, transactions, and
+outstanding balances Not disclosed
+Disclosure 2-16: Communication of Critical Concerns
+a. Whether and how critical concerns are communicated
+to the highest governance body Not disclosed
+b. Total number and nature of critical concerns
+communicated during the reporting period Not disclosed
+Disclosure 2-17: Collective Knowledge of the Highest Governance Body
+Not disclosed
+Disclosure 2-18: Evaluation of the Performance of the Highest Governance Body
+a. Processes for evaluating the performance of the
+highest governance body Not disclosed
+b. Whether the evaluations are independent, and
+frequency Not disclosed
+c. Actions taken in response to the evaluations 	Not disclosed
+Disclosure 2-19: Remuneration Policies
+i. Fixed pay and variable pay 	Not disclosed
+ii. Sign-on bonuses or recruitment incentive payments 	Not disclosed
+iii. Termination payments 	Not disclosed
+iv. Clawbacks 	Not disclosed
+v. Retirement benefits 	Not disclosed
+Disclosure 2-20: Process to Determine Remuneration
+a.i. Whether independent highest governance body
+members or an independent remuneration committee
+oversees the process
+Not disclosed
+a.ii. How the views of stakeholders regarding
+remuneration are sought and taken into consideration Not disclosed
+a.iii. Whether remuneration consultants are involved and
+whether they are independent Not disclosed
+b. How remuneration policies relate to objectives and
+performance in relation to management of impacts Not disclosed
+DEMONSTRATION
+
+-- 10 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+Disclosure 2-21: Annual Total Compensation Ratio
+Annual total compensation for the organization's highest-
+paid individual Not disclosed
+Median annual total compensation for all employees
+(excluding highest-paid individual) Not disclosed
+b. Percentage increase for highest-paid individual 	Not disclosed
+b. Median percentage increase for all employees 	Not disclosed
+c. Contextual information to understand the data 	Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 6 of 22
+DEMONSTRATION
+
+-- 11 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 2 — Strategy, Policies & Practices
+2.4 Strategy, Policies, and Practices
+Disclosure 2-22: Statement on Sustainable Development Strategy
+Not disclosed
+Disclosure 2-23: Policy Commitments
+a.i. Authoritative intergovernmental instruments that the
+commitments reference Not disclosed
+a.ii. Whether the commitments stipulate conducting due
+diligence Not disclosed
+a.iii. Whether the commitments stipulate applying the
+precautionary principle Not disclosed
+a.iv. Whether the commitments stipulate respecting
+human rights Not disclosed
+b.i. Internationally recognized human rights that the
+commitment covers Not disclosed
+b.ii. Categories of stakeholders, including at-risk or
+vulnerable groups Not disclosed
+c. Links to policy commitments if publicly available 	Not disclosed
+d. Level at which each policy commitment was approved Not disclosed
+e. Extent to which policy commitments apply to activities
+and business relationships Not disclosed
+f. How policy commitments are communicated to workers,
+business partners, and other parties Not disclosed
+Disclosure 2-24: Embedding Policy Commitments
+a.i. How it allocates responsibility to implement the
+commitments Not disclosed
+a.ii. How it integrates the commitments into organizational
+strategies and operational procedures Not disclosed
+a.iii. How it implements its commitments with and through
+its business relationships Not disclosed
+a.iv. Training that the organization provides on
+implementing the commitments Not disclosed
+Disclosure 2-25: Processes to Remediate Negative Impacts
+a. Commitments to provide for or cooperate in the
+remediation of negative impacts Not disclosed
+b. Approach to identify and address grievances, including
+grievance mechanisms Not disclosed
+c. Other processes for remediation of negative impacts 	Not disclosed
+d. How intended users are involved in the design and
+operation of grievance mechanisms Not disclosed
+DEMONSTRATION
+
+-- 12 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+e. How the organization tracks effectiveness of grievance
+mechanisms Not disclosed
+Disclosure 2-26: Mechanisms for Seeking Advice and Raising Concerns
+i. Seek advice on implementing policies and practices for
+responsible business conduct Not disclosed
+ii. Raise concerns about the organization's business
+conduct Not disclosed
+Disclosure 2-27: Compliance with Laws and Regulations
+a.i. Instances of non-compliance for which fines were
+incurred 0
+a.ii. Instances for which non-monetary sanctions were
+incurred 0
+b.i. Total fines for non-compliance in current reporting
+period 0
+b.ii. Total fines for non-compliance from previous reporting
+periods 0
+c. Significant instances of non-compliance 	Not disclosed
+d. How significant instances of non-compliance have been
+determined Not disclosed
+Disclosure 2-28: Membership Associations
+Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 7 of 22
+DEMONSTRATION
+
+-- 13 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 2 — Stakeholder Engagement
+2.5 Stakeholder Engagement
+Disclosure 2-29: Approach to Stakeholder Engagement
+a.i. Categories of stakeholders it engages with and how
+they are identified Not disclosed
+a.ii. Purpose of the stakeholder engagement 	Not disclosed
+a.iii. How the organization seeks to ensure meaningful
+engagement with stakeholders Not disclosed
+Disclosure 2-30: Collective Bargaining Agreements
+Metric 	Value
+Employees covered by collective bargaining agreement 	0
+Total employees 	0
+% covered by collective bargaining agreement 	NIL
+Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 8 of 22
+DEMONSTRATION
+
+-- 14 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Governance Disclosures
+Governance Disclosures
+GRI Governance Disclosures — Focuses on a company's internal controls, leadership structures, transparency, and ethical standards in
+decision-making and accountability.
+1. Public Policy
+Disclosure 415-1: Public Policy Engagement
+a. Total monetary value of financial and in-kind political
+contributions made directly and indirectly, by country and
+recipient/beneficiary
+Not disclosed
+b. How the monetary value of in-kind contributions was
+estimated Not disclosed
+417. Marketing and Labeling
+Disclosure 417-1: Requirements for product and service information and labeling
+Type of information 	Required by procedures?
+i. Sourcing of components of the product or service 	Not disclosed
+ii. Content, particularly with regard to substances that might produce an environmental or social impact 	Not disclosed
+iii. Safe use of the product or service 	Not disclosed
+iv. Disposal of the product and environmental or social impacts 	Not disclosed
+v. Other 	Not disclosed
+b. Percentage of significant product or service categories
+covered and assessed for compliance Not disclosed
+Disclosure 417-2: Incidents of non-compliance concerning product and service information and labeling
+i. Incidents of non-compliance with regulations resulting in
+a fine or penalty NIL
+ii. Incidents of non-compliance with regulations resulting
+in a warning NIL
+iii. Incidents of non-compliance with voluntary codes 	NIL
+Disclosure 417-3: Incidents of non-compliance concerning marketing communications
+i. Incidents of non-compliance with regulations resulting in
+a fine or penalty NIL
+ii. Incidents of non-compliance with regulations resulting
+in a warning NIL
+iii. Incidents of non-compliance with voluntary codes 	NIL
+Disclosure 418-1: Substantiated complaints concerning breaches of customer privacy and losses of customer
+data
+a.i. Complaints received from outside parties and
+substantiated by the organization NIL
+DEMONSTRATION
+
+-- 15 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+a.ii. Complaints from regulatory bodies 	NIL
+b. Total number of identified leaks, thefts, or losses of
+customer data NIL
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 9 of 22
+DEMONSTRATION
+
+-- 16 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Economic Performance
+201. Economic Performance
+Disclosure 201-1: Direct economic value generated and distributed
+Component 	Value
+i. Direct economic value generated (revenues) 	Not disclosed
+ii. Operating costs 	Not disclosed
+ii. Employee wages and benefits 	Not disclosed
+ii. Payments to providers of capital 	Not disclosed
+ii. Payments to government by country 	Not disclosed
+ii. Community investments 	Not disclosed
+iii. Economic value retained (generated less distributed) 	Not disclosed
+Not disclosed
+Disclosure 201-2: Financial implications and other risks and opportunities due to climate change
+i. Description of the risk or opportunity and its
+classification (physical, regulatory, or other) Not disclosed
+ii. Description of the impact associated with the risk or
+opportunity Not disclosed
+iii. Financial implications before action is taken 	Not disclosed
+iv. Methods used to manage the risk or opportunity 	Not disclosed
+v. Costs of actions taken to manage the risk or opportunity Not disclosed
+Disclosure 201-3: Defined benefit plan obligations and other retirement plans
+a. If plan liabilities met by general resources, estimated
+value of those liabilities Not disclosed
+b.i. Extent to which the scheme's liabilities are estimated
+to be covered by assets Not disclosed
+b.ii. Basis on which that estimate has been arrived at 	Not disclosed
+b.iii. When that estimate was made 	Not disclosed
+c. Strategy to work towards full coverage if not fully
+covered Not disclosed
+d. Percentage of salary contributed by employee or
+employer Not disclosed
+e. Level of participation in retirement plans 	Not disclosed
+Disclosure 201-4: Financial assistance received from government
+Type of assistance 	Value
+i. Tax relief and tax credits 	Not disclosed
+ii. Subsidies 	Not disclosed
+iii. Investment grants, R&D grants, and other relevant types of grant 	Not disclosed
+DEMONSTRATION
+
+-- 17 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+Type of assistance 	Value
+iv. Awards 	Not disclosed
+v. Royalty holidays 	Not disclosed
+vi. Financial assistance from Export Credit Agencies (ECAs) 	Not disclosed
+vii. Financial incentives 	Not disclosed
+viii. Other financial benefits from any government for any operation 	Not disclosed
+c. Whether, and the extent to which, any government is
+present in the shareholding structure Not disclosed
+203. Indirect Economic Impacts
+Disclosure 203-1: Infrastructure investments and services supported
+a. Extent of development of significant infrastructure
+investments and services supported Not disclosed
+b. Current or expected impacts on communities and local
+economies Not disclosed
+c. Whether these investments are commercial, in-kind, or
+pro bono engagements Not disclosed
+Disclosure 203-2: Significant indirect economic impacts
+a. Examples of significant identified indirect economic
+impacts, including positive and negative Not disclosed
+b. Significance of indirect economic impacts in context of
+external benchmarks Not disclosed
+204. Procurement Practices
+Disclosure 204-1: Proportion of spending on local suppliers
+a. Percentage of procurement budget spent on suppliers
+local to that operation Not disclosed
+b. Geographical definition of 'local' 	Not disclosed
+c. Definition used for 'significant locations of operation' 	Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 10 of 22
+DEMONSTRATION
+
+-- 18 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Anti-corruption · Anti-competitive · Tax
+205. Anti-corruption
+Disclosure 205-1: Operations assessed for risks related to corruption
+a. Total number and percentage of operations assessed
+for risks related to corruption Not disclosed
+b. Significant risks related to corruption identified through
+the risk assessment Not disclosed
+Disclosure 205-2: Communication and training about anti-corruption policies and procedures
+a. Total number and % of governance body members that
+anti-corruption policies communicated to, by region Not disclosed
+b. Total number and % of employees that anti-corruption
+policies communicated to, by employee category and
+region
+Not disclosed
+c. Total number and % of business partners that anti-
+corruption policies communicated to, by type and region Not disclosed
+d. Total number and % of governance body members that
+have received training on anti-corruption, by region Not disclosed
+e. Total number and % of employees that have received
+training on anti-corruption, by employee category and
+region
+Not disclosed
+Disclosure 205-3: Confirmed incidents of corruption and actions taken
+Total number of confirmed incidents of corruption 	NIL
+Nature of confirmed incidents of corruption 	NIL
+b. Total number of confirmed incidents in which
+employees were dismissed or disciplined for corruption NIL
+c. Total number of confirmed incidents when contracts
+with business partners were terminated due to corruption NIL
+d. Public legal cases regarding corruption brought against
+the organization during the reporting period and outcomes NIL
+206. Anti-competitive Behavior
+Disclosure 206-1: Legal actions for anti-competitive behavior, anti-trust, and monopoly practices
+a. Number of legal actions pending or completed during
+the reporting period regarding anti-competitive behavior NIL
+b. Main outcomes of completed legal actions, including
+any decisions or judgments NIL
+207. Tax
+Disclosure 207-1: Approach to tax
+a.i. Whether the organization has a tax strategy and link
+to this strategy if publicly available Not disclosed
+DEMONSTRATION
+
+-- 19 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+a.ii. Governance body or executive-level position that
+formally reviews and approves the tax strategy Not disclosed
+a.iii. Approach to regulatory compliance 	Not disclosed
+a.iv. How the approach to tax is linked to business and
+sustainable development strategies Not disclosed
+Disclosure 207-2: Tax governance, control, and risk management
+a.i. Governance body accountable for compliance with the
+tax strategy Not disclosed
+a.ii. How the approach to tax is embedded within the
+organization Not disclosed
+a.iii. Approach to tax risks, including how risks are
+identified, managed, and monitored Not disclosed
+a.iv. How compliance with the tax governance and control
+framework is evaluated Not disclosed
+b. Mechanisms for reporting concerns about unethical or
+unlawful behavior in relation to tax Not disclosed
+c. Assurance process for disclosures on tax 	Not disclosed
+Disclosure 207-3: Stakeholder engagement and management of concerns related to tax
+a.i. Approach to engagement with tax authorities 	Not disclosed
+a.ii. Approach to public policy advocacy on tax 	Not disclosed
+a.iii. Processes for collecting and considering the views
+and concerns of stakeholders Not disclosed
+Disclosure 207-4: Country-by-country reporting
+a. All tax jurisdictions where entities included in the
+organization's financial statements are resident Not disclosed
+c. Time period covered by the information reported in
+Disclosure 207-4 Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 11 of 22
+DEMONSTRATION
+
+-- 20 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Environmental Disclosures (GRI 300)
+Environmental
+GRI 300: GRI Environmental Topics — Refers to a company's impact on the environment, encompassing practices related to climate
+change, resource management, and ecological sustainability.
+301 Materials
+Disclosure 301-1: Raw Materials used by weight or volume
+Material Type 	Weight/Volume 	Unit
+i. Non-renewable materials used 	Not disclosed 	Not disclosed
+ii. Renewable materials used 	Not disclosed 	Not disclosed
+Disclosure 301-2: Recycled input materials used
+i. Non-renewable materials (% recycled input) 	Not disclosed
+ii. Renewable materials (% recycled input) 	Not disclosed
+Disclosure 301-3: Reclaimed products and their packaging materials
+Products and their packaging materials reclaimed within
+the reporting period (%) Not disclosed
+Products sold within the reporting period 	Not disclosed
+b. How the data for this disclosure have been collected 	Not disclosed
+302 Energy Consumption
+Disclosure 302-1: Energy consumption within the organization
+Parameter 	Value 	Unit
+a. Total fuel consumption from non-renewable sources 	Not disclosed 	Not disclosed
+b. Total fuel consumption from renewable sources 	Not disclosed 	Not disclosed
+c.i. Electricity consumption 	1,25,000.00 	GJ
+c.ii. Heating consumption 	Not disclosed 	Not disclosed
+c.iii. Cooling consumption 	Not disclosed 	Not disclosed
+c.iv. Steam consumption 	Not disclosed 	Not disclosed
+d.i. Electricity sold 	Not disclosed 	Not disclosed
+d.ii. Heating sold 	Not disclosed 	Not disclosed
+d.iii. Cooling sold 	Not disclosed 	Not disclosed
+d.iv. Steam sold 	Not disclosed 	Not disclosed
+e. Total energy consumption within the organization 	1,25,000.00 	GJ
+f. Standards, methodologies, assumptions, and/or
+calculation tools used GHG Protocol · CEA V20.0 Dec 2024
+g. Source of the conversion factors used 	CEA India V20.0 Dec 2024 · 0.727 tCO₂/MWh
+DEMONSTRATION
+
+-- 21 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+Disclosure 302-2: Energy consumption outside of the organization
+a. Energy consumption outside of the organization, in
+joules or multiples Not disclosed
+b. Standards, methodologies, assumptions, and/or
+calculation tools used Not disclosed
+c. Source of the conversion factors used 	Not disclosed
+Disclosure 302-3: Energy intensity
+Energy consumed in production processes 	Not disclosed
+Energy consumed in overhead 	Not disclosed
+Normalisation factor 	Not disclosed
+b. Organization-specific metric (denominator) chosen to
+calculate the ratio Not disclosed
+c. Types of energy included in the intensity ratio 	Not disclosed
+d. Whether the ratio uses energy consumption within or
+outside the organization, or both Not disclosed
+Disclosure 302-4: Reduction of energy consumption
+a. Amount of reductions in energy consumption achieved
+as a direct result of conservation and efficiency initiatives Not disclosed
+b. Types of energy included in the reductions 	Not disclosed
+c. Basis for calculating reductions, including rationale for
+choosing it Not disclosed
+d. Standards, methodologies, assumptions, and/or
+calculation tools used Not disclosed
+Disclosure 302-5: Reductions in energy requirements of products and services
+a. Reductions in energy requirements of sold products
+and services achieved during the reporting period Not disclosed
+b. Basis for calculating reductions in energy consumption Not disclosed
+c. Standards, methodologies, assumptions, and/or
+calculation tools used Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 12 of 22
+DEMONSTRATION
+
+-- 22 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 303 — Water & Effluents
+303 Water and Effluents
+Disclosure 303-1: Interactions with water as a shared resource
+a. How and where water is withdrawn, consumed, and
+discharged, and the water-related impacts Not disclosed
+b. Approach used to identify water-related impacts,
+including scope, timeframe, and tools used Not disclosed
+c. How water-related impacts are addressed, including
+working with stakeholders Not disclosed
+d. Process for setting any water-related goals and targets Not disclosed
+Disclosure 303-2: Management of water discharge-related impacts
+i. Standards for facilities operating in locations with no
+local discharge requirements Not disclosed
+ii. Any internally developed water quality standards or
+guidelines Not disclosed
+iii. Any sector-specific standards considered 	Not disclosed
+iv. Whether the profile of the receiving waterbody was
+considered Not disclosed
+Disclosure 303-3: Water withdrawal
+Source 	Total (all areas) 	Water-stressed areas 	Unit
+i. Surface Water 	25,000 	Not disclosed 	ML
+ii. Ground Water 	30,000 	Not disclosed 	ML
+iii. Sea Water 	Not disclosed 	Not disclosed 	ML
+iv. Produced Water 	Not disclosed 	Not disclosed 	ML
+v. Third Party Water 	20,000 	Not disclosed 	ML
+Total water withdrawal 	Not disclosed 	Not disclosed 	ML
+c.i. Fresh Water (≤1,000 mg/L TDS) 	Not disclosed
+c.ii. Other water (>1,000 mg/L TDS) 	Not disclosed
+d. Contextual information — standards, methodologies,
+and assumptions used Not disclosed
+Disclosure 303-4: Total water discharge
+Destination 	Volume 	Unit
+Surface Water 	NIL 	ML
+Ground Water 	NIL 	ML
+Sea Water 	NIL 	ML
+Third-party water 	NIL 	ML
+b.i. Fresh water discharged (≤1,000 mg/L TDS) 	Not disclosed
+DEMONSTRATION
+
+-- 23 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+b.ii. Other water discharged (>1,000 mg/L TDS) 	Not disclosed
+d.iii. Number of incidents of non-compliance with
+discharge limits NIL
+Disclosure 303-5: Water consumption
+a. Total water consumption from all areas (in megalitres) 72.000 ML
+b. Total water consumption from all areas with water
+stress (in megalitres) Not disclosed
+c. Change in water storage (in megalitres) 	Not disclosed
+d. Contextual information — standards, methodologies,
+and assumptions used Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 13 of 22
+DEMONSTRATION
+
+-- 24 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 304 — Biodiversity
+304 Biodiversity
+Disclosure 304-1: Operational sites owned, leased, managed in, or adjacent to, protected areas and areas of high
+biodiversity value outside protected areas
+i. Geographic location 	Not disclosed
+ii. Subsurface and underground land that may be owned,
+leased, or managed Not disclosed
+iii. Position in relation to the protected area 	Not disclosed
+iv. Type of operation (office, manufacturing/production, or
+extractive) Not disclosed
+v. Size of operational site (km²) 	Not disclosed
+vi. Biodiversity value characterized by the attribute of the
+protected area Not disclosed
+vii. Biodiversity value characterized by listing of protected
+status Not disclosed
+Disclosure 304-2: Significant impacts of activities, products, and services on biodiversity
+i. Construction or use of manufacturing plants, mines, and
+transport infrastructure Not disclosed
+ii. Pollution from point and non-point sources 	Not disclosed
+iii. Introduction of invasive species, pests, and pathogens Not disclosed
+iv. Reduction of species 	Not disclosed
+v. Habitat conversion 	Not disclosed
+vi. Changes in ecological processes outside the natural
+range of variation Not disclosed
+b.i. Species affected 	Not disclosed
+b.ii. Extent of areas impacted 	Not disclosed
+b.iii. Duration of impacts 	Not disclosed
+b.iv. Reversibility or irreversibility of the impacts 	Not disclosed
+Disclosure 304-3: Size and location of all habitat areas protected or restored
+a. Size and location of all habitat areas protected or
+restored Not disclosed
+b. Whether partnerships exist with third parties to protect
+or restore habitat areas Not disclosed
+c. Status of each area based on its condition at the close
+of the reporting period Not disclosed
+d. Standards, methodologies, and assumptions used 	Not disclosed
+Disclosure 304-4: IUCN Red List species and national conservation list species
+Extinction Risk Level 	Number of Species
+i. Critically endangered 	Not disclosed
+DEMONSTRATION
+
+-- 25 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+Extinction Risk Level 	Number of Species
+ii. Endangered 	Not disclosed
+iii. Vulnerable 	Not disclosed
+iv. Near threatened 	Not disclosed
+v. Least concern 	Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 14 of 22
+DEMONSTRATION
+
+-- 26 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 305 — Emissions
+305 Emissions
+305-1: Direct (Scope 1) GHG emissions
+Parameter 	Value 	Unit
+a. Gross direct (Scope 1) GHG emissions 	440.76 	Metric tons CO₂e
+b. Gases included in the calculation 	CO₂, CH₄, N₂O, HFCs, PFCs, SF₆, NF₃
+c. Biogenic CO₂ emissions 	0 	Metric tons CO₂e
+d. Base year for the calculation 	2020
+d.i. Rationale for choosing base year 	Not disclosed
+d.ii. Emissions in the base year 	Not disclosed 	Metric tons CO₂e
+d.iii. Context for significant changes that triggered recalculations 	Not disclosed
+e. Source of emission factors and GWP rates used 	DEFRA 2024 · IPCC AR6 GWP100
+f. Consolidation approach 	Operational Control
+g. Standards, methodologies, assumptions, and/or calculation tools used 	GHG Protocol Corporate Standard
+305-2: Energy indirect (Scope 2) GHG emissions
+Parameter 	Value 	Unit
+a. Gross location-based energy indirect (Scope 2) GHG emissions 	0.22 	Metric tons CO₂e
+b. Gross market-based energy indirect (Scope 2) GHG emissions 	Not disclosed 	Metric tons CO₂e
+c. Gases included in the calculation 	CO₂
+e. Source of emission factors and GWP rates used 	CEA India V20.0 Dec 2024 · 0.727 tCO₂/MWh
+f. Consolidation approach 	Operational Control
+g. Standards, methodologies, assumptions, and/or calculation tools used 	GHG Protocol Scope 2 Guidance
+305-3: Other indirect (Scope 3) GHG emissions
+Scope 3 category-level breakdown is not available in this reporting period. Values shown represent aggregate Scope 3 emissions only.
+Parameter 	Value 	Unit
+a. Gross other indirect (Scope 3) GHG emissions 	9.73 	Metric tons CO₂e
+b. Gases included in the calculation 	CO₂, CH₄, N₂O
+c. Biogenic CO₂ emissions 	0 	Metric tons CO₂e
+d. Scope 3 GHG emission categories and activities included in the calculation 	Aggregate only (no category breakdown available)
+g. Standards, methodologies, assumptions, and/or calculation tools used 	GHG Protocol Corporate Value Chain Standard
+305-3a: Carbon Credits Retired and Net Emissions
+Gross GHG Emissions (Scope 1 + 2 + 3) 	450.71 tCO₂e
+Carbon Credits Retired 	150 tCO₂e
+Net Emissions After Offsets 	300.71 tCO₂e
+Note 	Net emissions shown for illustrative purposes only. Gross emissions
+remain the official reported figure. Retired credits do not reduce gross
+DEMONSTRATION
+
+-- 27 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+emissions in the inventory.
+305-4: GHG emission intensity
+a. Total GHG Emissions (numerator) 	450.71 tCO₂e
+a. Performance Metric (denominator) 	Not disclosed
+b. Organization-specific metric chosen to calculate the
+ratio Not disclosed
+c. Types of GHG emissions included in the intensity ratio Scope 1 + Scope 2 (location-based) + Scope 3
+d. Gases included in the calculation 	CO₂, CH₄, N₂O, HFCs, PFCs, SF₆, NF₃
+305-5: Reduction of GHG emissions
+a. GHG emissions reduced as a direct result of reduction
+initiatives (Metric tons CO₂e) Not disclosed
+b. Gases included in the calculation 	Not disclosed
+c. Base year or baseline, including the rationale for
+choosing it Not disclosed
+d. Scopes in which reductions took place 	Not disclosed
+e. Standards, methodologies, assumptions, and/or
+calculation tools used Not disclosed
+305-6: Emissions of ozone-depleting substances (ODS)
+a. Production, imports, and exports of ODS in metric tons
+of CFC-11 equivalent Not disclosed
+b. Substances included in the calculation 	Not disclosed
+c. Source of the emission factors used 	Not disclosed
+305-7: Nitrogen oxides (NOX), sulfur oxides (SOX), and other significant air emissions
+Emission 	Value 	Unit
+i. NOX 	Not disclosed 	kg
+ii. SOX 	Not disclosed 	kg
+iii. Persistent organic pollutants (POP) 	Not disclosed 	kg
+iv. Volatile organic compounds (VOC) 	Not disclosed 	kg
+v. Hazardous air pollutants (HAP) 	Not disclosed 	kg
+vi. Particulate matter (PM) 	Not disclosed 	kg
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 15 of 22
+DEMONSTRATION
+
+-- 28 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 306 — Waste · 307 — Compliance · 308 — Supply Chain
+306 Waste Generation & Management
+306-1: Waste generation and significant waste-related impacts
+a.i. The inputs, activities, and outputs that lead or could
+lead to waste impacts Not disclosed
+a.ii. Whether impacts relate to waste generated in the
+organization's own activities or upstream/downstream Not disclosed
+306-2: Management of significant waste-related impacts
+a. Actions taken to prevent waste generation 	Not disclosed
+b. If managed by a third party, processes used to
+determine whether third party manages in line with
+contractual obligations
+Not disclosed
+c. Processes used to collect and monitor waste-related
+data Not disclosed
+306-3: Total weight of waste generated
+Waste Category 	Weight (MT)
+Plastic waste 	450.0000 MT
+E-waste 	12.0000 MT
+Bio-medical waste 	5.0000 MT
+Construction & demolition 	180.0000 MT
+Battery waste 	8.0000 MT
+Radioactive waste 	NIL
+Other Hazardous waste 	180.0000 MT
+Other Non-hazardous waste 	1,070.0000 MT
+Total weight of waste generated 	1,905.000 MT
+306-4: Waste diverted from disposal
+Recovery Operation 	Hazardous (MT) 	Non-hazardous (MT)
+i. Preparation for reuse 	NIL 	NIL
+ii. Recycling 	NIL 	850.0000 MT
+iii. Other recovery operations 	NIL 	NIL
+306-5: Waste directed to disposal
+Disposal Method 	Hazardous (MT) 	Non-hazardous (MT)
+i. Incineration (with energy recovery) 	NIL 	NIL
+ii. Incineration (without energy recovery) 	NIL 	NIL
+iii. Landfilling 	NIL 	NIL
+iv. Other disposal operations 	NIL 	NIL
+DEMONSTRATION
+
+-- 29 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+307 Environmental Compliance
+307-1: Non-compliance with environmental laws and regulations
+a.i. Total monetary value of significant fines 	NIL
+a.ii. Total number of non-monetary sanctions 	NIL
+a.iii. Cases brought through dispute resolution
+mechanisms NIL
+b. If no non-compliance identified, a brief statement of this
+fact Not disclosed
+308 Supply Chain
+Disclosure 308-1: New suppliers that were screened using environmental criteria
+a. Percentage of new suppliers screened using
+environmental criteria Not disclosed
+Disclosure 308-2: Negative environmental impacts in the supply chain and actions taken
+a. Number of suppliers assessed for environmental
+impacts Not disclosed
+b. Number of suppliers identified as having significant
+actual and potential negative environmental impacts Not disclosed
+c. Significant actual and potential negative environmental
+impacts identified in the supply chain Not disclosed
+d. % of suppliers identified as having negative impacts
+with which improvements were agreed upon Not disclosed
+e. % of suppliers with which relationships were terminated
+as a result of assessment Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 16 of 22
+DEMONSTRATION
+
+-- 30 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Social Disclosures (GRI 400)
+Social
+GRI 400: GRI Social Topics — Concerns a company's approach and impact on societal factors, including labor practices, diversity,
+community engagement, and human rights.
+405 Diversity of governance bodies and employees
+405-1: Diversity categories — Governance bodies
+Diversity Category 	% of Board Members
+i. Gender — Male 	Not disclosed
+i. Gender — Female 	Not disclosed
+ii. Age group — Under 30 years old 	Not disclosed
+ii. Age group — 30–50 years old 	Not disclosed
+ii. Age group — Over 50 years old 	Not disclosed
+iii. Minority or vulnerable groups 	Not disclosed
+405-1: Diversity categories — Employees per employee category
+Diversity Category 	% of Employees
+i. Gender — Male 	Not disclosed
+i. Gender — Female 	Not disclosed
+ii. Age group — Under 30 years old 	Not disclosed
+ii. Age group — 30–50 years old 	Not disclosed
+ii. Age group — Over 50 years old 	Not disclosed
+iii. Minority or vulnerable groups 	Not disclosed
+405-2: Ratio of basic salary and remuneration of women to men
+a. Ratio of basic salary and remuneration of women to
+men for each employee category, by significant locations
+of operation
+Not disclosed
+b. Definition used for 'significant locations of operation' 	Not disclosed
+401 Employment
+401-1: New employee hires and employee turnover
+a. New employee hires — by age group and gender:
+Category 	Count
+Under 30 years old 	Not disclosed
+30–50 years old 	Not disclosed
+Over 50 years old 	Not disclosed
+Male 	Not disclosed
+Female 	Not disclosed
+DEMONSTRATION
+
+-- 31 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+b. Total number of employee turnover — by age group and gender:
+Category 	Count 	Rate
+Under 30 years old 	Not disclosed 	Not disclosed
+30–50 years old 	Not disclosed 	Not disclosed
+Over 50 years old 	Not disclosed 	Not disclosed
+Male 	Not disclosed 	Not disclosed
+Female 	Not disclosed 	Not disclosed
+Total 	Not disclosed 	Not disclosed
+401-2: Benefits provided to full-time employees that are not provided to temporary or part-time employees
+Not disclosed
+401-3: Parental leave
+Metric 	Male 	Female
+a. Total employees entitled to parental leave 	Not disclosed 	Not disclosed
+b. Total employees that took parental leave 	Not disclosed 	Not disclosed
+c. Total employees that returned to work after parental leave 	Not disclosed 	Not disclosed
+d. Total employees still employed 12 months after returning 	Not disclosed 	Not disclosed
+e. Return to work rate 	Not disclosed 	Not disclosed
+f. Retention rate 	Not disclosed 	Not disclosed
+402 Labor/Management Relations
+402-1: Minimum notice periods regarding operational changes
+a. Minimum number of weeks' notice typically provided to
+employees prior to significant operational changes Not disclosed
+b. For organizations with collective bargaining
+agreements, whether notice period and provisions are
+specified in collective agreements
+Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 17 of 22
+DEMONSTRATION
+
+-- 32 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 403 — Occupational Health & Safety
+403 Occupational Health and Safety
+403-1: Occupational health and safety management system
+a.i. The system has been implemented because of legal
+requirements Not disclosed
+a.ii. The system has been implemented based on
+recognized risk management and/or management system
+standards/guidelines
+Not disclosed
+b. Scope of workers, activities, and workplaces covered
+by the OHS management system Not disclosed
+403-2: Hazard identification, risk assessment, and incident investigation
+a.i. How the organization ensures the quality of hazard
+identification processes Not disclosed
+a.ii. How results are used to evaluate and continually
+improve the OHS management system Not disclosed
+b. Processes for workers to report work-related hazards
+and protection against reprisals Not disclosed
+c. Policies and processes for workers to remove
+themselves from dangerous work situations Not disclosed
+d. Processes used to investigate work-related incidents 	Not disclosed
+403-3 to 403-7: OHS services, participation, training, promotion, and prevention
+403-3: Occupational health services' functions and how
+quality is ensured Not disclosed
+403-4: Processes for worker participation and consultation
+in OHS management system Not disclosed
+403-5: Occupational health and safety training provided to
+workers Not disclosed
+403-6: How the organization facilitates workers' access to
+non-occupational medical and healthcare services Not disclosed
+403-7: Approach to preventing/mitigating OHS impacts
+directly linked to business relationships Not disclosed
+403-8: Workers covered by an occupational health and safety management system
+i. Number of all employees covered by such a system 	Not disclosed
+ii. Number of all employees covered by a system that has
+been internally audited Not disclosed
+iii. Number of all employees covered by a system audited
+or certified by an external party Not disclosed
+403-9: Work-related injuries — For all employees
+Metric 	Employees 	Non-employee workers
+i. Number of fatalities as a result of work-related injury 	0 	0
+DEMONSTRATION
+
+-- 33 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+Metric 	Employees 	Non-employee workers
+ii. Number of high-consequence work-related injuries (excluding fatalities) 	0 	0
+iii. Number of recordable work-related injuries 	0 	0
+iv. Main types of work-related injury 	Not disclosed
+v. Number of hours worked 	Not disclosed 	Not disclosed
+403-10: Work-related ill health — For all employees
+Metric 	Employees 	Non-employee workers
+i. Number of fatalities as a result of work-related ill health 	0 	0
+ii. Number of cases of recordable work-related ill health 	0 	0
+iii. Main types of work-related ill health 	Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 18 of 22
+DEMONSTRATION
+
+-- 34 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 404-414 — Training, Diversity, Human Rights
+404 Training and Education
+404-1: Average hours of training per year per employee
+Not disclosed
+404-2: Programs for upgrading employee skills and transition assistance programs
+Not disclosed
+404-3: Percentage of employees receiving regular performance and career development reviews
+Category 	Value
+Employees receiving regular performance and career development reviews 	Not disclosed
+Male employees 	Not disclosed
+Female employees 	Not disclosed
+Total employees 	Not disclosed
+414 Supplier Social Assessment
+414-1: New suppliers that were screened using social criteria
+a. Percentage of new suppliers that were screened using
+social criteria Not disclosed
+414-2: Negative social impacts in the supply chain and actions taken
+a. Number of suppliers assessed for social impacts 	Not disclosed
+b. Number of suppliers identified as having significant
+actual and potential negative social impacts Not disclosed
+c. Significant actual and potential negative social impacts
+identified Not disclosed
+d. % of suppliers with negative impacts with which
+improvements were agreed Not disclosed
+e. % of suppliers with which relationships were terminated
+as a result of assessment Not disclosed
+410 Security Practices
+410-1: Security personnel trained in human rights policies or procedures
+a. Percentage of security personnel who have received
+formal training in human rights policies Not disclosed
+b. Whether training requirements also apply to third-party
+organizations providing security personnel Not disclosed
+411 Rights of Indigenous Peoples
+DEMONSTRATION
+
+-- 35 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+411-1: Incidents of violations involving rights of indigenous peoples
+a. Total number of identified incidents of violations
+involving the rights of indigenous peoples NIL
+b.i. Incident reviewed by the organization 	Not disclosed
+b.ii. Remediation plans being implemented 	Not disclosed
+b.iv. Incident no longer subject to action 	Not disclosed
+412 Human Rights Assessment
+412-1: Operations that have been subject to human rights reviews or impact assessments
+a. Total number and % of operations subject to human
+rights reviews or impact assessments, by country Not disclosed
+412-2: Employee training on human rights policies or procedures
+a. Total hours in the reporting period devoted to training
+on human rights policies Not disclosed
+b. Percentage of employees trained in human rights
+policies Not disclosed
+412-3: Significant investment agreements and contracts that include human rights clauses
+a. Total number and % of significant investment
+agreements that include human rights clauses Not disclosed
+b. Definition used for 'significant investment agreements' Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 19 of 22
+DEMONSTRATION
+
+-- 36 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 406-413 — Non-discrimination, Labor, Community
+406 Non-discrimination
+406-1: Incidents of discrimination and corrective actions taken
+a. Total number of incidents of discrimination during the
+reporting period NIL
+b.i. Incident reviewed by the organization 	Not disclosed
+b.ii. Remediation plans being implemented 	Not disclosed
+b.iii. Remediation plans that have been implemented, with
+results reviewed Not disclosed
+b.iv. Incident no longer subject to action 	Not disclosed
+407 Freedom of Association and Collective Bargaining
+407-1: Operations and suppliers in which the right to freedom of association may be at risk
+a.i. Type of operation (such as manufacturing plant) and
+supplier at risk Not disclosed
+a.ii. Countries or geographic areas with operations and
+suppliers considered at risk Not disclosed
+b. Measures taken to support rights to exercise freedom
+of association and collective bargaining Not disclosed
+408 Child Labor
+408-1: Operations and suppliers considered to have significant risk for incidents of child labor
+a.i. Operations considered to have significant risk for
+incidents of child labor Not disclosed
+a.ii. Young workers exposed to hazardous work 	Not disclosed
+b. Measures taken to contribute to the effective abolition
+of child labor Not disclosed
+409 Forced Labor
+409-1: Operations and suppliers considered to have significant risk for incidents of forced or compulsory labor
+a.i. Operations and suppliers at risk — type of operation 	Not disclosed
+a.ii. Countries or geographic areas with operations and
+suppliers considered at risk Not disclosed
+b. Measures taken to contribute to the elimination of all
+forms of forced or compulsory labor Not disclosed
+413 Local communities
+413-1: Operations with local community engagement, impact assessments, and development programs
+DEMONSTRATION
+
+-- 37 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+Program Type 	% of Operations
+i. Social impact assessments (including gender impact assessments) 	Not disclosed
+ii. Environmental impact assessments and ongoing monitoring 	Not disclosed
+iii. Public disclosure of results of environmental and social impact assessments 	Not disclosed
+iv. Local community development programs based on local communities' needs 	Not disclosed
+v. Stakeholder engagement plans based on stakeholder mapping 	Not disclosed
+vi. Broad based local community consultation committees including vulnerable groups 	Not disclosed
+vii. Works councils, OHS committees, and other worker representation bodies 	Not disclosed
+viii. Formal local community grievance processes 	Not disclosed
+413-2: Operations with significant actual and potential negative impacts on local communities
+i. The location of the operations 	Not disclosed
+ii. The significant actual and potential negative impacts of
+operations Not disclosed
+202 Market Presence
+202-1: Ratios of standard entry level wage by gender compared to local minimum wage
+a. Ratio of entry level wage for Men to minimum wage 	Not disclosed
+a. Ratio of entry level wage for Women to minimum wage Not disclosed
+b. Actions taken to determine whether other workers are
+paid above minimum wage Not disclosed
+202-2: Proportion of senior management hired from the local community
+a. Percentage of senior management at significant
+locations of operation hired from the local community Not disclosed
+b. Definition used for 'senior management' 	Not disclosed
+c. Geographical definition of 'local' 	Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 20 of 22
+DEMONSTRATION
+
+-- 38 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+GRI 416-419 — Customer Responsibility
+416 Customer Health and Safety
+416-1: Assessment of the health and safety impacts of product and service categories
+a. Percentage of significant product and service
+categories for which health and safety impacts are
+assessed
+Not disclosed
+416-2: Incidents of non-compliance concerning health and safety impacts of products and services
+i. Incidents of non-compliance with regulations resulting in
+a fine or penalty NIL
+ii. Incidents of non-compliance with regulations resulting
+in a warning NIL
+iii. Incidents of non-compliance with voluntary codes 	NIL
+418 Customer Privacy
+418-1: Substantiated complaints concerning breaches of customer privacy and losses of customer data
+a.i. Complaints received from outside parties and
+substantiated by the organization NIL
+a.ii. Complaints from regulatory bodies 	NIL
+b. Total number of identified leaks, thefts, or losses of
+customer data NIL
+419 Socioeconomic Compliance
+419-1: Non-compliance with laws and regulations in the social and economic area
+a.i. Total monetary value of significant fines 	NIL
+a.ii. Total number of non-monetary sanctions 	NIL
+a.iii. Cases brought through dispute resolution
+mechanisms NIL
+b. If no non-compliance identified, a brief statement 	Not disclosed
+c. Context against which significant fines and non-
+monetary sanctions were incurred Not disclosed
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 21 of 22
+DEMONSTRATION
+
+-- 39 of 40 --
+
+⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠
+GRI SUSTAINABILITY REPORT · GRI STANDARDS 2021
+Test Corporation Ltd
+2024-2025
+Declaration & Authorised Signatory
+Declaration & Authorised Signatory
+⚠ External assurance pending. Add a verifier in the Audit Trail tab in EtherTrack to enable external assurance disclosure.
+We hereby confirm that the GRI Sustainability Report disclosures for the reporting period 2024-2025 are accurate and complete
+to the best of our knowledge and have been prepared in accordance with GRI Standards 2021, covering GRI 2: General
+Disclosures, GRI 300: Environmental Topics, and GRI 400: Social Topics. Emission data has been prepared in accordance with
+the GHG Protocol Corporate Standard, CEA V20.0 Dec 2024 (0.727 tCO₂/MWh), IPCC AR6 GWP100, and DEFRA 2024.
+PREPARER — Name & Designation
+DATE (DD/MM/YYYY)
+REVIEWER / CFO — Name & Designation
+DATE (DD/MM/YYYY)
+MD / CEO — Name, Designation & DIN
+DATE (DD/MM/YYYY)
+COMPANY SEAL / STAMP
+GRI Standard: GRI Standards 2021 · Emission Factors: CEA India V20.0 Dec 2024 (0.727 tCO₂/MWh) · DEFRA 2024 · IPCC AR6 GWP100
+· Boundary: Operational Control · GHG Protocol Corporate Standard
+Test Corporation Ltd · GRI Sustainability Report 	Reporting Year: 2024-2025 	Page 22 of 22
+DEMONSTRATION
+
+-- 40 of 40 --
+

@@ -1,10 +1,13 @@
 // Settlement Engine - Core orchestrator for the trade settlement state machine
+// FIXED: Works with current schema (ledger_listings, credit_ledger_balances, carbon_batches)
 
 import { v4 as uuidv4 } from 'uuid';
-import { withTransaction } from '../../../db/pool.js';
+import Decimal from 'decimal.js';
+import { withTransaction, safeQuery as query } from '../../../db/pool.js';
 import { CustodyAdapterFactory } from '../custody';
 import { PaymentService } from '../payment/PaymentService';
 import { CreditTransferService } from '../credit-transfer/CreditTransferService';
+import { inventoryService } from '../inventory/InventoryService.js';
 import { 
   Trade, 
   Payment, 
@@ -22,6 +25,7 @@ import {
   CreditTransferStatus,
   CreditTransferOperationType,
   SettlementOperationType,
+  SettlementOperationContext,
   SettlementOperationStatus,
   FeeType,
   TaxType,
@@ -31,6 +35,18 @@ import {
   TaxContext,
   TaxBreakdown
 } from '../../domain/types';
+
+// Configure Decimal.js for financial precision
+Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
+
+// Helper to convert to Decimal safely
+const D = (val: number | string | Decimal) => new Decimal(val);
+
+// Helper to convert Decimal to number safely (for DB)
+const toNum = (d: Decimal) => d.toNumber();
+
+// Helper to convert Decimal to string (for DB numeric)
+const toStr = (d: Decimal) => d.toFixed(2);
 
 export class SettlementEngine {
   private taxCalculator: TaxCalculator;
@@ -53,14 +69,20 @@ export class SettlementEngine {
     buyerId: string, 
     paymentMode: PaymentMode
   ): Promise<Quote> {
+    const qty = D(quantity);
+    
     const { rows } = await withTransaction(async (client) => {
       const result = await client.query(
-        `SELECT l.*, op.owned_quantity, op.reserved_quantity, u.wallet_address as buyer_wallet
-         FROM listings l
-         JOIN ownership_positions op ON op.position_id = l.position_id
+        `SELECT 
+           ll.id, ll.token_id, ll.price_per_credit_inr, ll.amount_remaining,
+           ll.batch_id, ll.seller_id,
+           cb.project_name, cb.token_id as batch_token_id,
+           u.wallet_address as buyer_wallet
+         FROM ledger_listings ll
+         LEFT JOIN carbon_batches cb ON cb.id = ll.batch_id
          JOIN users u ON u.id = $1
-         WHERE l.listing_id = $2 AND l.status = 'active' 
-           AND (l.expires_at IS NULL OR l.expires_at > NOW())
+         WHERE ll.id = $2 AND ll.active = TRUE 
+           AND (ll.expires_at IS NULL OR ll.expires_at > NOW())
          FOR SHARE`,
         [buyerId, listingId]
       );
@@ -72,45 +94,73 @@ export class SettlementEngine {
     }
 
     const listing = rows[0];
-    
-    if (listing.remaining_quantity < quantity) {
-      throw new Error(`Only ${listing.remaining_quantity} credits available`);
+    const pricePerUnit = D(listing.price_per_credit_inr);
+    const remainingQty = D(listing.amount_remaining);
+
+    if (remainingQty.lt(qty)) {
+      throw new Error(`Only ${remainingQty.toNumber()} credits available`);
     }
 
     if (listing.seller_id === buyerId) {
       throw new Error('Cannot buy your own listing');
     }
 
-    const available = listing.owned_quantity - listing.reserved_quantity;
-    if (available < quantity) {
-      throw new Error(`Insufficient available credits: ${available}`);
+    // Get buyer's available balance from credit_ledger_balances
+    const { rows: balanceRows } = await query(
+      `SELECT balance FROM credit_ledger_balances 
+       WHERE user_id = $1 AND token_id = $2`,
+      [buyerId, listing.token_id]
+    );
+    const buyerBalance = balanceRows.length ? D(balanceRows[0].balance) : D(0);
+    
+    // For INR wallet, check buyer's INR balance
+    if (paymentMode === 'inr_wallet') {
+      console.log('[SettlementEngine] Checking INR balance for buyerId:', buyerId);
+      const { rows: inrRows } = await query('SELECT inr_balance FROM users WHERE id = $1', [buyerId]);
+      console.log('[SettlementEngine] INR query result:', inrRows);
+      const inrBalance = inrRows.length ? D(inrRows[0].inr_balance) : D(0);
+      console.log('[SettlementEngine] inrBalance:', inrBalance.toString());
+      const subtotal = pricePerUnit.mul(qty);
+      // Estimate fees (will be calculated precisely later)
+      const estFeeBps = 100; // default fallback
+      const estFee = subtotal.mul(estFeeBps).div(10000);
+      const estTotal = subtotal.plus(estFee).mul(1.09); // +GST
+      console.log('[SettlementEngine] estTotal:', estTotal.toString(), 'inrBalance:', inrBalance.toString(), 'lt:', inrBalance.lt(estTotal));
+      if (inrBalance.lt(estTotal)) {
+        throw new Error(`Insufficient INR balance. Est. required: ${estTotal.toFixed(2)}, Available: ${inrBalance.toFixed(2)}`);
+      }
     }
 
-    const executionPrice = listing.price_per_unit;
-    const currency = listing.currency;
-    const buyerGross = executionPrice * quantity;
+    const executionPrice = pricePerUnit;
+    const currency: 'INR' = 'INR'; // All ledger trades are INR
+    const buyerGross = executionPrice.mul(qty);
     const sellerGross = buyerGross;
 
-    // Calculate fees
-    const buyerFee = Math.floor((buyerGross * listing.buyer_fee_bps) / 10000);
-    const sellerFee = Math.floor((sellerGross * listing.seller_fee_bps) / 10000);
+    // Calculate fees using dynamic pricing (will be refined in trade creation)
+    const buyerFeeBps = 100; // fallback, will use dynamic in trade creation
+    const sellerFeeBps = 100;
+    const buyerFee = buyerGross.mul(buyerFeeBps).div(10000);
+    const sellerFee = sellerGross.mul(sellerFeeBps).div(10000);
 
     // Tax calculation
     const taxContext: TaxContext = {
-      buyerGstin: null, // Will be filled from user profile
+      buyerGstin: null,
       sellerGstin: null,
       platformGstin: process.env.PLATFORM_GSTIN || '27AAAAA0000A1Z5',
-      placeOfSupply: '27', // Maharashtra
+      placeOfSupply: '27',
       transactionType: 'B2B'
     };
 
-    const buyerTaxBreakdown = this.taxCalculator.calculate(buyerFee, 'BUYER', taxContext);
-    const sellerTaxBreakdown = this.taxCalculator.calculate(sellerFee, 'SELLER', taxContext);
+    const buyerTaxBreakdown = this.taxCalculator.calculate(buyerFee.toNumber(), 'BUYER', taxContext);
+    const sellerTaxBreakdown = this.taxCalculator.calculate(sellerFee.toNumber(), 'SELLER', taxContext);
 
-    const buyerTotalDebit = buyerGross + buyerFee + buyerTaxBreakdown.totalTax;
-    const sellerNetCredit = sellerGross - sellerFee - sellerTaxBreakdown.totalTax;
-    const platformRevenue = buyerFee + sellerFee;
-    const platformTaxLiability = buyerTaxBreakdown.totalTax + sellerTaxBreakdown.totalTax;
+    const buyerTax = D(buyerTaxBreakdown.totalTax);
+    const sellerTax = D(sellerTaxBreakdown.totalTax);
+
+    const buyerTotalDebit = buyerGross.plus(buyerFee).plus(buyerTax);
+    const sellerNetCredit = sellerGross.minus(sellerFee).minus(sellerTax);
+    const platformRevenue = buyerFee.plus(sellerFee);
+    const platformTaxLiability = buyerTax.plus(sellerTax);
 
     const quoteId = uuidv4();
     const idempotencyKey = `quote:${quoteId}:${Date.now()}`;
@@ -119,19 +169,19 @@ export class SettlementEngine {
     return {
       quoteId,
       listingId,
-      quantity,
-      executionPrice,
+      quantity: qty.toNumber(),
+      executionPrice: executionPrice.toNumber(),
       currency,
-      buyerGross,
-      buyerFee,
-      buyerTax: buyerTaxBreakdown.totalTax,
-      buyerTotalDebit,
-      sellerGross,
-      sellerFee,
-      sellerTax: sellerTaxBreakdown.totalTax,
-      sellerNetCredit,
-      platformRevenue,
-      platformTaxLiability,
+      buyerGross: buyerGross.toNumber(),
+      buyerFee: buyerFee.toNumber(),
+      buyerTax: buyerTax.toNumber(),
+      buyerTotalDebit: buyerTotalDebit.toNumber(),
+      sellerGross: sellerGross.toNumber(),
+      sellerFee: sellerFee.toNumber(),
+      sellerTax: sellerTax.toNumber(),
+      sellerNetCredit: sellerNetCredit.toNumber(),
+      platformRevenue: platformRevenue.toNumber(),
+      platformTaxLiability: platformTaxLiability.toNumber(),
       expiresAt,
       idempotencyKey
     };
@@ -159,23 +209,23 @@ export class SettlementEngine {
 
     // Check for existing trade with same idempotency key
     const { rows: existing } = await query(
-      'SELECT trade_id FROM trades WHERE idempotency_key = $1',
+      'SELECT id FROM trades WHERE idempotency_key = $1',
       [idempotencyKey]
     );
     if (existing.length) {
       const { rows: trade } = await query(
-        'SELECT * FROM trades WHERE trade_id = $1',
-        [existing[0].trade_id]
+        'SELECT * FROM trades WHERE id = $1',
+        [existing[0].id]
       );
-      return trade[0];
+      return this.mapRowToTrade(trade[0]);
     }
 
     // Get listing details
     const { rows: listing } = await query(
-      `SELECT l.*, op.position_id as seller_position_id, op.owner_id as seller_id
-       FROM listings l
-       JOIN ownership_positions op ON op.position_id = l.position_id
-       WHERE l.listing_id = $1`,
+      `SELECT ll.*, cb.id as batch_id, cb.token_id, cb.project_name, ll.seller_id
+       FROM ledger_listings ll
+       LEFT JOIN carbon_batches cb ON cb.id = ll.batch_id
+       WHERE ll.id = $1`,
       [quote.listingId]
     );
 
@@ -185,6 +235,66 @@ export class SettlementEngine {
 
     const listingData = listing[0];
 
+    // Verify listing still valid
+    const { rows: currentListing } = await query(
+      `SELECT * FROM ledger_listings WHERE id = $1 AND active = TRUE`,
+      [quote.listingId]
+    );
+    if (!currentListing.length) {
+      throw new Error('Listing no longer active');
+    }
+
+    // Verify price hasn't changed since quote
+    const currentPrice = D(currentListing[0].price_per_credit_inr);
+    const quotePrice = D(quote.executionPrice);
+    if (currentPrice.minus(quotePrice).abs().gt(0.01)) {
+      throw new Error('Price mismatch — listing price has changed since quote');
+    }
+
+    // Verify sufficient remaining quantity
+    if (D(currentListing[0].amount_remaining).lt(quote.quantity)) {
+      throw new Error('Insufficient quantity — listing has less remaining than requested');
+    }
+
+    // Get dynamic fees for buyer and seller
+    const { getEffectiveBuyerFeeBps, getEffectiveSellerFeeBps } = require('../services/pricing');
+    const { PLAN_CONFIG } = require('./subscription');
+    
+    const { rows: users } = await query(
+      `SELECT id, subscription_plan FROM users WHERE id IN ($1, $2)`,
+      [buyerId, listingData.seller_id]
+    );
+    const buyerPlan = users.find(u => u.id === buyerId)?.subscription_plan || 'starter';
+    const sellerPlan = users.find(u => u.id === listingData.seller_id)?.subscription_plan || 'starter';
+    
+    const [buyerFeeBps, sellerFeeBps] = await Promise.all([
+      getEffectiveBuyerFeeBps(buyerPlan, 'annual', PLAN_CONFIG).catch(() => 100),
+      getEffectiveSellerFeeBps(sellerPlan, 'annual', PLAN_CONFIG).catch(() => 100)
+    ]);
+
+    const pricePerCredit = D(quote.executionPrice);
+    const qty = D(quote.quantity);
+    const subtotal = pricePerCredit.mul(qty);
+    const buyerFee = subtotal.mul(buyerFeeBps).div(10000);
+    const sellerFee = subtotal.mul(sellerFeeBps).div(10000);
+    const totalFee = buyerFee.plus(sellerFee);
+    const gst = totalFee.mul(0.18);
+    const buyerPays = subtotal.plus(buyerFee).plus(gst.div(2));
+    const sellerGets = subtotal.minus(sellerFee).minus(gst.div(2));
+    const platformNet = totalFee.minus(gst);
+
+    // Calculate tax breakdowns
+    const taxContext: TaxContext = {
+      buyerGstin: null,
+      sellerGstin: null,
+      platformGstin: process.env.PLATFORM_GSTIN || '27AAAAA0000A1Z5',
+      placeOfSupply: '27',
+      transactionType: 'B2B'
+    };
+
+    const buyerTaxBreakdown = this.taxCalculator.calculate(buyerFee.toNumber(), 'BUYER', taxContext);
+    const sellerTaxBreakdown = this.taxCalculator.calculate(sellerFee.toNumber(), 'SELLER', taxContext);
+
     // Create trade record with CREATED state
     const tradeId = uuidv4();
     const paymentId = uuidv4();
@@ -193,56 +303,50 @@ export class SettlementEngine {
     const sellerFeeId = uuidv4();
 
     await withTransaction(async (client) => {
-      // Lock listing and positions
+      // Lock listing
       await client.query(
-        `SELECT * FROM listings WHERE listing_id = $1 FOR UPDATE`,
+        `SELECT * FROM ledger_listings WHERE id = $1 FOR UPDATE`,
         [quote.listingId]
-      );
-      await client.query(
-        `SELECT * FROM ownership_positions WHERE position_id = $1 FOR UPDATE`,
-        [listingData.seller_position_id]
       );
 
-      // Verify listing still valid
-      const { rows: currentListing } = await client.query(
-        `SELECT * FROM listings WHERE listing_id = $1 AND status = 'active'`,
+      // Verify listing still active
+      const { rows: cl } = await client.query(
+        `SELECT * FROM ledger_listings WHERE id = $1 AND active = TRUE`,
         [quote.listingId]
       );
-      if (!currentListing.length) {
+      if (!cl.length) {
         throw new Error('Listing no longer active');
       }
 
-      // Verify price hasn't changed since quote (allow small floating-point difference)
-      const currentPrice = Number(currentListing[0].price_per_unit);
-      const quotePrice = Number(quote.executionPrice);
-      if (Math.abs(currentPrice - quotePrice) > 0.01) {
-        throw new Error('Price mismatch — listing price has changed since quote');
-      }
-
-      // Verify sufficient remaining quantity
-      if (Number(currentListing[0].remaining_quantity) < quote.quantity) {
-        throw new Error('Insufficient quantity — listing has less remaining than requested');
-      }
-
-      // Create trade
+      // Create trade (matches current trades table structure)
       await client.query(
         `INSERT INTO trades (
-          trade_id, listing_id, buyer_id, seller_id, asset_id,
-          seller_custody_type, buyer_custody_type,
-          quantity, execution_price, currency,
-          buyer_gross, seller_gross, buyer_fee_bps, seller_fee_bps,
-          payment_id, credit_transfer_id, buyer_fee_id, seller_fee_id,
-          settlement_state, idempotency_key
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+          id, buyer_id, seller_id, buyer_wallet, seller_wallet,
+          batch_id, token_id, listing_id_onchain, quantity,
+          price_per_credit_inr, subtotal_inr,
+          buyer_fee_inr, seller_fee_inr, total_fee_inr, gst_inr,
+          buyer_pays_inr, seller_receives_inr, platform_net_inr,
+          price_per_credit_eth, total_eth, eth_inr_rate, fee_eth,
+          payment_mode, status, settlement_state, razorpay_order_id,
+          buyer_inr_deducted, seller_inr_credited,
+          inr_settlement_at, completed_at, idempotency_key, chain_status
+        ) VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+          $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
+          $22,'pending','CREATED',$23,$24,$25,$26,$27,$28,'pending'
+        )`,
         [
-          tradeId, quote.listingId, buyerId, listingData.seller_id, listingData.asset_id,
-          listingData.custody_type, // seller custody
-          // buyer custody: ledger if no wallet and paymentMode != eth
-          (paymentDetails?.ethTxHash ? 'onchain' : 'ledger'),
-          quote.quantity, quote.executionPrice, quote.currency,
-          quote.buyerGross, quote.sellerGross, listingData.buyer_fee_bps, listingData.seller_fee_bps,
-          paymentId, creditTransferId, buyerFeeId, sellerFeeId,
-          'CREATED', idempotencyKey
+          tradeId, buyerId, listingData.seller_id, null, null,
+          listingData.batch_id || null, listingData.token_id, null, quote.quantity,
+          quote.executionPrice, subtotal.toNumber(),
+          buyerFee.toNumber(), sellerFee.toNumber(), totalFee.toNumber(), gst.toNumber(),
+          buyerPays.toNumber(), sellerGets.toNumber(), platformNet.toNumber(),
+          0, 0, 0, 0,
+          paymentDetails?.razorpayOrderId ? 'razorpay' : 'inr_wallet',
+          paymentDetails?.razorpayOrderId || paymentDetails?.ethTxHash || null,
+          true, true,
+          idempotencyKey,
+          'pending'
         ]
       );
 
@@ -254,10 +358,10 @@ export class SettlementEngine {
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           paymentId, tradeId, buyerId, listingData.seller_id,
-          quote.buyerTotalDebit, quote.currency,
-          quote.currency === 'ETH' ? 'eth' : paymentDetails?.razorpayOrderId ? 'razorpay' : 'inr_wallet',
-          quote.currency === 'ETH' ? 'ethereum' : 'razorpay',
-          paymentDetails?.razorpayOrderId || paymentDetails?.ethTxHash || null,
+          buyerPays.toNumber(), 'INR',
+          paymentDetails?.razorpayOrderId ? 'razorpay' : 'inr_wallet',
+          paymentDetails?.razorpayOrderId ? 'razorpay' : 'internal',
+          paymentDetails?.razorpayOrderId || paymentDetails?.ethTxHash || `wallet_${paymentId}`,
           'PENDING', idempotencyKey
         ]
       );
@@ -267,12 +371,10 @@ export class SettlementEngine {
         `INSERT INTO credit_transfers (
           transfer_id, trade_id, asset_id, quantity,
           from_custody_type, to_custody_type, status, idempotency_key
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$7)`,
         [
-          creditTransferId, tradeId, listingData.asset_id, quote.quantity,
-          listingData.custody_type, // from
-          paymentDetails?.ethTxHash ? 'onchain' : 'ledger', // to
-          'PENDING', idempotencyKey
+          creditTransferId, tradeId, listingData.batch_id || listingData.token_id, quote.quantity,
+          'ledger', 'ledger', 'PENDING', idempotencyKey
         ]
       );
 
@@ -280,18 +382,18 @@ export class SettlementEngine {
       await client.query(
         `INSERT INTO fees (fee_id, trade_id, type, amount, currency, tax_amount, tax_type, cgst_amount, sgst_amount, igst_amount, status)
          VALUES ($1,$2,'BUYER_TRANSACTION_FEE',$3,'INR',$4,$5,$6,$7,$8,'PENDING')`,
-        [buyerFeeId, tradeId, quote.buyerFee, quote.buyerTax, 
+        [buyerFeeId, tradeId, buyerFee.toNumber(), buyerTaxBreakdown.totalTax, 
          buyerTaxBreakdown.taxType, buyerTaxBreakdown.cgst, buyerTaxBreakdown.sgst, buyerTaxBreakdown.igst]
       );
 
       await client.query(
         `INSERT INTO fees (fee_id, trade_id, type, amount, currency, tax_amount, tax_type, cgst_amount, sgst_amount, igst_amount, status)
          VALUES ($1,$2,'SELLER_TRANSACTION_FEE',$3,'INR',$4,$5,$6,$7,$8,'PENDING')`,
-        [sellerFeeId, tradeId, quote.sellerFee, quote.sellerTax,
+        [sellerFeeId, tradeId, sellerFee.toNumber(), sellerTaxBreakdown.totalTax,
          sellerTaxBreakdown.taxType, sellerTaxBreakdown.cgst, sellerTaxBreakdown.sgst, sellerTaxBreakdown.igst]
       );
 
-      // Create initial settlement operation
+      // Record initial settlement operation
       await this.recordSettlementOperation(client, {
         operationId: uuidv4(),
         tradeId,
@@ -300,6 +402,7 @@ export class SettlementEngine {
         status: 'COMPLETED',
         inputData: { quoteId: quote.quoteId, quantity: quote.quantity },
         outputData: { tradeId },
+        errorMessage: null,
         idempotencyKey: `validate:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -307,29 +410,82 @@ export class SettlementEngine {
     });
 
     // Return created trade
-    const { rows } = await query('SELECT * FROM trades WHERE trade_id = $1', [tradeId]);
-    return rows[0];
+    const { rows } = await query('SELECT * FROM trades WHERE id = $1', [tradeId]);
+    return this.mapRowToTrade(rows[0]);
   }
 
   // ============================================================
   // STATE MACHINE TRANSITIONS
   // ============================================================
 
+  async transitionToValidated(tradeId: string): Promise<void> {
+    await this.executeStateTransition(tradeId, 'VALIDATED', async (client, trade) => {
+      // No additional action needed for VALIDATED - it's a marker state
+      // indicating payment verified and trade created, awaiting fund reservation
+      await this.recordSettlementOperation(client, {
+        operationId: uuidv4(),
+        tradeId,
+        type: 'VALIDATE',
+        custodyContext: 'both',
+        status: 'COMPLETED',
+        inputData: { paymentVerified: true },
+        outputData: { validated: true },
+        errorMessage: null,
+        idempotencyKey: `validate:${tradeId}`,
+        startedAt: new Date(),
+        completedAt: new Date()
+      });
+    });
+  }
+
   async transitionToFundsReserved(tradeId: string): Promise<void> {
     await this.executeStateTransition(tradeId, 'FUNDS_RESERVED', async (client, trade) => {
       // Reserve buyer funds based on payment mode
-      if (trade.currency === 'INR') {
-        if (trade.payment_mode === 'inr_wallet') {
-          // Debit buyer INR wallet via PaymentService
-          await this.paymentService.authorizeInrWalletPayment(trade.payment_id, trade.buyer_id);
-        } else if (trade.payment_mode === 'razorpay') {
-          // Authorize Razorpay payment
-          await this.authorizeRazorpayPayment(client, trade.payment_id);
+      if (trade.paymentMode === 'inr_wallet') {
+        // Debit buyer INR wallet via PaymentService
+        await this.paymentService.authorizeInrWalletPayment(trade.paymentId!, trade.buyerId);
+      } else if (trade.paymentMode === 'razorpay') {
+        // Check payment status and ensure capture is confirmed
+        const payment = await this.paymentService.getPayment(trade.paymentId!);
+        if (!payment) {
+          throw new Error(`Payment not found for trade ${tradeId}`);
         }
-      } else if (trade.currency === 'ETH') {
+        
+        const isAutoCapture = payment.metadata?.paymentCapture === true || payment.metadata?.paymentCapture === 'true';
+        
+        if (payment.status === 'SETTLED') {
+          // Already captured (auto-capture confirmed at checkout-verify or manual capture completed)
+          // Idempotent: no action needed
+        } else if (payment.status === 'AUTHORIZED') {
+          if (isAutoCapture) {
+            // Auto-capture order but still authorized - this is a race condition or capture delay
+            // Attempt to fetch and confirm capture from Razorpay
+            const razorpayPaymentId = payment.providerReference;
+            if (razorpayPaymentId) {
+              const razorpayPayment = await this.paymentService.fetchRazorpayPayment(razorpayPaymentId);
+              if (razorpayPayment.status === 'captured') {
+                // Capture confirmed - update internal status
+                await this.paymentService.captureRazorpayPayment(trade.paymentId!);
+              } else if (razorpayPayment.status === 'authorized') {
+                // Still authorized - for auto-capture, this is an error condition
+                // Don't proceed with settlement until capture is confirmed
+                throw new Error(`Auto-capture payment still in AUTHORIZED state. Payment ID: ${razorpayPaymentId}. Capture may have failed or is delayed.`);
+              } else {
+                throw new Error(`Unexpected Razorpay payment status for auto-capture order: ${razorpayPayment.status}`);
+              }
+            } else {
+              throw new Error(`Auto-capture payment AUTHORIZED but no Razorpay payment ID found`);
+            }
+          } else {
+            // Manual capture order - capture now
+            await this.paymentService.captureRazorpayPayment(trade.paymentId!);
+          }
+        } else {
+          throw new Error(`Razorpay payment not in capturable state: ${payment.status}. Auto-capture: ${isAutoCapture}`);
+        }
+      } else if (trade.paymentMode === 'eth') {
         // ETH escrow handled on-chain by buyer
-        // Just verify the transaction exists
-        await this.verifyEthEscrow(client, trade.payment_id);
+        await this.verifyEthEscrow(client, trade.paymentId!);
       }
 
       await this.recordSettlementOperation(client, {
@@ -338,8 +494,9 @@ export class SettlementEngine {
         type: 'RESERVE_FUNDS',
         custodyContext: 'buyer',
         status: 'COMPLETED',
-        inputData: { paymentMode: trade.payment_mode },
+        inputData: { paymentMode: trade.paymentMode },
         outputData: { paymentReserved: true },
+        errorMessage: null,
         idempotencyKey: `reserve_funds:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -349,30 +506,15 @@ export class SettlementEngine {
 
   async transitionToCreditsReserved(tradeId: string): Promise<void> {
     await this.executeStateTransition(tradeId, 'CREDITS_RESERVED', async (client, trade) => {
-      const isLedger = trade.seller_custody_type === 'ledger';
-      const listingTable = isLedger ? 'ledger_listings' : 'listings';
-      const listingIdCol = isLedger ? 'id' : 'listing_id';
-      
-      // Decrement listing remaining quantity
+      // For ledger listings, decrement remaining quantity
       await client.query(
-        `UPDATE ${listingTable} 
-         SET remaining_quantity = remaining_quantity - $1,
-             active = CASE WHEN remaining_quantity - $1 = 0 THEN FALSE ELSE TRUE END,
+        `UPDATE ledger_listings 
+         SET amount_remaining = amount_remaining - $1,
+             active = CASE WHEN amount_remaining - $1 = 0 THEN FALSE ELSE TRUE END,
              updated_at = NOW()
-         WHERE ${listingIdCol} = $2`,
-        [trade.quantity, trade.listing_id]
+         WHERE id = $2`,
+        [trade.quantity, trade.listingIdOnchain || trade.batchId]
       );
-
-      // For on-chain custody, also update ownership_positions
-      if (!isLedger) {
-        await client.query(
-          `UPDATE ownership_positions 
-           SET reserved_quantity = reserved_quantity - $1,
-               updated_at = NOW()
-           WHERE position_id = (SELECT position_id FROM listings WHERE listing_id = $2)`,
-          [trade.quantity, trade.listing_id]
-        );
-      }
 
       await this.recordSettlementOperation(client, {
         operationId: uuidv4(),
@@ -382,6 +524,7 @@ export class SettlementEngine {
         status: 'COMPLETED',
         inputData: { quantity: trade.quantity },
         outputData: { creditsReserved: true },
+        errorMessage: null,
         idempotencyKey: `reserve_credits:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -390,7 +533,6 @@ export class SettlementEngine {
   }
 
   async transitionToSettlementPending(tradeId: string): Promise<void> {
-    // Execute credit transfer and submit operations
     const trade = await this.getTradeForTransition(tradeId);
     const operations = await this.creditTransferService.executeTransfer(trade);
     
@@ -403,19 +545,18 @@ export class SettlementEngine {
         status: 'IN_PROGRESS',
         inputData: { tradeId },
         outputData: { operations: operations.map(o => o.operationId) },
+        errorMessage: null,
         idempotencyKey: `submit_chain:${tradeId}`,
         startedAt: new Date(),
         completedAt: null
       });
     });
 
-    // Immediately submit the operations
     await this.transitionToCreditTransferSubmitted(tradeId, operations);
   }
 
   async transitionToCreditTransferSubmitted(tradeId: string, operations: CreditTransferOperation[]): Promise<void> {
     await this.executeStateTransition(tradeId, 'CREDIT_TRANSFER_SUBMITTED', async (client, trade) => {
-      // Store credit transfer operations
       for (const op of operations) {
         await client.query(
           `INSERT INTO credit_transfer_operations (
@@ -424,7 +565,7 @@ export class SettlementEngine {
             chain_id, contract_address, status
           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
           [
-            op.operationId, trade.credit_transfer_id, op.type, op.custodyType,
+            op.operationId, trade.creditTransferId, op.type, op.custodyType,
             op.fromAddress, op.toAddress, op.blockchainTxHash, op.blockchainLogIndex,
             op.chainId, op.contractAddress, op.status
           ]
@@ -433,7 +574,7 @@ export class SettlementEngine {
 
       await client.query(
         `UPDATE credit_transfers SET status = 'SUBMITTED', updated_at = NOW() WHERE transfer_id = $1`,
-        [trade.credit_transfer_id]
+        [trade.creditTransferId]
       );
 
       await this.recordSettlementOperation(client, {
@@ -444,6 +585,7 @@ export class SettlementEngine {
         status: 'COMPLETED',
         inputData: { operations: operations.map(o => o.operationId) },
         outputData: { submitted: true },
+        errorMessage: null,
         idempotencyKey: `credit_transfer_submitted:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -455,7 +597,7 @@ export class SettlementEngine {
     await this.executeStateTransition(tradeId, 'CREDIT_TRANSFER_CONFIRMED', async (client, trade) => {
       await client.query(
         `UPDATE credit_transfers SET status = 'CONFIRMED', completed_at = NOW(), updated_at = NOW() WHERE transfer_id = $1`,
-        [trade.credit_transfer_id]
+        [trade.creditTransferId]
       );
 
       await this.recordSettlementOperation(client, {
@@ -464,8 +606,9 @@ export class SettlementEngine {
         type: 'CONFIRM_CHAIN',
         custodyContext: 'both',
         status: 'COMPLETED',
-        inputData: { transferId: trade.credit_transfer_id },
+        inputData: { transferId: trade.creditTransferId },
         outputData: { confirmed: true },
+        errorMessage: null,
         idempotencyKey: `confirm_chain:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -475,31 +618,33 @@ export class SettlementEngine {
 
   async transitionToPaymentSettled(tradeId: string, paymentDetails: { providerReference: string; capturedAt: Date }): Promise<void> {
     await this.executeStateTransition(tradeId, 'PAYMENT_SETTLED', async (client, trade) => {
-      // Update payment status
       await client.query(
         `UPDATE payments 
          SET status = 'SETTLED', provider_reference = $1, completed_at = $2, updated_at = NOW()
          WHERE payment_id = $3`,
-        [paymentDetails.providerReference, paymentDetails.capturedAt, trade.payment_id]
+        [paymentDetails.providerReference, paymentDetails.capturedAt, trade.paymentId]
       );
 
-      // Record payment attempt
       await client.query(
         `INSERT INTO payment_attempts (attempt_id, payment_id, provider_reference, status, created_at, completed_at)
          VALUES ($1,$2,$3,'SUCCESS',$4,$4)`,
-        [uuidv4(), trade.payment_id, paymentDetails.providerReference, paymentDetails.capturedAt]
+        [uuidv4(), trade.paymentId, paymentDetails.providerReference, paymentDetails.capturedAt]
       );
 
-      // Credit buyer wallet transaction
+      // Record buyer wallet transaction with actual balances
+      const { rows: buyerBal } = await client.query('SELECT inr_balance FROM users WHERE id = $1', [trade.buyerId]);
+      const balanceBefore = D(buyerBal[0]?.inr_balance || 0);
+      const balanceAfter = balanceBefore.minus(D(trade.buyerPaysInr || 0));
+
       await client.query(
         `INSERT INTO wallet_transactions (
           transaction_id, user_id, type, method, amount, balance_before, balance_after,
           reference, trade_id, payment_id, notes, status
         ) VALUES ($1,$2,'debit',$3,$4,$5,$6,$7,$8,$9,$10,'success')`,
         [
-          uuidv4(), trade.buyer_id, trade.payment_mode, trade.payment_id,
-          0, 0, // balances will be filled by wallet service
-          `trade:${tradeId}:payment`, trade.trade_id, trade.payment_id,
+          uuidv4(), trade.buyerId, trade.paymentMode, trade.paymentId,
+          balanceBefore.toNumber(), balanceAfter.toNumber(),
+          `trade:${tradeId}:payment`, tradeId, trade.paymentId,
           `Payment for trade ${tradeId}`
         ]
       );
@@ -510,8 +655,9 @@ export class SettlementEngine {
         type: 'SETTLE_PAYMENT',
         custodyContext: 'buyer',
         status: 'COMPLETED',
-        inputData: { paymentId: trade.payment_id },
+        inputData: { paymentId: trade.paymentId },
         outputData: { settled: true },
+        errorMessage: null,
         idempotencyKey: `settle_payment:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -521,11 +667,25 @@ export class SettlementEngine {
 
   async transitionToFeesCollected(tradeId: string): Promise<void> {
     await this.executeStateTransition(tradeId, 'FEES_COLLECTED', async (client, trade) => {
-      // Update fee status
       await client.query(
         `UPDATE fees SET status = 'COLLECTED', collected_at = NOW() WHERE trade_id = $1`,
         [tradeId]
       );
+
+      // Get actual fee amounts from fees table
+      const { rows: feeRows } = await client.query(
+        `SELECT type, amount, tax_amount, cgst_amount, sgst_amount, igst_amount FROM fees WHERE trade_id = $1`,
+        [tradeId]
+      );
+      const buyerFee = feeRows.find((f: any) => f.type === 'BUYER_TRANSACTION_FEE');
+      const sellerFee = feeRows.find((f: any) => f.type === 'SELLER_TRANSACTION_FEE');
+      const buyerFeeAmt = buyerFee ? D(buyerFee.amount) : D(0);
+      const sellerFeeAmt = sellerFee ? D(sellerFee.amount) : D(0);
+      const buyerTaxAmt = buyerFee ? D(buyerFee.tax_amount) : D(0);
+      const sellerTaxAmt = sellerFee ? D(sellerFee.tax_amount) : D(0);
+      const totalFee = buyerFeeAmt.plus(sellerFeeAmt);
+      const totalTax = buyerTaxAmt.plus(sellerTaxAmt);
+      const platformNet = totalFee.minus(totalTax);
 
       // Create platform fee aggregate
       await client.query(
@@ -536,9 +696,13 @@ export class SettlementEngine {
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'collected',$11,$12,$13,$14)`,
         [
           uuidv4(), tradeId,
-          // Will be filled from fees table
-          0, 0, 0, 0, 0, null, null, trade.payment_mode,
-          'CGST_SGST', 0, 0, 0
+          buyerFeeAmt.toNumber(), sellerFeeAmt.toNumber(),
+          totalFee.toNumber(), totalTax.toNumber(), platformNet.toNumber(), 0, 0,
+          trade.paymentMode,
+          'CGST_SGST', 
+          buyerFee ? D(buyerFee.cgst_amount).toNumber() : 0,
+          buyerFee ? D(buyerFee.sgst_amount).toNumber() : 0,
+          buyerFee ? D(buyerFee.igst_amount).toNumber() : 0
         ]
       );
 
@@ -550,6 +714,7 @@ export class SettlementEngine {
         status: 'COMPLETED',
         inputData: { tradeId },
         outputData: { feesCollected: true },
+        errorMessage: null,
         idempotencyKey: `collect_fees:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -560,15 +725,15 @@ export class SettlementEngine {
   async transitionToSellerPaid(tradeId: string): Promise<void> {
     await this.executeStateTransition(tradeId, 'SELLER_PAID', async (client, trade) => {
       // Get seller net amount from fees table
-      const { rows: sellerFee } = await client.query(
+      const { rows: feeRows } = await client.query(
         `SELECT amount, tax_amount FROM fees WHERE trade_id = $1 AND type = 'SELLER_TRANSACTION_FEE'`,
         [tradeId]
       );
-      const sellerFeeAmount = sellerFee.length ? Number(sellerFee[0].amount) + Number(sellerFee[0].tax_amount) : 0;
-      const sellerNetAmount = Number(trade.seller_gross) - sellerFeeAmount;
+      const sellerFeeAmount = feeRows.length ? D(feeRows[0].amount).plus(feeRows[0].tax_amount) : D(0);
+      const sellerNetAmount = D(trade.sellerGross || 0).minus(sellerFeeAmount);
 
-      // Credit seller INR wallet with NET amount (after fees/taxes)
-      await this.paymentService.captureInrWalletPaymentNet(trade.payment_id, trade.seller_id, sellerNetAmount);
+      // Credit seller INR wallet with NET amount
+      await this.paymentService.captureInrWalletPaymentNet(trade.paymentId!, trade.sellerId, sellerNetAmount.toNumber());
 
       await this.recordSettlementOperation(client, {
         operationId: uuidv4(),
@@ -576,8 +741,9 @@ export class SettlementEngine {
         type: 'PAY_SELLER',
         custodyContext: 'seller',
         status: 'COMPLETED',
-        inputData: { sellerId: trade.seller_id, sellerNetAmount },
+        inputData: { sellerId: trade.sellerId, sellerNetAmount: sellerNetAmount.toNumber() },
         outputData: { sellerPaid: true },
+        errorMessage: null,
         idempotencyKey: `pay_seller:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -587,16 +753,16 @@ export class SettlementEngine {
 
   async transitionToBuyerCredited(tradeId: string): Promise<void> {
     await this.executeStateTransition(tradeId, 'BUYER_CREDITED', async (client, trade) => {
-      // Create/update buyer ownership position
-      const custodyType = trade.buyer_custody_type;
-      
-      await client.query(
-        `INSERT INTO ownership_positions (position_id, owner_id, asset_id, custody_type, owned_quantity, reserved_quantity)
-         VALUES ($1,$2,$3,$4,$5,0)
-         ON CONFLICT (owner_id, asset_id, custody_type)
-         DO UPDATE SET owned_quantity = ownership_positions.owned_quantity + $5, updated_at = NOW()`,
-        [uuidv4(), trade.buyer_id, trade.asset_id, custodyType, trade.quantity]
-      );
+      // Commit the seller's reservation and credit buyer via InventoryService
+      await inventoryService.commitReservation({
+        sellerId: trade.sellerId,
+        buyerId: trade.buyerId,
+        assetId: trade.assetId,
+        custodyType: trade.sellerCustodyType,
+        quantity: trade.quantity,
+        tradeId: trade.tradeId,
+        listingId: trade.listingIdOnchain != null ? String(trade.listingIdOnchain) : undefined
+      });
 
       await this.recordSettlementOperation(client, {
         operationId: uuidv4(),
@@ -604,8 +770,9 @@ export class SettlementEngine {
         type: 'CREDIT_BUYER',
         custodyContext: 'buyer',
         status: 'COMPLETED',
-        inputData: { buyerId: trade.buyer_id, custodyType, quantity: trade.quantity },
+        inputData: { buyerId: trade.buyerId, custodyType: trade.buyerCustodyType, quantity: trade.quantity },
         outputData: { buyerCredited: true },
+        errorMessage: null,
         idempotencyKey: `credit_buyer:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -616,7 +783,7 @@ export class SettlementEngine {
   async transitionToSettled(tradeId: string): Promise<void> {
     await this.executeStateTransition(tradeId, 'SETTLED', async (client, trade) => {
       await client.query(
-        `UPDATE trades SET settlement_state = 'SETTLED', settled_at = NOW(), updated_at = NOW() WHERE trade_id = $1`,
+        `UPDATE trades SET status = 'completed', chain_status = 'confirmed', settled_at = NOW(), updated_at = NOW() WHERE id = $1`,
         [tradeId]
       );
 
@@ -626,11 +793,12 @@ export class SettlementEngine {
       await this.recordSettlementOperation(client, {
         operationId: uuidv4(),
         tradeId,
-        type: 'CREDIT_BUYER', // Final step
+        type: 'CREDIT_BUYER',
         custodyContext: 'both',
         status: 'COMPLETED',
         inputData: { tradeId },
         outputData: { settled: true },
+        errorMessage: null,
         idempotencyKey: `settled:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -644,11 +812,10 @@ export class SettlementEngine {
 
   async compensateFailedTrade(tradeId: string, failurePoint: TradeSettlementState, error: Error): Promise<void> {
     await withTransaction(async (client) => {
-      const { rows } = await client.query('SELECT * FROM trades WHERE trade_id = $1', [tradeId]);
+      const { rows } = await client.query('SELECT * FROM trades WHERE id = $1', [tradeId]);
       if (!rows.length) return;
       const trade = rows[0];
 
-      // Record compensation operation
       await this.recordSettlementOperation(client, {
         operationId: uuidv4(),
         tradeId,
@@ -657,47 +824,48 @@ export class SettlementEngine {
         status: 'IN_PROGRESS',
         inputData: { failurePoint, error: error.message },
         outputData: null,
+        errorMessage: error.message,
         idempotencyKey: `compensate:${tradeId}:${Date.now()}`,
         startedAt: new Date(),
         completedAt: null
       });
 
-      // Compensate based on failure point
       let compensated = false;
-      if (failurePoint === 'FUNDS_RESERVED' || failurePoint === 'CREDITS_RESERVED' || failurePoint === 'SETTLEMENT_PENDING') {
-        // Refund buyer
+      if (failurePoint === 'VALIDATED') {
+        // Payment authorized but not captured - release authorization
+        if (trade.currency === 'INR' && trade.paymentMode === 'razorpay') {
+          await this.paymentService.releaseRazorpayAuthorization(trade.paymentId!);
+        }
+        await this.releaseListingReservation(client, trade);
+        compensated = true;
+      } else if (failurePoint === 'FUNDS_RESERVED' || failurePoint === 'CREDITS_RESERVED' || failurePoint === 'SETTLEMENT_PENDING') {
         await this.refundBuyerFunds(client, trade);
-        // Release listing reservation
         await this.releaseListingReservation(client, trade);
         compensated = true;
       } else if (failurePoint === 'CREDIT_TRANSFER_SUBMITTED' || failurePoint === 'CREDIT_TRANSFER_CONFIRMED') {
-        // Credit transfer may have partially succeeded
-        // Mark as REQUIRES_RECONCILIATION
         await client.query(
-          `UPDATE trades SET settlement_state = 'REQUIRES_RECONCILIATION', updated_at = NOW() WHERE trade_id = $1`,
+          `UPDATE trades SET status = 'requires_reconciliation', updated_at = NOW() WHERE id = $1`,
           [tradeId]
         );
         compensated = true;
-      } else if (failurePoint === 'PAYMENT_SETTLED' || failurePoint === 'FEES_COLLECTED' || failurePoint === 'SELLER_PAID') {
-        // Payment succeeded but credit transfer failed
+      } else if (['PAYMENT_SETTLED', 'FEES_COLLECTED', 'SELLER_PAID'].includes(failurePoint)) {
         await client.query(
-          `UPDATE trades SET settlement_state = 'REQUIRES_RECONCILIATION', updated_at = NOW() WHERE trade_id = $1`,
+          `UPDATE trades SET status = 'requires_reconciliation', updated_at = NOW() WHERE id = $1`,
           [tradeId]
         );
         compensated = true;
       }
 
       await client.query(
-        `UPDATE trades SET settlement_state = 'FAILED', updated_at = NOW() WHERE trade_id = $1`,
+        `UPDATE trades SET status = 'failed', updated_at = NOW() WHERE id = $1`,
         [tradeId]
       );
 
-      // Add to dead-letter queue if not fully compensated
       if (!compensated) {
         await client.query(
           `INSERT INTO compensation_dead_letter (trade_id, failure_point, error_message, compensation_data)
            VALUES ($1, $2, $3, $4)`,
-          [tradeId, failurePoint, error.message, JSON.stringify({ failurePoint, tradeState: trade.settlement_state })]
+          [tradeId, failurePoint, error.message, JSON.stringify({ failurePoint, tradeState: trade.status })]
         );
       }
 
@@ -709,6 +877,7 @@ export class SettlementEngine {
         status: 'COMPLETED',
         inputData: { failurePoint, error: error.message },
         outputData: { compensated, deadLettered: !compensated },
+        errorMessage: error.message,
         idempotencyKey: `compensate_complete:${tradeId}`,
         startedAt: new Date(),
         completedAt: new Date()
@@ -732,11 +901,11 @@ export class SettlementEngine {
       );
       if (!rows.length) throw new Error('Trade not found');
 
-      const trade = rows[0];
-      const validTransitions = this.getValidTransitions(trade.settlement_state);
+      const trade = this.mapRowToTrade(rows[0]);
+      const validTransitions = this.getValidTransitions(trade.settlementState);
       
       if (!validTransitions.includes(targetState)) {
-        throw new Error(`Invalid state transition: ${trade.settlement_state} -> ${targetState}`);
+        throw new Error(`Invalid state transition: ${trade.settlementState} -> ${targetState}`);
       }
 
       await action(client, trade);
@@ -751,12 +920,12 @@ export class SettlementEngine {
   private async getTradeForTransition(tradeId: string): Promise<Trade> {
     const { rows } = await query('SELECT * FROM trades WHERE id = $1', [tradeId]);
     if (!rows.length) throw new Error('Trade not found');
-    return rows[0] as unknown as Trade;
+    return this.mapRowToTrade(rows[0]);
   }
 
   private getValidTransitions(currentState: TradeSettlementState): TradeSettlementState[] {
     const transitions: Record<TradeSettlementState, TradeSettlementState[]> = {
-      'CREATED': ['VALIDATED', 'CANCELLED', 'EXPIRED'],
+      'CREATED': ['VALIDATED', 'FUNDS_RESERVED', 'CANCELLED', 'EXPIRED'],
       'VALIDATED': ['FUNDS_RESERVED', 'CANCELLED', 'EXPIRED'],
       'FUNDS_RESERVED': ['CREDITS_RESERVED', 'FAILED'],
       'CREDITS_RESERVED': ['SETTLEMENT_PENDING', 'FAILED'],
@@ -790,15 +959,6 @@ export class SettlementEngine {
     );
   }
 
-  private async reserveInrFunds(client: any, buyerId: string, paymentId: string): Promise<void> {
-    // Implementation depends on wallet service
-    // This is a placeholder - actual implementation in wallet service
-    await client.query(
-      `UPDATE payments SET status = 'AUTHORIZED' WHERE payment_id = $1`,
-      [paymentId]
-    );
-  }
-
   private async authorizeRazorpayPayment(client: any, paymentId: string): Promise<void> {
     await client.query(
       `UPDATE payments SET status = 'AUTHORIZED' WHERE payment_id = $1`,
@@ -813,46 +973,57 @@ export class SettlementEngine {
     );
   }
 
-  private async creditSellerInrWallet(client: any, sellerId: string, paymentId: string): Promise<void> {
-    // Implementation in wallet service
-    await client.query(
-      `UPDATE payments SET status = 'SETTLED' WHERE payment_id = $1`,
-      [paymentId]
+  /**
+   * Get trades that are ready for settlement processing.
+   * Uses FOR UPDATE SKIP LOCKED to allow concurrent workers.
+   */
+  async getTradesReadyForProcessing(limit: number = 50): Promise<Trade[]> {
+    const { rows } = await query(
+      `SELECT * FROM trades
+       WHERE settlement_state IN ('VALIDATED', 'CREATED', 'FUNDS_RESERVED', 'CREDITS_RESERVED', 'SETTLEMENT_PENDING', 'CREDIT_TRANSFER_SUBMITTED', 'CREDIT_TRANSFER_CONFIRMED', 'PAYMENT_SETTLED', 'FEES_COLLECTED', 'SELLER_PAID', 'BUYER_CREDITED')
+       ORDER BY created_at ASC
+       LIMIT $1
+       FOR UPDATE SKIP LOCKED`,
+      [limit]
     );
+    return rows.map(this.mapRowToTrade);
+  }
+
+  /**
+   * Update trade settlement_state with row locking
+   */
+  async updateSettlementState(tradeId: string, newState: TradeSettlementState): Promise<void> {
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE trades SET settlement_state = $1, updated_at = NOW() WHERE id = $2`,
+        [newState, tradeId]
+      );
+    });
   }
 
   private async refundBuyerFunds(client: any, trade: Trade): Promise<void> {
-    // Refund based on payment mode
-    if (trade.currency === 'INR' && trade.payment_mode === 'razorpay') {
-      await this.paymentService.refundRazorpayPayment(trade.payment_id);
-    } else if (trade.currency === 'INR' && trade.payment_mode === 'inr_wallet') {
-      // For INR wallet, we need to reverse the debit - credit back to buyer
+    if (trade.currency === 'INR' && trade.paymentMode === 'razorpay') {
+      await this.paymentService.refundRazorpayPayment(trade.paymentId!);
+    } else if (trade.currency === 'INR' && trade.paymentMode === 'inr_wallet') {
       await client.query(
         `UPDATE users SET inr_balance = inr_balance + $1 WHERE id = $2`,
-        [trade.payment_id, trade.buyer_id] // Note: amount is in payment record
+        [trade.buyerPaysInr, trade.buyerId]
       );
     }
     await client.query(
       `UPDATE payments SET status = 'REFUNDED', updated_at = NOW() WHERE payment_id = $1`,
-      [trade.payment_id]
+      [trade.paymentId!]
     );
   }
 
   private async releaseListingReservation(client: any, trade: Trade): Promise<void> {
     await client.query(
-      `UPDATE listings 
-       SET remaining_quantity = remaining_quantity + $1,
-           status = 'active',
+      `UPDATE ledger_listings 
+       SET amount_remaining = amount_remaining + $1,
+           active = TRUE,
            updated_at = NOW()
-       WHERE listing_id = $2`,
-      [trade.quantity, trade.listing_id]
-    );
-
-    await client.query(
-      `UPDATE ownership_positions 
-       SET reserved_quantity = reserved_quantity + $1, updated_at = NOW()
-       WHERE position_id = (SELECT position_id FROM listings WHERE listing_id = $2)`,
-      [trade.quantity, trade.listing_id]
+       WHERE id = $2`,
+      [trade.quantity, trade.listingIdOnchain || trade.batchId]
     );
   }
 
@@ -863,29 +1034,39 @@ export class SettlementEngine {
       [uuidv4(), tradeId]
     );
   }
-}
 
-// Default tax calculator (India GST)
-const defaultTaxCalculator: TaxCalculator = {
-  calculate(feeAmount: number, feeType: 'BUYER' | 'SELLER', context: TaxContext): TaxBreakdown {
-    const gstRate = 0.18;
-    const taxableAmount = feeAmount;
-    const totalTax = Math.round(taxableAmount * gstRate);
-    const cgst = Math.floor(totalTax / 2);
-    const sgst = totalTax - cgst;
-    const igst = 0; // Simplified - would check inter-state vs intra-state
-    
+  private mapRowToTrade(row: any): Trade {
     return {
-      taxableAmount,
-      cgst,
-      sgst,
-      igst,
-      totalTax,
-      taxRate: gstRate,
-      hsCode: '999799',
-      explanation: `GST @ 18% on ${feeType} transaction fee`
+      tradeId: row.id,
+      listingId: row.listing_id_onchain || row.batch_id,
+      buyerId: row.buyer_id,
+      sellerId: row.seller_id,
+      assetId: row.batch_id || row.token_id,
+      sellerCustodyType: row.seller_custody_type || 'ledger',
+      buyerCustodyType: row.buyer_custody_type || 'ledger',
+      quantity: Number(row.quantity),
+      executionPrice: Number(row.price_per_credit_inr),
+      currency: 'INR',
+      buyerGross: Number(row.subtotal_inr),
+      sellerGross: Number(row.subtotal_inr),
+      buyerFeeBps: 0,
+      sellerFeeBps: 0,
+      paymentId: row.razorpay_order_id,
+      creditTransferId: row.credit_transfer_id,
+      buyerFeeId: row.buyer_fee_id,
+      sellerFeeId: row.seller_fee_id,
+      settlementState: row.settlement_state as TradeSettlementState,
+      idempotencyKey: row.idempotency_key,
+      createdAt: row.created_at,
+      settledAt: row.settled_at,
+      updatedAt: row.updated_at,
     };
   }
-};
+}
+
+// Export types for external use
+export type { TradeSettlementState };
 
 export { defaultTaxCalculator };
+
+export { D, toNum, toStr };

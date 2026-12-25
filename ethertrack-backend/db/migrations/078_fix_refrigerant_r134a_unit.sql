@@ -15,8 +15,7 @@ UPDATE emission_factor_versions
 SET 
     factor_value = '1.43000000',
     unit_numerator = 'tCO2e',
-    unit_denominator = 'kg',
-    updated_at = NOW()
+    unit_denominator = 'kg'
 WHERE factor_id = (
     SELECT factor_id FROM emission_factors WHERE factor_code = 'REFRIGERANT_R134A_IPCC_2006'
 );

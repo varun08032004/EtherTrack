@@ -1,0 +1,318 @@
+<testsuites id="" name="" tests="7" failures="0" skipped="0" errors="6" time="37.521114">
+<testsuite name="tests\auth.spec.ts" timestamp="2026-11-14T16:19:37.329Z" hostname="chromium" tests="7" failures="0" skipped="0" time="201.779" errors="6">
+<testcase name="Authentication Flows › User can register with valid credentials" classname="tests\auth.spec.ts" time="30.841">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\tests-auth-Authentication--e94bc-ster-with-valid-credentials-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--e94bc-ster-with-valid-credentials-chromium\video.webm]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--e94bc-ster-with-valid-credentials-chromium\error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 30000ms exceeded." type="Error">
+<![CDATA[  [chromium] › tests\auth.spec.ts:10:7 › Authentication Flows › User can register with valid credentials 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.check: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('input[type="checkbox"]')
+        - locator resolved to 3 elements. Proceeding with the first one: <input disabled type="checkbox" class="peer sr-only"/>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+          - waiting 100ms
+        24 × waiting for element to be visible, enabled and stable
+           - element is not enabled
+         - retrying click action
+           - waiting 500ms
+
+
+      27 |     
+      28 |     // Agree to terms
+    > 29 |     await page.check('input[type="checkbox"]');
+         |                ^
+      30 |     
+      31 |     await page.click(SELECTORS.signupSubmit); // Create Account
+      32 |     await waitForToast(page, /created|verification|code|sent/i, 60000);
+        at C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\tests\auth.spec.ts:29:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--e94bc-ster-with-valid-credentials-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--e94bc-ster-with-valid-credentials-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\tests-auth-Authentication--e94bc-ster-with-valid-credentials-chromium\error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="Authentication Flows › User can login with valid credentials" classname="tests\auth.spec.ts" time="30.856">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\tests-auth-Authentication--fef67-ogin-with-valid-credentials-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--fef67-ogin-with-valid-credentials-chromium\video.webm]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--fef67-ogin-with-valid-credentials-chromium\error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 30000ms exceeded." type="Error">
+<![CDATA[  [chromium] › tests\auth.spec.ts:35:7 › Authentication Flows › User can login with valid credentials 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.check: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('input[type="checkbox"]')
+        - locator resolved to 3 elements. Proceeding with the first one: <input disabled type="checkbox" class="peer sr-only"/>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+          - waiting 100ms
+        24 × waiting for element to be visible, enabled and stable
+           - element is not enabled
+         - retrying click action
+           - waiting 500ms
+
+
+      48 |     await page.fill(SELECTORS.signupPassword, password);
+      49 |     await page.fill(SELECTORS.signupConfirm, password);
+    > 50 |     await page.check('input[type="checkbox"]');
+         |                ^
+      51 |     
+      52 |     await page.click(SELECTORS.signupSubmit);
+      53 |     await waitForToast(page, /created|verification|code|sent/i, 60000);
+        at C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\tests\auth.spec.ts:50:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--fef67-ogin-with-valid-credentials-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--fef67-ogin-with-valid-credentials-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\tests-auth-Authentication--fef67-ogin-with-valid-credentials-chromium\error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="Authentication Flows › Login fails with invalid credentials" classname="tests\auth.spec.ts" time="30.911">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\tests-auth-Authentication--d3feb-ls-with-invalid-credentials-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--d3feb-ls-with-invalid-credentials-chromium\video.webm]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--d3feb-ls-with-invalid-credentials-chromium\error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 30000ms exceeded." type="Error">
+<![CDATA[  [chromium] › tests\auth.spec.ts:67:7 › Authentication Flows › Login fails with invalid credentials 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('.toast, [role="alert"]').filter({ hasText: /incorrect|invalid|failed/i }).first()
+    Expected: visible
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 15000ms
+      - waiting for locator('.toast, [role="alert"]').filter({ hasText: /incorrect|invalid|failed/i }).first()
+      - Test timeout of 30000ms exceeded.
+
+
+       at fixtures\test-users.ts:130
+
+      128 |   await page.waitForSelector('.toast, [role="alert"]', { timeout });
+      129 |   const toast = page.locator('.toast, [role="alert"]').filter({ hasText: message });
+    > 130 |   await expect(toast.first()).toBeVisible({ timeout });
+          |                               ^
+      131 | }
+      132 |
+      133 | export async function waitForModal(page, visible = true, timeout = 15000) {
+        at waitForToast (C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\fixtures\test-users.ts:130:31)
+        at C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\tests\auth.spec.ts:75:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--d3feb-ls-with-invalid-credentials-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--d3feb-ls-with-invalid-credentials-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\tests-auth-Authentication--d3feb-ls-with-invalid-credentials-chromium\error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="Authentication Flows › Login fails with empty fields" classname="tests\auth.spec.ts" time="16.681">
+</testcase>
+<testcase name="Authentication Flows › User can logout" classname="tests\auth.spec.ts" time="30.796">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\tests-auth-Authentication-Flows-User-can-logout-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication-Flows-User-can-logout-chromium\video.webm]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication-Flows-User-can-logout-chromium\error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 30000ms exceeded." type="Error">
+<![CDATA[  [chromium] › tests\auth.spec.ts:88:7 › Authentication Flows › User can logout ────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.check: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('input[type="checkbox"]')
+        - locator resolved to 3 elements. Proceeding with the first one: <input disabled type="checkbox" class="peer sr-only"/>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+          - waiting 100ms
+        24 × waiting for element to be visible, enabled and stable
+           - element is not enabled
+         - retrying click action
+           - waiting 500ms
+
+
+      101 |     await page.fill('#signup-password', 'TestPassword123!');
+      102 |     await page.fill('#signup-confirm', 'TestPassword123!');
+    > 103 |     await page.check('input[type="checkbox"]');
+          |                ^
+      104 |     await page.click('button[type="submit"]');
+      105 |     await page.waitForTimeout(500);
+      106 |
+        at C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\tests\auth.spec.ts:103:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication-Flows-User-can-logout-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication-Flows-User-can-logout-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\tests-auth-Authentication-Flows-User-can-logout-chromium\error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="Authentication Flows › Session persists across page refresh" classname="tests\auth.spec.ts" time="30.891">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\tests-auth-Authentication--01e63-ersists-across-page-refresh-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--01e63-ersists-across-page-refresh-chromium\video.webm]]
+
+[[ATTACHMENT|test-results\tests-auth-Authentication--01e63-ersists-across-page-refresh-chromium\error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 30000ms exceeded." type="Error">
+<![CDATA[  [chromium] › tests\auth.spec.ts:125:7 › Authentication Flows › Session persists across page refresh 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.check: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('input[type="checkbox"]')
+        - locator resolved to 3 elements. Proceeding with the first one: <input disabled type="checkbox" class="peer sr-only"/>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is not enabled
+        - retrying click action
+          - waiting 100ms
+        24 × waiting for element to be visible, enabled and stable
+           - element is not enabled
+         - retrying click action
+           - waiting 500ms
+
+
+      138 |     await page.fill('#signup-password', password);
+      139 |     await page.fill('#signup-confirm', password);
+    > 140 |     await page.check('input[type="checkbox"]');
+          |                ^
+      141 |     await page.click('button[type="submit"]');
+      142 |     await page.waitForTimeout(500);
+      143 |
+        at C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\tests\auth.spec.ts:140:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--01e63-ersists-across-page-refresh-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Authentication--01e63-ersists-across-page-refresh-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\tests-auth-Authentication--01e63-ersists-across-page-refresh-chromium\error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="Password Reset Flow › User can request password reset" classname="tests\auth.spec.ts" time="30.803">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\tests-auth-Password-Reset--e7a7f--can-request-password-reset-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\tests-auth-Password-Reset--e7a7f--can-request-password-reset-chromium\video.webm]]
+
+[[ATTACHMENT|test-results\tests-auth-Password-Reset--e7a7f--can-request-password-reset-chromium\error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 30000ms exceeded." type="Error">
+<![CDATA[  [chromium] › tests\auth.spec.ts:164:7 › Password Reset Flow › User can request password reset ────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('a:has-text("Forgot Password")')
+
+
+      166 |     await page.waitForLoadState('networkidle');
+      167 |
+    > 168 |     await page.click('a:has-text("Forgot Password")');
+          |                ^
+      169 |     await page.waitForTimeout(500);
+      170 |
+      171 |     const email = generateUniqueEmail('reset');
+        at C:\Users\ASUS\Desktop\EtherTrack\ethertrack-frontend\e2e\tests\auth.spec.ts:168:16
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Password-Reset--e7a7f--can-request-password-reset-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\tests-auth-Password-Reset--e7a7f--can-request-password-reset-chromium\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\tests-auth-Password-Reset--e7a7f--can-request-password-reset-chromium\error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+</testsuites>

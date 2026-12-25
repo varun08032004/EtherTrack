@@ -332,7 +332,7 @@ export class LedgerCustodyAdapter implements CustodyAdapter {
         );
       });
       
-      const logIndex = receipt.logs.findIndex(l => {
+      const logIndex = receipt.logs.findIndex((l: ethers.Log) => {
         try {
           const parsed = this.ledger.interface.parseLog(l);
           return parsed?.name === 'CreditRetiredLogged';

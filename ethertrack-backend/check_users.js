@@ -1,22 +1,7 @@
 const { Pool } = require('pg');
-require('dotenv').config();
+require('dotenv').config({ path: '../.env' });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
-
-async function check() {
-  const client = await pool.connect();
-  try {
-    console.log('=== users table ===');
-    const users = await client.query('SELECT id, email FROM users LIMIT 5');
-    console.log(users.rows);
-  } catch (e) {
-    console.error('Error:', e.message);
-  } finally {
-    client.release();
-    await pool.end();
-  }
-}
-check();
+pool.query("SELECT email, subscription_plan, subscription_cycle, id, wallet_address FROM users LIMIT 20")
+  .then(r => { console.table(r.rows); pool.end(); })
+  .catch(e => { console.error(e.message); pool.end(); });

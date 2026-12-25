@@ -21,11 +21,28 @@ const NOOP_CLIENT = {
 let client = null;
 
 const createClient = () => {
-  const url   = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // Support both UPSTASH_REDIS_REST_URL/TOKEN and REDIS_URL formats
+  let url = process.env.UPSTASH_REDIS_REST_URL;
+  let token = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+  // Parse REDIS_URL if UPSTASH vars not set (format: rediss://:password@host:port or redis://:password@host:port)
+  if ((!url || !token) && process.env.REDIS_URL) {
+    try {
+      const redisUrl = new URL(process.env.REDIS_URL);
+      if (redisUrl.protocol === 'rediss:' || redisUrl.protocol === 'redis:') {
+        url = `https://${redisUrl.hostname}:${redisUrl.port || 443}`;
+        token = redisUrl.password || redisUrl.searchParams.get('password') || '';
+        // Upstash REST URL format: https://<host>:<port>
+        // The token is the password from the connection string
+        logger.info('redis.using_redist_url_format', { host: redisUrl.hostname, port: redisUrl.port });
+      }
+    } catch (e) {
+      logger.warn('redis.failed_to_parse_redis_url', { err: e.message });
+    }
+  }
 
   if (!url || !token) {
-    logger.warn('UPSTASH_REDIS_REST_URL / TOKEN not set — Redis caching disabled, using no-op fallback');
+    logger.warn('Redis URL/TOKEN not set — Redis caching disabled, using no-op fallback');
     return NOOP_CLIENT;
   }
 

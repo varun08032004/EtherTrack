@@ -674,15 +674,28 @@ export function PortfolioProvider({ children }) {
       return s + safeNum(c.heldCredits ?? c.credits, 0) * price;
     }, 0);
 
-    const costBasis = myBoughtCredits.reduce(
+    const boughtCostBasis = myBoughtCredits.reduce(
       (s, c) => s + safeNum(c.pricePerCredit, 0) * safeNum(c.heldCredits ?? c.credits, 0),
       0
     );
+
+    const issuedCostBasis = allOwnedCredits
+      .filter(c => !c.isBought && c.status !== 'RETIRED')
+      .reduce((s, c) => {
+        const { price } = getMarketPrice(
+          c.projectType, c.standard, c.vintageYear, c.creditType, marketBuckets
+        );
+        return s + safeNum(c.heldCredits ?? c.credits, 0) * price;
+      }, 0);
+
+    const costBasis = boughtCostBasis + issuedCostBasis;
 
     return {
       totalCredits,
       totalValue,
       costBasis,
+      boughtCostBasis,
+      issuedCostBasis,
       listedCount  : allOwnedCredits
         .filter(c => c.status === 'LISTED' || c.status === 'PARTIAL')
         .reduce((s, c) => s + safeNum(c.listedCredits, 0), 0),

@@ -1,144 +1,92 @@
 -- 087_add_missing_volume_units_and_case_insensitive.sql
 -- Add missing volume unit aliases and fix case sensitivity
+-- Only proceed if units and unit_aliases tables exist
 
-BEGIN;
-
--- Add kL as alias for kl, add mL alias, add proper case variants
--- First, let's add the kL unit with proper casing as an alias
--- We'll insert unit aliases or add new units
-
--- Check if kl exists and add kL as alias
 DO $$
-DECLARE
-    kl_id UUID;
 BEGIN
-    SELECT unit_id INTO kl_id FROM units WHERE unit_code = 'kl' AND is_active = TRUE LIMIT 1;
-    IF kl_id IS NOT NULL THEN
-        -- Insert alias for kL
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kl_id, 'kL')
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'units') 
+       AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'unit_aliases') THEN
+        
+        -- Add kL as alias for kl
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'kL' FROM units u WHERE u.unit_code = 'kl' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    ELSE
-        -- Insert kL as derived unit from L
-        INSERT INTO units (unit_code, name, symbol, base_unit_id, multiplier_to_base, offset_value, is_base_unit, is_custom, is_active)
-        SELECT 'kL', 'Kilolitre', 'kL', unit_id, 1000, 0, FALSE, FALSE, TRUE
-        FROM units WHERE unit_code = 'L' AND base_unit_id IS NULL LIMIT 1
-        ON CONFLICT (unit_code) DO NOTHING;
-    END IF;
-END $$;
-
--- Add mL alias if not exists
-DO $$
-DECLARE
-    ml_id UUID;
-BEGIN
-    SELECT unit_id INTO ml_id FROM units WHERE unit_code = 'mL' AND is_active = TRUE LIMIT 1;
-    IF ml_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (ml_id, 'ml')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'KL' FROM units u WHERE u.unit_code = 'kl' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add kWh alias if not exists
-DO $$
-DECLARE
-    kwh_id UUID;
-BEGIN
-    SELECT unit_id INTO kwh_id FROM units WHERE unit_code = 'kWh' AND is_active = TRUE LIMIT 1;
-    IF kwh_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kwh_id, 'KWH')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'kilolitre' FROM units u WHERE u.unit_code = 'kl' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kwh_id, 'kwh')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'kiloliter' FROM units u WHERE u.unit_code = 'kl' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add MWh alias
-DO $$
-DECLARE
-    mwh_id UUID;
-BEGIN
-    SELECT unit_id INTO mwh_id FROM units WHERE unit_code = 'MWh' AND is_active = TRUE LIMIT 1;
-    IF mwh_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (mwh_id, 'mwh')
+        
+        -- Add mL alias
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'ml' FROM units u WHERE u.unit_code = 'mL' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (mwh_id, 'MWH')
+        
+        -- Add kWh aliases
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'KWH' FROM units u WHERE u.unit_code = 'kWh' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add GWh alias
-DO $$
-DECLARE
-    gwh_id UUID;
-BEGIN
-    SELECT unit_id INTO gwh_id FROM units WHERE unit_code = 'GWh' AND is_active = TRUE LIMIT 1;
-    IF gwh_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (gwh_id, 'gwh')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'kwh' FROM units u WHERE u.unit_code = 'kWh' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (gwh_id, 'GWH')
+        
+        -- Add MWh aliases
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'mwh' FROM units u WHERE u.unit_code = 'MWh' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add kg alias
-DO $$
-DECLARE
-    kg_id UUID;
-BEGIN
-    SELECT unit_id INTO kg_id FROM units WHERE unit_code = 'kg' AND is_active = TRUE LIMIT 1;
-    IF kg_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kg_id, 'KG')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'MWH' FROM units u WHERE u.unit_code = 'MWh' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add t alias
-DO $$
-DECLARE
-    t_id UUID;
-BEGIN
-    SELECT unit_id INTO t_id FROM units WHERE unit_code = 't' AND is_active = TRUE LIMIT 1;
-    IF t_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (t_id, 'T')
+        
+        -- Add GWh aliases
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'gwh' FROM units u WHERE u.unit_code = 'GWh' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (t_id, 'tonne')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'GWH' FROM units u WHERE u.unit_code = 'GWh' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (t_id, 'ton')
+        
+        -- Add kg alias
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'KG' FROM units u WHERE u.unit_code = 'kg' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add L alias
-DO $$
-DECLARE
-    l_id UUID;
-BEGIN
-    SELECT unit_id INTO l_id FROM units WHERE unit_code = 'L' AND is_active = TRUE LIMIT 1;
-    IF l_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (l_id, 'l')
+        
+        -- Add t aliases
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'T' FROM units u WHERE u.unit_code = 't' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (l_id, 'litre')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'tonne' FROM units u WHERE u.unit_code = 't' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (l_id, 'liter')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'ton' FROM units u WHERE u.unit_code = 't' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-    END IF;
-END $$;
-
--- Add kl aliases
-DO $$
-DECLARE
-    kl_id UUID;
-BEGIN
-    SELECT unit_id INTO kl_id FROM units WHERE unit_code = 'kl' AND is_active = TRUE LIMIT 1;
-    IF kl_id IS NOT NULL THEN
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kl_id, 'kL')
+        
+        -- Add L aliases
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'l' FROM units u WHERE u.unit_code = 'L' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kl_id, 'KL')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'litre' FROM units u WHERE u.unit_code = 'L' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kl_id, 'kilolitre')
+        
+        INSERT INTO unit_aliases (unit_id, alias)
+        SELECT u.unit_id, 'liter' FROM units u WHERE u.unit_code = 'L' AND u.is_active = TRUE
         ON CONFLICT DO NOTHING;
-        INSERT INTO unit_aliases (unit_id, alias) VALUES (kl_id, 'kiloliter')
-        ON CONFLICT DO NOTHING;
+        
     END IF;
 END $$;
 

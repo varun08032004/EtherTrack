@@ -38,6 +38,57 @@ import {
   NETWORK_DISPLAY_NAME, CONTRACT_DISPLAY_NAME, NETWORK_COLOR,
 } from '../../constants/dashboard';
 
+// SVG Icons for Quick Actions
+const Icons = {
+  buy: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12V7H5"/>
+      <path d="M16 7l-5 5 5 5"/>
+      <path d="M21 12a1 1 0 0 1 0 20H5a1 1 0 0 1 0-20h16z"/>
+    </svg>
+  ),
+  portfolio: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="16" rx="2"/>
+      <path d="M10 4v16"/>
+      <path d="M18 4v16"/>
+    </svg>
+  ),
+  emissions: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2v20"/>
+      <path d="M17 15h10"/>
+      <path d="M17 9h10"/>
+      <path d="M7 15H2"/>
+      <path d="M7 9H2"/>
+    </svg>
+  ),
+  history: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"/>
+      <path d="M12 6v6l4 2"/>
+    </svg>
+  ),
+  retire: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+      <line x1="12" y1="22.08" x2="12" y2="12"/>
+    </svg>
+  ),
+  kyc: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+  ),
+  settings: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  ),
+};
+
 // ── Portfolio Value card ───────────────────────────────────────────────────
 export const PortfolioValueCard = memo(function PortfolioValueCard({
   totalPortfolioValue, totalCreditsOwned, pnl, pnlPct, statsTs, loading,
@@ -78,16 +129,19 @@ export const INRWalletCard = memo(function INRWalletCard({
         <ErrorCard label="INR WALLET" onRetry={onRetry} />
       ) : inrBalance !== null ? (
         <>
-          <div className={s.cval} style={{ color: '#4ade80' }}>{fmt(Math.round(inrBalance))}</div>
-          <div className={s.csub}>Available to trade</div>
-          <div className={s.cchg} style={{ color: '#4ade8055', fontSize: 11 }}>Deposit via UPI · NEFT · Net Banking</div>
+          <div className={s.walletState}>
+            <div className={s.walletStateValue} style={{ color: '#4ade80' }}>{fmt(Math.round(inrBalance))}</div>
+            <div className={s.walletStateSub}>Available to trade</div>
+            <div className={s.walletStateSub} style={{ color: '#4ade8055', fontSize: 10 }}>Deposit via UPI · NEFT · Net Banking</div>
+          </div>
         </>
       ) : (
-        <>
-          <div className={s.cval} style={{ color: '#4ade8044', fontSize: 14, marginBottom: 8 }}>₹0</div>
-          <div className={s.csub} style={{ marginBottom: 8 }}>No INR deposited</div>
+        <div className={s.walletState}>
+          <div className={s.walletStateLabel}>NO FUNDS DEPOSITED</div>
+          <div className={s.walletStateValue} style={{ color: '#4ade8044', fontSize: 14 }}>₹0</div>
+          <div className={s.walletStateSub}>Deposit INR to start trading</div>
           <button className={s.depositBtn} onClick={onDeposit}>DEPOSIT VIA UPI →</button>
-        </>
+        </div>
       )}
     </div>
   );
@@ -109,26 +163,30 @@ export const ETHWalletCard = memo(function ETHWalletCard({
         <ErrorCard label="WALLET" onRetry={onRetry} />
       ) : walletBal ? (
         <>
-          <div className={s.cval} style={{ color: '#60a5fa' }}>
-            {walletBal}<span style={{ fontSize: 13, color: '#60a5fa66' }}> ETH</span>
-          </div>
-          <div className={s.csub}>
-            {inrValue ? `≈ ${inrValue}` : <span className={s.shimmer} style={{ display: 'inline-block', width: 80, height: 14 }} />}
-          </div>
-          <div className={s.cchg} style={{ color: '#60a5fa55', fontSize: 11 }}>
-            {ethRate
-              ? `1 ETH = ₹${ethRate.toLocaleString('en-IN')}`
-              : <span className={s.shimmer} style={{ display: 'inline-block', width: 100, height: 11 }} />}
-            {ethRateIsStale && ethRateAgeMin !== null && (
-              <div className={s.rateStaleWarn}>⚠ Rate {ethRateAgeMin}min old — fetching live price…</div>
-            )}
+          <div className={s.walletState}>
+            <div className={s.walletStateValue} style={{ color: '#60a5fa' }}>
+              {walletBal}<span style={{ fontSize: 13, color: '#60a5fa66' }}> ETH</span>
+            </div>
+            <div className={s.walletStateSub}>
+              {inrValue ? `≈ ${inrValue}` : <span className={s.shimmer} style={{ display: 'inline-block', width: 80, height: 14 }} />}
+            </div>
+            <div className={s.walletStateSub} style={{ color: '#60a5fa55', fontSize: 10 }}>
+              {ethRate
+                ? `1 ETH = ₹${ethRate.toLocaleString('en-IN')}`
+                : <span className={s.shimmer} style={{ display: 'inline-block', width: 100, height: 11 }} />}
+              {ethRateIsStale && ethRateAgeMin !== null && (
+                <div className={s.rateStaleWarn}>⚠ Rate {ethRateAgeMin}min old — fetching live price…</div>
+              )}
+            </div>
           </div>
         </>
       ) : (
-        <>
-          <div className={s.cval} style={{ color: '#60a5fa44', fontSize: 14, marginBottom: 8 }}>No wallet</div>
+        <div className={s.walletState}>
+          <div className={s.walletStateLabel}>WALLET NOT CONNECTED</div>
+          <div className={s.walletStateValue} style={{ color: '#60a5fa44', fontSize: 14 }}>No wallet</div>
+          <div className={s.walletStateSub}>Connect MetaMask to view ETH balance</div>
           <ConnectWalletCTA onConnect={onConnect} />
-        </>
+        </div>
       )}
     </div>
   );
@@ -235,26 +293,26 @@ export const MarketCard = memo(function MarketCard({ listings, ethRate, marketBu
 export const QuickActionsCard = memo(function QuickActionsCard({ isKYC, alertCount }) {
   const navigate = useNavigate();
   const actions = useMemo(() => [
-    { icon: '🌿', label: 'BUY CREDITS',   path: '/carbon-credits',    color: '#22c55e', bg: '#0d2e1f', badge: alertCount > 0 ? alertCount : null },
-    { icon: '📊', label: 'MY PORTFOLIO',  path: '/portfolio',         color: '#60a5fa', bg: '#0a1628' },
-    { icon: '🏭', label: 'LOG EMISSIONS', path: '/emission-tracking', color: '#f97316', bg: '#1a0e00' },
-    { icon: '📈', label: 'TRADE HISTORY', path: '/trading-history',   color: '#a78bfa', bg: '#120a28' },
+    { icon: Icons.buy, label: 'BUY CREDITS',   path: '/carbon-credits',    isPrimary: true,  badge: alertCount > 0 ? alertCount : null },
+    { icon: Icons.portfolio, label: 'MY PORTFOLIO',  path: '/portfolio',         isPrimary: false, badge: null },
+    { icon: Icons.emissions, label: 'LOG EMISSIONS', path: '/emission-tracking', isPrimary: false, badge: null },
+    { icon: Icons.history, label: 'TRADE HISTORY',   path: '/trading-history',   isPrimary: false, badge: null },
     isKYC
-      ? { icon: '🔥', label: 'RETIRE CREDITS', path: '/portfolio', color: '#22c55e', bg: '#0d2e1f' }
-      : { icon: '🔐', label: 'KYC VERIFY',      path: '/kyc',      color: '#facc15', bg: '#1a1500' },
-    { icon: '⚙️', label: 'SETTINGS', path: '/settings', color: '#4ade80', bg: '#052e16' },
+      ? { icon: Icons.retire, label: 'RETIRE CREDITS', path: '/portfolio', isPrimary: false, badge: null }
+      : { icon: Icons.kyc, label: 'KYC VERIFY',      path: '/kyc',      isPrimary: false, badge: null },
+    { icon: Icons.settings, label: 'SETTINGS', path: '/settings', isPrimary: false, badge: null },
   ], [isKYC, alertCount]);
 
   return (
     <div className={`${s.card} ${s.c4}`} role="region" aria-label="Quick navigation">
       <div className={s.clabel}>QUICK ACTIONS</div>
       <div className={s.actionsGrid}>
-        {actions.map(({ icon, label, path, color, bg, badge }) => (
-          <button key={label} className={s.actionBtn} style={{ background: bg }}
+        {actions.map(({ icon, label, path, isPrimary, badge }) => (
+          <button key={label} className={`${s.actionBtn}${isPrimary ? ` ${s.actionBtnPrimary}` : ''}`} style={{ background: isPrimary ? undefined : '#0a0f0c' }}
             onClick={() => navigate(path)} aria-label={label}>
             {badge && <span className={s.actionBadge} aria-label={`${badge} active alerts`}>{badge}</span>}
             <div className={s.actionIcon} aria-hidden="true">{icon}</div>
-            <div className={s.actionLabel} style={{ color }}>{label}</div>
+            <div className={s.actionLabel} style={{ color: isPrimary ? '#22c55e' : '#9cafab' }}>{label}</div>
           </button>
         ))}
       </div>
@@ -307,7 +365,7 @@ export const EmissionOffsetCard = memo(function EmissionOffsetCard({
         {carbonNeutral && (
           <span style={{ marginLeft: 8, fontSize: 9, padding: '2px 7px', borderRadius: 10,
             background: '#0d2e1f', color: '#22c55e', border: '1px solid #22c55e33',
-            letterSpacing: '.06em', fontWeight: 700 }}>
+            letterSpacing: '.06em', fontWeight: 700, fontFamily: 'DM Mono, monospace' }}>
             🌿 CARBON NEUTRAL
           </span>
         )}
@@ -324,7 +382,7 @@ export const EmissionOffsetCard = memo(function EmissionOffsetCard({
                 color: carbonNeutral ? '#4ade80' : creditsRetiredButNoEmissions ? '#4ade80' : '#22c55e' }}>
                 {carbonNeutral ? '✓' : creditsRetiredButNoEmissions ? '✓' : `${hasEsg ? Math.round(offsetRatioPct) : pct}%`}
               </div>
-              <div style={{ fontSize: 11, color: '#86efac55', marginTop: 3, letterSpacing: '.06em' }}>
+              <div style={{ fontSize: 11, color: '#86efac55', marginTop: 3, letterSpacing: '.06em', fontFamily: 'Inter, sans-serif' }}>
                 {carbonNeutral
                   ? 'CARBON NEUTRAL THIS YEAR'
                   : creditsRetiredButNoEmissions
@@ -346,7 +404,7 @@ export const EmissionOffsetCard = memo(function EmissionOffsetCard({
                 { l: 'BRSR STATUS',      v: brsrFiled           ? '✓ Filed'                                                                        : '⚠ Not filed', c: brsrFiled ? '#22c55e' : '#f59e0b' },
               ].map(({ l, v, c }) => (
                 <div key={l} style={{ background: '#060a07', borderRadius: 6, padding: '8px 10px' }}>
-                  <div style={{ fontSize: 10, color: '#86efac88', letterSpacing: '.06em', marginBottom: 3 }}>{l}</div>
+                  <div style={{ fontSize: 10, color: '#86efac88', letterSpacing: '.06em', marginBottom: 3, fontFamily: 'DM Mono, monospace' }}>{l}</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: c }}>{v}</div>
                 </div>
               ))}
@@ -361,7 +419,7 @@ export const EmissionOffsetCard = memo(function EmissionOffsetCard({
                 { l: 'CREDITS BURNED', v: `${totalRetiredCount}`,                                   c: '#60a5fa' },
               ].map(({ l, v, c }) => (
                 <div key={l} style={{ background: '#060a07', borderRadius: 6, padding: '8px 10px' }}>
-                  <div style={{ fontSize: 11, color: '#86efac88', letterSpacing: '.06em', marginBottom: 3 }}>{l}</div>
+                  <div style={{ fontSize: 11, color: '#86efac88', letterSpacing: '.06em', marginBottom: 3, fontFamily: 'DM Mono, monospace' }}>{l}</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: c }}>{v}</div>
                 </div>
               ))}
@@ -374,7 +432,7 @@ export const EmissionOffsetCard = memo(function EmissionOffsetCard({
               background: yoyChange > 0 ? '#1a070788' : '#0d2e1f88',
               border: `1px solid ${yoyChange > 0 ? '#f8717122' : '#22c55e22'}`,
               fontSize: 10, color: yoyChange > 0 ? '#f87171' : '#22c55e',
-              display: 'flex', alignItems: 'center', gap: 6 }}>
+              display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'Inter, sans-serif' }}>
               <span>{yoyChange > 0 ? '↑' : '↓'}</span>
               <span>
                 Emissions {yoyChange > 0 ? '+' : ''}{yoyChange.toFixed(1)}% vs last year
@@ -422,7 +480,7 @@ export const PortfolioBreakdownCard = memo(function PortfolioBreakdownCard({ act
           </div>
         </div>
       )) : (
-        <div style={{ textAlign: 'center', padding: '24px 0', color: '#86efac22', fontSize: 11, lineHeight: 1.8 }}>
+        <div style={{ textAlign: 'center', padding: '24px 0', color: '#86efac22', fontSize: 11, lineHeight: 1.8, fontFamily: 'Inter, sans-serif' }}>
           No approved credits yet.<br />Submit credits for admin verification.
         </div>
       )}
@@ -465,11 +523,11 @@ export const NetworkStatusCard = memo(function NetworkStatusCard({
       {rows.map(({ label, value, status, color }) => (
         <div key={label} className={s.netRow}>
           <div>
-            <div style={{ fontSize: 11, color: '#86efac99', letterSpacing: '.08em', marginBottom: 2 }}>{label}</div>
-            <div style={{ fontSize: 11, color: '#f0fdf4' }}>{value}</div>
+            <div style={{ fontSize: 11, color: '#86efac99', letterSpacing: '.08em', marginBottom: 2, fontFamily: 'DM Mono, monospace' }}>{label}</div>
+            <div style={{ fontSize: 11, color: '#f0fdf4', fontFamily: 'Inter, sans-serif' }}>{value}</div>
           </div>
           <span aria-label={`${label}: ${status}`}
-            style={{ fontSize: 11, padding: '2px 8px', borderRadius: 3, letterSpacing: '.06em', background: `${color}18`, color, border: `1px solid ${color}33` }}>
+            style={{ fontSize: 11, padding: '2px 8px', borderRadius: 3, letterSpacing: '.06em', background: `${color}18`, color, border: `1px solid ${color}33`, fontFamily: 'DM Mono, monospace' }}>
             {['ONLINE', 'ACTIVE', 'LIVE'].includes(status) && (
               <span className={s.ldot} style={{ width: 4, height: 4, background: color }} aria-hidden="true" />
             )}
@@ -567,7 +625,7 @@ export const RecentTradesCard = memo(function RecentTradesCard({
           );
         })
       ) : (
-        <div style={{ textAlign: 'center', padding: '24px 0', color: '#86efac22', fontSize: 11, lineHeight: 1.8 }}>
+        <div style={{ textAlign: 'center', padding: '24px 0', color: '#86efac22', fontSize: 11, lineHeight: 1.8, fontFamily: 'Inter, sans-serif' }}>
           No trades yet.<br />Buy or sell credits to see history.
         </div>
       )}

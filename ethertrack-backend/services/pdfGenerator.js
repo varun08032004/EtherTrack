@@ -88,6 +88,59 @@ const toArr   = (v)   => Array.isArray(v) ? v : [];
 const COMPANY_NAME = 'EtherTrack Technologies Private Limited';
 
 // ─────────────────────────────────────────────────────────────────────────────
+// MISSING-DATA SEMANTICS — Distinguish between zero, not disclosed, not measured, etc.
+// ─────────────────────────────────────────────────────────────────────────────
+const DataState = {
+  VALUE: 'VALUE',           // A genuine measured/calculated value (including zero)
+  NOT_DISCLOSED: 'NOT_DISCLOSED',  // Entity chose not to disclose
+  NOT_MEASURED: 'NOT_MEASURED',    // Not measured/not assessed
+  NOT_APPLICABLE: 'NOT_APPLICABLE', // Assessed as not applicable with rationale
+  NOT_CONFIGURED: 'NOT_CONFIGURED', // Source integration not configured
+};
+
+function wrapDataState(value, state = DataState.VALUE) {
+  return { __dataState: state, value };
+}
+
+function unwrapValue(wrapped) {
+  if (wrapped && wrapped.__dataState) return wrapped.value;
+  return wrapped;
+}
+
+function getDataState(wrapped) {
+  if (wrapped && wrapped.__dataState) return wrapped.__dataState;
+  return DataState.VALUE;
+}
+
+function renderDataValue(wrapped, formatter = String, fallback = '—') {
+  if (wrapped === null || wrapped === undefined) {
+    return `<span class="data-missing" data-state="${DataState.NOT_DISCLOSED}">Not disclosed</span>`;
+  }
+  if (wrapped && wrapped.__dataState) {
+    const { value, __dataState: state } = wrapped;
+    switch (state) {
+      case DataState.VALUE:
+        return formatter(value);
+      case DataState.NOT_MEASURED:
+        return `<span class="data-missing" data-state="${DataState.NOT_MEASURED}">Not measured</span>`;
+      case DataState.NOT_APPLICABLE:
+        return `<span class="data-missing" data-state="${DataState.NOT_APPLICABLE}">Not applicable</span>`;
+      case DataState.NOT_CONFIGURED:
+        return `<span class="data-missing" data-state="${DataState.NOT_CONFIGURED}">Data source not configured</span>`;
+      case DataState.NOT_DISCLOSED:
+      default:
+        return `<span class="data-missing" data-state="${DataState.NOT_DISCLOSED}">Not disclosed</span>`;
+    }
+  }
+  // Legacy: plain value
+  const value = wrapped;
+  return value !== null && value !== undefined && value !== '' ? formatter(value) : fallback;
+}
+
+// Legacy nil function - kept for backward compatibility
+// Moved to BRSR section to avoid duplicate declaration
+
+// ─────────────────────────────────────────────────────────────────────────────
 // GENERATE REPORT (router)
 // ─────────────────────────────────────────────────────────────────────────────
 const generateReport = async (reportType, data) => {
@@ -97,36 +150,40 @@ const generateReport = async (reportType, data) => {
     retirements:           typeof data.retirements,           isArr: Array.isArray(data.retirements),
     previousYearEmissions: typeof data.previousYearEmissions, isArr: Array.isArray(data.previousYearEmissions),
     credits:               typeof data.credits,               isArr: Array.isArray(data.credits),
+    provenance:            data.provenance,
   });
 
- const builders = {
-  'ghg-protocol': buildGHGHTML,
-  'brsr':         (data) => buildBRSRHTML(data, LOGO_BASE64, LOGO_IMG_SM),  // ← change this line only
-  'gri':          (data) => buildGRIHTML(data, LOGO_BASE64, LOGO_IMG_SM),  // ← add this
-  'cdp':          buildCDPHTML,
-  'tcfd':         buildTCFDHTML,
-};
-const builder = builders[reportType];
-if (!builder) throw new Error(`Unknown report type: ${reportType}`);
+  const provenance = data.provenance || 'UNKNOWN';
+  const isDemo = provenance === 'DEMONSTRATION';
+
+  const builders = {
+    'ghg-protocol': (d) => buildGHGHTML(d, isDemo),
+    'brsr':         (d) => buildBRSRHTML(d, LOGO_BASE64, LOGO_IMG_SM, isDemo),
+    'gri':          (d) => buildGRIHTML(d, LOGO_BASE64, LOGO_IMG_SM, isDemo),
+    'cdp':          (d) => buildCDPHTML(d, isDemo),
+    'tcfd':         (d) => buildTCFDHTML(d, isDemo),
+  };
+  const builder = builders[reportType];
+  if (!builder) throw new Error(`Unknown report type: ${reportType}`);
 
   // [FIX-9] BRSR has its own built-in page footers — do NOT add Puppeteer header/footer
   // or it will add ~84px of margin that overflows the cover page into a blank page 2.
 
-const isBRSR = reportType === 'brsr';
-const isGRI  = reportType === 'gri';
-const noBuiltInPuppeteerChrome = isBRSR || isGRI;
+  const isBRSR = reportType === 'brsr';
+  const isGRI  = reportType === 'gri';
+  const noBuiltInPuppeteerChrome = isBRSR || isGRI;
 
-const html = builder(data);
-console.log('[pdfGenerator] HTML built, starting PDF render...');
-const pdf = await renderPDF(html, {
-  headerFooter: !noBuiltInPuppeteerChrome,
-  margin: noBuiltInPuppeteerChrome
-    ? { top: '0', bottom: '0', left: '0', right: '0' }
-    : undefined,
-});
-console.log('[pdfGenerator] PDF export complete');
-return pdf;
-}; 
+  const html = builder(data);
+  console.log('[pdfGenerator] HTML built, starting PDF render...');
+  const pdf = await renderPDF(html, {
+    headerFooter: !noBuiltInPuppeteerChrome,
+    margin: noBuiltInPuppeteerChrome
+      ? { top: '0', bottom: '0', left: '0', right: '0' }
+      : undefined,
+  });
+  console.log('[pdfGenerator] PDF export complete');
+  return pdf;
+};
 // ─────────────────────────────────────────────────────────────────────────────
 // SHARED CSS (GHG / CDP / TCFD dark theme)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -192,6 +249,19 @@ const page = (title, subtitle, body, meta = {}) => {
   const reportYear = meta.year  ? `FY ${esc(String(meta.year))}` : '';
   const orgDisplay = meta.org   ? esc(meta.org) : '';
   const genDate    = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const isDemo     = meta.isDemo === true;
+
+  const demoWatermark = isDemo ? `
+    <div class="demo-watermark" style="
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 120px; color: rgba(255,0,0,0.1); font-weight: bold; white-space: nowrap;
+      pointer-events: none; z-index: 9999; font-family: sans-serif;
+    ">DEMONSTRATION</div>
+    <div class="demo-footer" style="
+      position: fixed; bottom: 10px; left: 0; right: 0; text-align: center;
+      font-size: 10px; color: #86efac66; font-family: monospace; letter-spacing: .1em;
+    ">⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠</div>
+  ` : '';
 
   return `
 <!DOCTYPE html>
@@ -201,6 +271,7 @@ const page = (title, subtitle, body, meta = {}) => {
   <style>${SHARED_CSS}</style>
 </head>
 <body>
+  ${demoWatermark}
   <div style="
     display: flex;
     align-items: flex-start;
@@ -244,7 +315,7 @@ const page = (title, subtitle, body, meta = {}) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // GHG PROTOCOL REPORT
 // ─────────────────────────────────────────────────────────────────────────────
-const buildGHGHTML = (d) => {
+const buildGHGHTML = (d, isDemo = false) => {
   const {
     orgName, year, profile,
     verifier,
@@ -282,6 +353,18 @@ const buildGHGHTML = (d) => {
   emissions.forEach(r => { cats[r.category || 'Other'] = (cats[r.category || 'Other'] || 0) + f(r.co2e); });
   const topCats = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 10);
 
+  const demoWatermark = isDemo ? `
+    <div class="demo-watermark" style="
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 120px; color: rgba(255,0,0,0.1); font-weight: bold; white-space: nowrap;
+      pointer-events: none; z-index: 9999; font-family: sans-serif;
+    ">DEMONSTRATION</div>
+    <div class="demo-footer" style="
+      position: fixed; bottom: 10px; left: 0; right: 0; text-align: center;
+      font-size: 10px; color: #86efac66; font-family: monospace; letter-spacing: .1em;
+    ">⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠</div>
+  ` : '';
+
   return page(
     `GHG Protocol Corporate Standard`,
     `Greenhouse Gas Inventory · ISO 14064-1 · Operational Control Boundary · Dual Scope 2`,
@@ -307,7 +390,7 @@ const buildGHGHTML = (d) => {
         <div class="field"><div class="label">SCOPE 1 — DIRECT</div><div class="value orange" style="font-size:18px;">${fmt(scope1)}</div><div class="muted" style="font-size:8px;">tCO₂e · ${fmt(total ? scope1/total*100 : 0, 1)}% of total</div></div>
         <div class="field"><div class="label">SCOPE 2 — LOCATION-BASED</div><div class="value blue" style="font-size:18px;">${fmt(s2Loc)}</div><div class="muted" style="font-size:8px;">tCO₂e · CEA V20.0 ${gridEmissionFactor} tCO₂/MWh</div></div>
         <div class="field"><div class="label">SCOPE 2 — MARKET-BASED</div><div class="value blue" style="font-size:18px;">${fmt(s2Mkt)}</div><div class="muted" style="font-size:8px;">tCO₂e · REC / PPA / Green Tariff</div></div>
-        <div class="field"><div class="label">SCOPE 3 — VALUE CHAIN</div><div class="value purple" style="font-size:18px;">${fmt(scope3)}</div><div class="muted" style="font-size:8px;">tCO₂e · All 15 categories</div></div>
+        <div class="field"><div class="label">SCOPE 3 — VALUE CHAIN</div><div class="value purple" style="font-size:18px;">${fmt(scope3)}</div><div class="muted" style="font-size:8px;">tCO₂e · Aggregate only (category breakdown not available)</div></div>
       </div>
       <table>
         <thead>
@@ -320,7 +403,7 @@ const buildGHGHTML = (d) => {
           <tr><td>Scope 1 — Direct Emissions</td><td class="green">${fmt(scope1)}</td><td>${prevTotal > 0 ? fmt(previousYearEmissions.filter(r=>r.scope===1).reduce((s,r)=>s+f(r.co2e),0)) : '—'}</td><td>—</td><td>tCO₂e</td></tr>
           <tr><td>Scope 2 — Location-based (CEA V20.0)</td><td class="green">${fmt(s2Loc)}</td><td>—</td><td>—</td><td>tCO₂e</td></tr>
           <tr><td>Scope 2 — Market-based (REC/PPA)</td><td class="green">${fmt(s2Mkt)}</td><td>—</td><td>—</td><td>tCO₂e</td></tr>
-          <tr><td>Scope 3 — Value Chain (All 15 Cats)</td><td class="green">${fmt(scope3)}</td><td>${prevTotal > 0 ? fmt(previousYearEmissions.filter(r=>r.scope===3).reduce((s,r)=>s+f(r.co2e),0)) : '—'}</td><td>—</td><td>tCO₂e</td></tr>
+          <tr><td>Scope 3 — Value Chain (Aggregate only)</td><td class="green">${fmt(scope3)}</td><td>${prevTotal > 0 ? fmt(previousYearEmissions.filter(r=>r.scope===3).reduce((s,r)=>s+f(r.co2e),0)) : '—'}</td><td>—</td><td>tCO₂e</td></tr>
           <tr style="font-weight:700;"><td>TOTAL GHG EMISSIONS</td><td class="green">${fmt(total)}</td><td>${prevTotal > 0 ? fmt(prevTotal) : '—'}</td><td class="${yoyPct !== null ? (yoyPct > 0 ? 'red' : 'green') : ''}">${yoyPct !== null ? `${yoyPct > 0 ? '+' : ''}${fmt(yoyPct,1)}%` : '—'}</td><td>tCO₂e</td></tr>
           <tr><td>Carbon Credits Retired</td><td class="green">${fmt(totalRetired,0)}</td><td>—</td><td>—</td><td>tCO₂e</td></tr>
           <tr><td>Net Emissions After Offset</td><td class="${netEmissions > 0 ? 'orange' : 'green'}">${fmt(netEmissions)}</td><td>—</td><td>—</td><td>tCO₂e</td></tr>
@@ -336,34 +419,39 @@ const buildGHGHTML = (d) => {
       <table>
         <thead><tr><th>DATE</th><th>ACTIVITY</th><th>SCOPE</th><th>CATEGORY</th><th>QTY</th><th>tCO₂e</th><th>FACTOR SOURCE</th></tr></thead>
         <tbody>
-          ${emissions.slice(0, 50).map(r => `
-          <tr>
-            <td>${esc(r.date || '—')}</td>
-            <td>${esc(r.activity_type || r.category || '—')}</td>
-            <td>S${esc(String(r.scope || '—'))}</td>
-            <td style="font-size:9px;">${esc(r.category || '—')}</td>
-            <td>${esc(r.quantity ? `${fmt(r.quantity,2)} ${r.unit || ''}` : '—')}</td>
-            <td class="green">${fmt(r.co2e)}</td>
-            <td style="font-size:9px;">${esc(r.factor_source || 'DEFRA 2024')}</td>
-          </tr>`).join('')}
+          ${emissions.slice(0, 50).map(r => {
+            const factorSource = r.factor_source || 
+              (r.scope === 2 ? 'CEA V20.0' : 
+               r.scope === 1 ? 'DEFRA 2024 / IPCC 2006' : 
+               'DEFRA 2024 / IPCC 2006');
+            return `
+            <tr>
+              <td>${esc(r.date || '—')}</td>
+              <td>${esc(r.activity_type || r.category || '—')}</td>
+              <td>S${esc(String(r.scope || '—'))}</td>
+              <td style="font-size:9px;">${esc(r.category || '—')}</td>
+              <td>${esc(r.quantity ? `${fmt(r.quantity,2)} ${r.unit || ''}` : '—')}</td>
+              <td class="green">${fmt(r.co2e)}</td>
+              <td style="font-size:9px;">${esc(factorSource)}</td>
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
     </div>
 
     <div class="section">
-      <div class="section-title">SECTION 4 — SCOPE 3 CATEGORY BREAKDOWN (ALL 15 GHG PROTOCOL CATEGORIES)</div>
+      <div class="section-title">SECTION 4 — SCOPE 3 CATEGORY BREAKDOWN (AGGREGATE ONLY — NO CATEGORY BREAKDOWN AVAILABLE)</div>
       <table>
         <thead><tr><th>GHG PROTOCOL CATEGORY</th><th>tCO₂e</th><th>% OF SCOPE 3</th><th>METHODOLOGY</th></tr></thead>
         <tbody>
-          ${topCats.filter(([cat]) => cat.includes('Cat') || cat.includes('cat')).map(([cat, val]) => `
+          ${topCats.map(([cat, val]) => `
           <tr>
             <td>${esc(cat)}</td>
             <td class="green">${fmt(val)}</td>
             <td>${fmt(scope3 ? val/scope3*100 : 0, 1)}%</td>
-            <td>Tier 1 — Activity-based / DEFRA</td>
+            <td>Tier 1 — Activity-based / ${cat.toLowerCase().includes('cat') ? 'DEFRA' : 'IPCC 2006'}</td>
           </tr>`).join('')}
-          ${topCats.filter(([cat]) => cat.includes('Cat') || cat.includes('cat')).length === 0
-            ? `<tr><td colspan="4" style="color:#86efac44;text-align:center;">No Scope 3 category data in this period</td></tr>` : ''}
+          ${topCats.length === 0 ? `<tr><td colspan="4" style="color:#86efac44;text-align:center;">No Scope 3 category data in this period</td></tr>` : ''}
         </tbody>
       </table>
     </div>
@@ -391,16 +479,18 @@ const buildGHGHTML = (d) => {
       <div style="color:#86efac44;font-size:10px;">No carbon credit retirements in this reporting period.</div>
     </div>`}
 
-    <div class="section">
+<div class="section">
       <div class="section-title">QUANTIFICATION UNCERTAINTY — ISO 14064-1:2018 §7 / GHG PROTOCOL CHAPTER 7</div>
       <table>
         <thead><tr><th>EMISSION SOURCE</th><th>METHODOLOGY TIER</th><th>FACTOR SOURCE</th><th>UNCERTAINTY</th><th>CONFIDENCE</th></tr></thead>
         <tbody>
-          <tr><td>Scope 1 — Stationary &amp; Mobile</td><td>Tier 1 (Activity-based)</td><td>DEFRA 2024</td><td>±5%</td><td><span class="badge badge-green">LOW</span></td></tr>
-          <tr><td>Scope 1 — Fugitive Emissions</td><td>Tier 1 (Activity-based)</td><td>IPCC AR6 GWP100</td><td>±15%</td><td><span class="badge badge-orange">MEDIUM</span></td></tr>
-          <tr><td>Scope 2 — Grid Electricity</td><td>Tier 1 (Grid average)</td><td>CEA India V20.0 Dec 2024</td><td>±5%</td><td><span class="badge badge-green">LOW</span></td></tr>
+          <tr><td>Scope 1 — Stationary Combustion</td><td>Tier 1 (Activity-based)</td><td>IPCC 2006 / CEA India</td><td>±5%</td><td><span class="badge badge-green">LOW</span></td></tr>
+          <tr><td>Scope 1 — Mobile Combustion</td><td>Tier 1 (Activity-based)</td><td>IPCC 2006 / CEA India</td><td>±5%</td><td><span class="badge badge-green">LOW</span></td></tr>
+          <tr><td>Scope 1 — Fugitive Emissions (Refrigerants)</td><td>Tier 1 (Activity-based)</td><td>IPCC AR6 GWP100</td><td>±15%</td><td><span class="badge badge-orange">MEDIUM</span></td></tr>
+          <tr><td>Scope 2 — Grid Electricity (Location-based)</td><td>Tier 1 (Grid average)</td><td>CEA India V20.0 Dec 2024</td><td>±5%</td><td><span class="badge badge-green">LOW</span></td></tr>
           <tr><td>Scope 2 — Market-based</td><td>Tier 2 (Supplier-specific)</td><td>REC/PPA certificates</td><td>±2%</td><td><span class="badge badge-green">LOW</span></td></tr>
-          <tr><td>Scope 3 — All 15 Categories</td><td>Tier 1 (Spend/activity)</td><td>IPCC AR6</td><td>±30%</td><td><span class="badge badge-red">HIGH</span></td></tr>
+          <tr><td>Scope 3 — Business Travel & Transport</td><td>Tier 1 (Activity-based)</td><td>DEFRA 2024 / IPCC 2006</td><td>±30%</td><td><span class="badge badge-red">HIGH</span></td></tr>
+          <tr><td>Scope 3 — Upstream/Downstream</td><td>Tier 1 (Spend/activity)</td><td>DEFRA 2024 / IPCC 2006</td><td>±30%</td><td><span class="badge badge-red">HIGH</span></td></tr>
         </tbody>
       </table>
       <div style="font-size:9px;color:#86efac55;margin-top:6px;">Overall combined uncertainty: ±15–35% (industry standard for Tier 1). Improve by moving to Tier 2/3.</div>
@@ -446,11 +536,11 @@ const buildGHGHTML = (d) => {
           <div style="height:28px;border:1px dashed #0d1f11;border-radius:4px;display:flex;align-items:center;justify-content:center;">
             <div style="font-size:8px;color:#86efac33;">COMPANY SEAL / STAMP</div>
           </div>
-        </div>
-      </div>
+</div>
     </div>
-    `,
-    { org: orgName, year }
+    </div>
+` ,
+    { org: orgName, year, isDemo }
   );
 };
 
@@ -586,7 +676,7 @@ const ph = (orgName, fy, fyNext, label, LOGO_IMG_SM) => `
 
 // ── MAIN EXPORT ─────────────────────────────────────────────────────────────
 
-const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
+const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM, isDemo = false) => {
   const {
     orgName, year, profile, brsr = {},
     energyData=null, waterData=null, wasteData=null,
@@ -594,6 +684,17 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     gridEmissionFactor=0.727, gridEFVersion='CEA V20.0 Dec 2024',
     pppRate=27.3, pppRateSource='IMF WEO April 2025', verifier=null,
   } = d;
+
+  // DEBUG: Log brsr fields for Section A
+  console.log('[buildBRSRHTML] brsr keys:', Object.keys(brsr));
+  console.log('[buildBRSRHTML] business_activities:', brsr?.business_activities);
+  console.log('[buildBRSRHTML] products_services:', brsr?.products_services);
+  console.log('[buildBRSRHTML] ops_plants_national:', brsr?.ops_plants_national);
+  console.log('[buildBRSRHTML] emp_perm_total:', brsr?.emp_perm_total);
+  console.log('[buildBRSRHTML] subsidiaries:', brsr?.subsidiaries);
+  console.log('[buildBRSRHTML] grievance_rows:', brsr?.grievance_rows);
+  console.log('[buildBRSRHTML] policy_covers:', brsr?.policy_covers);
+  console.log('[buildBRSRHTML] anti_corruption_policy:', brsr?.anti_corruption_policy);
 
   const emissions             = toArr2(d.emissions);
   const retirements           = toArr2(d.retirements);
@@ -613,6 +714,8 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   const s2Loc  = f2(scope2Location)||scope2;
   const prevS1 = previousYearEmissions.filter(r=>r.scope===1).reduce((s,r)=>s+f2(r.co2e),0);
   const prevS2 = previousYearEmissions.filter(r=>r.scope===2).reduce((s,r)=>s+f2(r.co2e),0);
+
+  const totalRetired = retirements.reduce((s, r) => s + parseInt(r.amount || 0), 0);
 
   const revenueCr   = f2(profile?.revenue_cr);
   const revenuePPPM = revenueCr ? (revenueCr*1e7)/pppRate/1e6 : null;
@@ -963,7 +1066,14 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   // ════════════════════════════════════════════════════════════════════════
   // SECTION C — P1
   // ════════════════════════════════════════════════════════════════════════
-  const sC_intro = `<div class="brsr-body break-before">
+  // ═════════════════════════════════════════════════════════════════════════
+// SECTION C — Factory Functions for Principle-wise Performance
+// These are factory functions so they can access variables from buildBRSRHTML
+// ══════════════════════════════════════════════════════════════════════════
+
+const makeSC_intro = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2 } = params;
+  return `<div class="brsr-body break-before">
     ${ph(orgName,fy,fyNext,'Section C — Principle-wise Performance',LOGO_IMG_SM)}
     <div class="section-head">Section C: Principle-wise performance disclosure</div>
     <div class="note">This section is aimed at helping entities demonstrate their performance in integrating the Principles and Core Elements with key processes and decisions. The information sought is categorized as "Essential" and "Leadership". While the essential indicators are expected to be disclosed by every entity that is mandated to file this report, the leadership indicators may be voluntarily disclosed by entities which aspire to progress to a higher level in their quest to be socially, environmentally and ethically responsible.</div>
@@ -1054,12 +1164,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
       <tbody><tr>${nils(3)}</tr></tbody>
     </table>
     ${kvBlock('2. Does the entity have processes in place to avoid / manage conflict of interests involving members of the Board? (Yes/No) If Yes, provide details of the same.',null)}
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P2
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P2 = `<div class="brsr-body">
+  const makeSC_P2 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 2',LOGO_IMG_SM)}
     <div class="principle-head">Principle 2: Businesses should provide goods and services in a manner that is sustainable and safe</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1115,12 +1229,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
       <thead><tr><th>Indicate product category</th><th>Reclaimed products and their packaging materials as % of total products sold in respective category</th></tr></thead>
       <tbody><tr>${nils(2)}</tr></tbody>
     </table>
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P3
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P3 = `<div class="brsr-body">
+  const makeSC_P3 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 3',LOGO_IMG_SM)}
     <div class="principle-head">Principle 3: Businesses should respect and promote the well-being of all employees, including those in their value chains</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1327,12 +1445,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     </table>
 
     ${kvBlock('6. Provide details of any corrective actions taken or underway to address significant risks / concerns arising from assessments of health and safety practices and working conditions of value chain partners.',null)}
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P4
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P4 = `<div class="brsr-body">
+  const makeSC_P4 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 4',LOGO_IMG_SM)}
     <div class="principle-head">Principle 4: Businesses should respect the interests of and be responsive to all its stakeholders</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1349,12 +1471,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     ${kvBlock('1. Provide the processes for consultation between stakeholders and the Board on economic, environmental, and social topics or if consultation is delegated, how is feedback from such consultations provided to the Board.',null)}
     ${kvBlock('2. Whether stakeholder consultation is used to support the identification and management of environmental, and social topics (Yes / No). If so, provide details of instances as to how the inputs received from stakeholders on these topics were incorporated into policies and activities of the entity.',null)}
     ${kvBlock('3. Provide details of instances of engagement with, and actions taken to, address the concerns of vulnerable / marginalized stakeholder groups.',null)}
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P5
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P5 = `<div class="brsr-body">
+  const makeSC_P5 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 5',LOGO_IMG_SM)}
     <div class="principle-head">Principle 5: Businesses should respect and promote human rights</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1454,12 +1580,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
       </tbody>
     </table>
     ${kvBlock('5. Provide details of any corrective actions taken or underway to address significant risks / concerns arising from the assessments at Question 4 above.',null)}
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P6
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P6 = `<div class="brsr-body">
+  const makeSC_P6 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 6 — Environment',LOGO_IMG_SM)}
     <div class="principle-head">Principle 6: Businesses should respect and make efforts to protect and restore the environment</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1546,6 +1676,19 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
       </tbody>
     </table>
     <div class="note">Note: Grid emission factor used — ${gridEmissionFactor} tCO₂/MWh (${esc2(gridEFVersion)}) · PPP rate — ₹${pppRate}/intl.$ (${esc2(pppRateSource)}) · GWP basis — IPCC AR6 GWP100</div>
+    <div class="note">${verNote}</div>
+
+    <div class="q-label">7a. Carbon Credits Retired and Net Emissions</div>
+    <table>
+      <thead><tr><th style="width:48%;">Parameter</th><th>Unit</th><th>${fyLabel} (Current Financial Year)</th><th>${fyPrevLabel} (Previous Financial Year)</th></tr></thead>
+      <tbody>
+        <tr><td>Gross GHG Emissions (Scope 1 + Scope 2)</td><td>MTCO₂e</td><td>${(scope1+s2Loc)>0?fmt2(scope1+s2Loc):'<span class="nil">NIL</span>'}</td><td>${(prevS1+prevS2)>0?fmt2(prevS1+prevS2):'<span class="nil">NIL</span>'}</td></tr>
+        <tr><td>Carbon Credits Retired</td><td>MTCO₂e</td><td>${totalRetired>0?fmt2(totalRetired,0):'<span class="nil">NIL</span>'}</td><td class="nil">NIL</td></tr>
+        <tr><td>Net Emissions After Offsets</td><td>MTCO₂e</td><td>${Math.max(0,scope1+s2Loc-totalRetired)>0?fmt2(Math.max(0,scope1+s2Loc-totalRetired)):'<span class="nil">NIL</span>'}</td><td class="nil">NIL</td></tr>
+        <tr><td>Note</td><td colspan="3">Net emissions shown for illustrative purposes only. Gross emissions remain the official reported figure. Retired credits do not reduce gross emissions in the inventory.</td></tr>
+      </tbody>
+    </table>
+    <div class="note">Net emissions shown for illustrative purposes only. Gross emissions remain the official reported figure. Retired credits do not reduce gross emissions in the inventory.</div>
     <div class="note">${verNote}</div>
 
     ${kvBlock('8. Does the entity have any project related to reducing Green House Gas emission? If Yes, then provide details.',brsr?.ghg_reduction_project)}
@@ -1638,8 +1781,9 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     </table>
     <div class="note">${verNote}</div>
 
-    <!-- Q3: Scope 3 (was Q2) -->
-    <div class="q-label">3. Please provide details of total Scope 3 emissions &amp; its intensity, in the following format:</div>
+<!-- Q3: Scope 3 (was Q2) -->
+    <div class="q-label">3. Please provide details of total Scope 3 emissions & its intensity, in the following format:</div>
+    <div class="note" style="margin-bottom:8px;">Scope 3 category-level breakdown is not available in this reporting period. Values shown represent aggregate Scope 3 emissions only.</div>
     <table>
       <thead><tr><th>Parameter</th><th>Unit</th><th>${fyLabel} (Current Financial Year)</th><th>${fyPrevLabel} (Previous Financial Year)</th></tr></thead>
       <tbody>
@@ -1661,12 +1805,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     ${kvBlock('6. Does the entity have a business continuity and disaster management plan? Give details in 100 words / web link.',null)}
     ${kvBlock('7. Disclose any significant adverse impact to the environment, arising from the value chain of the entity. What mitigation or adaptation measures have been taken by the entity in this regard.',null)}
     ${kvBlock('8. Percentage of value chain partners (by value of business done with such partners) that were assessed for environmental impacts.',null)}
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P7
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P7 = `<div class="brsr-body">
+  const makeSC_P7 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 7',LOGO_IMG_SM)}
     <div class="principle-head">Principle 7: Businesses, when engaging in influencing public and regulatory policy, should do so in a manner that is responsible and transparent</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1690,12 +1838,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
       <thead><tr><th>S No.</th><th>Public policy advocated</th><th>Method resorted for such advocacy</th><th>Whether information available in public domain? (Yes/No)</th><th>Frequency of Review by Board (Annually / Half yearly / Quarterly / Others – please specify)</th><th>Web Link, if available</th></tr></thead>
       <tbody><tr>${nils(6)}</tr></tbody>
     </table>
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P8
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P8 = `<div class="brsr-body">
+  const makeSC_P8 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 8',LOGO_IMG_SM)}
     <div class="principle-head">Principle 8: Businesses should promote inclusive growth and equitable development</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1766,12 +1918,16 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
       <thead><tr><th>S No.</th><th>CSR Project</th><th>No. of persons benefitted from CSR Projects</th><th>% of beneficiaries from vulnerable and marginalized groups</th></tr></thead>
       <tbody><tr>${nils(4)}</tr></tbody>
     </table>
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // P9
   // ════════════════════════════════════════════════════════════════════════
-  const sC_P9 = `<div class="brsr-body">
+  const makeSC_P9 = (params) => {
+  const { orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile } = params;
+  return `<div class="brsr-body">
     ${ph(orgName,fy,fyNext,'Principle 9',LOGO_IMG_SM)}
     <div class="principle-head">Principle 9: Businesses should engage with and provide value to their consumers in a responsible manner</div>
     <div class="indicator-type">Essential Indicators</div>
@@ -1835,7 +1991,9 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     ${kvBlock('3. Mechanisms in place to inform consumers of any risk of disruption / discontinuation of essential services.',null)}
     ${kvBlock('4. Does the entity display product information on the product over and above what is mandated as per local laws? (Yes/No/Not Applicable) If yes, provide details in brief. Did your entity carry out any survey with regard to consumer satisfaction relating to the major products / services of the entity, significant locations of operation of the entity or the entity as a whole? (Yes/No)',null)}
     ${kvBlock('5. Provide details of any corrective actions taken or underway on issues relating to advertising, and delivery of essential services; cyber security and data privacy of customers; re-occurrence of instances of product recalls; penalty / action taken by regulatory authorities on safety of products / services.',null)}
-  </div>`;
+`;
+};
+
 
   // ════════════════════════════════════════════════════════════════════════
   // DECLARATION
@@ -1889,6 +2047,18 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   // ════════════════════════════════════════════════════════════════════════
   // STITCH
   // ════════════════════════════════════════════════════════════════════════
+  const demoWatermark = isDemo ? `
+    <div class="demo-watermark" style="
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 120px; color: rgba(255,0,0,0.08); font-weight: bold; white-space: nowrap;
+      pointer-events: none; z-index: 9999; font-family: sans-serif;
+    ">DEMONSTRATION</div>
+    <div class="demo-footer" style="
+      position: fixed; bottom: 10px; left: 0; right: 0; text-align: center;
+      font-size: 8pt; color: var(--muted); font-family: monospace; letter-spacing: .1em;
+    ">⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠</div>
+  ` : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1897,18 +2067,19 @@ const buildBRSRHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   <style>${BRSR_CSS_FULL}</style>
 </head>
 <body>
+  ${demoWatermark}
   ${cover}
   ${sectionA}
   ${sectionB}
-  ${sC_intro}
-  ${sC_P2}
-  ${sC_P3}
-  ${sC_P4}
-  ${sC_P5}
-  ${sC_P6}
-  ${sC_P7}
-  ${sC_P8}
-  ${sC_P9}
+  ${makeSC_intro({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2 })}
+  ${makeSC_P2({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P3({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P4({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P5({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P6({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P7({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P8({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
+  ${makeSC_P9({ orgName, fy, fyNext, LOGO_IMG_SM, brsr, fyLabel, fyPrevLabel, ph, nils, kvBlock, esc2, gv, fmt2, toArr2, p9, energyData, waterData, wasteData, waterDischargeRows, waterStressDischargeRows, verNote, verifier, gridEmissionFactor, gridEFVersion, pppRate, pppRateSource, scope1, scope2, scope3, s2Loc, prevS1, prevS2, revenueCr, revenuePPPM, totalGJ, renewableGJ, nonRenewGJ, prevGJ, withdrawKL, consumeKL, totalWasteKg, wc, profile })}
   ${declaration}
 </body>
 </html>`;
@@ -2005,7 +2176,13 @@ const gesc = (val) => {
   if (val === null || val === undefined) return '—';
   return String(val).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
 };
-const gnil  = (v) => (v !== null && v !== undefined && v !== '') ? gesc(v) : '<span class="nil">NIL</span>';
+const gnil  = (v) => {
+  // Use new missing-data semantics: show "Not disclosed" for missing values
+  if (v === null || v === undefined || v === '') {
+    return `<span class="data-missing" data-state="NOT_DISCLOSED">Not disclosed</span>`;
+  }
+  return gesc(v);
+};
 const gf    = (v) => parseFloat(v) || 0;
 const gfmt  = (n, d=2) => Number(n||0).toLocaleString('en-IN', {maximumFractionDigits:d, minimumFractionDigits:d});
 const gArr  = (v) => Array.isArray(v) ? v : [];
@@ -2028,15 +2205,15 @@ const griPageFooter = (pageNum, orgName, fy, total) => `
     <span>Page ${pageNum} of ${total}</span>
   </div>`;
 
-// Standard KV row
+// Standard KV row - uses renderDataValue for proper missing-data semantics
 const gkv = (label, value) => `
   <tr>
     <td style="width:46%;font-weight:500;color:var(--muted);font-size:8.5pt;">${gesc(label)}</td>
-    <td>${gnil(value)}</td>
+    <td>${renderDataValue(value, gesc)}</td>
   </tr>`;
 
 // ── MAIN BUILDER ─────────────────────────────────────────────────────────────
-const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
+const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM, isDemo = false) => {
   const {
     orgName, year, profile,
     gri = {},           // all GRI-specific field data
@@ -2065,6 +2242,8 @@ const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   const scope3 = emissions.filter(r=>r.scope===3).reduce((s,r)=>s+gf(r.co2e),0);
   const s2Loc  = gf(scope2Location)||scope2;
   const s2Mkt  = gf(scope2Market)||0;
+
+  const totalRetired = retirements.reduce((s, r) => s + parseInt(r.amount || 0), 0);
 
   // Energy
   const totalGJ     = gf(energyData?.total_gj);
@@ -2922,14 +3101,25 @@ const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
     </table>
 
     <div class="disclosure-head">305-3: Other indirect (Scope 3) GHG emissions</div>
+    <div class="note" style="margin-bottom:8px;">Scope 3 category-level breakdown is not available in this reporting period. Values shown represent aggregate Scope 3 emissions only.</div>
     <table>
       <thead><tr><th>Parameter</th><th>Value</th><th>Unit</th></tr></thead>
       <tbody>
         <tr><td>a. Gross other indirect (Scope 3) GHG emissions</td><td>${scope3 > 0 ? gfmt(scope3) : gnil(gri?.ghg_scope3)}</td><td>Metric tons CO₂e</td></tr>
         <tr><td>b. Gases included in the calculation</td><td colspan="2">${gnil(gri?.ghg_scope3_gases || 'CO₂, CH₄, N₂O')}</td></tr>
         <tr><td>c. Biogenic CO₂ emissions</td><td>${gnil(gri?.ghg_scope3_biogenic || '0')}</td><td>Metric tons CO₂e</td></tr>
-        <tr><td>d. Scope 3 GHG emission categories and activities included in the calculation</td><td colspan="2">${gnil(gri?.ghg_scope3_categories || 'All 15 GHG Protocol categories')}</td></tr>
+        <tr><td>d. Scope 3 GHG emission categories and activities included in the calculation</td><td colspan="2">${gnil(gri?.ghg_scope3_categories || 'Aggregate only (no category breakdown available)')}</td></tr>
         <tr><td>g. Standards, methodologies, assumptions, and/or calculation tools used</td><td colspan="2">${gnil(gri?.ghg_scope3_methodology || 'GHG Protocol Corporate Value Chain Standard')}</td></tr>
+      </tbody>
+    </table>
+
+    <div class="disclosure-head">305-3a: Carbon Credits Retired and Net Emissions</div>
+    <table>
+      <tbody>
+        ${gkv('Gross GHG Emissions (Scope 1 + 2 + 3)', (scope1 + s2Loc + scope3) > 0 ? gfmt(scope1 + s2Loc + scope3) + ' tCO₂e' : null)}
+        ${gkv('Carbon Credits Retired', totalRetired > 0 ? gfmt(totalRetired, 0) + ' tCO₂e' : null)}
+        ${gkv('Net Emissions After Offsets', Math.max(0, scope1 + s2Loc + scope3 - totalRetired) > 0 ? gfmt(Math.max(0, scope1 + s2Loc + scope3 - totalRetired)) + ' tCO₂e' : null)}
+        ${gkv('Note', 'Net emissions shown for illustrative purposes only. Gross emissions remain the official reported figure. Retired credits do not reduce gross emissions in the inventory.')}
       </tbody>
     </table>
 
@@ -3425,6 +3615,18 @@ const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   </div>`;
 
   // ── STITCH ALL PAGES ─────────────────────────────────────────────────────────
+  const demoWatermark = isDemo ? `
+    <div class="demo-watermark" style="
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 120px; color: rgba(255,0,0,0.08); font-weight: bold; white-space: nowrap;
+      pointer-events: none; z-index: 9999; font-family: sans-serif;
+    ">DEMONSTRATION</div>
+    <div class="demo-footer" style="
+      position: fixed; bottom: 10px; left: 0; right: 0; text-align: center;
+      font-size: 8pt; color: var(--muted); font-family: monospace; letter-spacing: .1em;
+    ">⚠ DEMONSTRATION REPORT — SYNTHETIC TEST DATA — NOT VERIFIED CUSTOMER DATA ⚠</div>
+  ` : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3433,6 +3635,7 @@ const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
   <style>${GRI_CSS}</style>
 </head>
 <body>
+  ${demoWatermark}
   ${coverPage}
   ${tocPage}
   ${gri2_org}
@@ -3462,7 +3665,7 @@ const buildGRIHTML = (d, LOGO_BASE64, LOGO_IMG_SM) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // CDP CLIMATE REPORT
 // ─────────────────────────────────────────────────────────────────────────────
-const buildCDPHTML = (d) => {
+const buildCDPHTML = (d, isDemo = false) => {
   const {
     orgName, year, profile,
     scope2Location, scope2Market, gridEmissionFactor = 0.727, pppRate = 27.3,
@@ -3572,7 +3775,7 @@ const buildCDPHTML = (d) => {
           <tr><td>C6.3 — Scope 2 (location-based)</td><td class="green">${fmt(s2Loc)}</td><td>—</td><td>tCO₂e</td><td>CEA V20.0 Dec 2024</td></tr>
           <tr><td>C6.3a — Scope 2 (market-based)</td><td class="green">${fmt(s2Mkt)}</td><td>—</td><td>tCO₂e</td><td>REC / PPA contractual instruments</td></tr>
           <tr><td>C6.5 — Scope 3 total</td><td class="green">${fmt(scope3)}</td><td>—</td><td>tCO₂e</td><td>GHG Protocol / IPCC AR6</td></tr>
-          <tr><td>C6.5a — Scope 3 categories tracked</td><td>${emissions.filter(r=>r.scope===3).length} categories</td><td>—</td><td>—</td><td>Activity-based</td></tr>
+          <tr><td>C6.5a — Scope 3 categories tracked</td><td>Aggregate only (no category breakdown available)</td><td>—</td><td>—</td><td>Activity-based</td></tr>
           <tr><td>C6.7 — Biogenic emissions</td><td>0</td><td>—</td><td>tCO₂e</td><td>Not applicable</td></tr>
           <tr style="font-weight:700;"><td>TOTAL GROSS (LOCATION-BASED)</td><td class="green">${fmt(total)}</td><td>—</td><td>tCO₂e</td><td></td></tr>
         </tbody>
@@ -3631,14 +3834,14 @@ const buildCDPHTML = (d) => {
       </div>
     </div>
     `,
-    { org: orgName, year }
+    { org: orgName, year, isDemo }
   );
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TCFD REPORT
 // ─────────────────────────────────────────────────────────────────────────────
-const buildTCFDHTML = (d) => {
+const buildTCFDHTML = (d, isDemo = false) => {
   const {
     orgName, year, profile,
     scope2Location, scope2Market, gridEmissionFactor = 0.727, pppRate = 27.3,
@@ -3765,7 +3968,7 @@ const buildTCFDHTML = (d) => {
           <tr><td class="orange">Scope 1 — Direct</td><td class="green">${fmt(scope1)}</td><td>—</td><td>tCO₂e</td><td>Activity-based · DEFRA 2024</td></tr>
           <tr><td class="blue">Scope 2 — Location-based</td><td class="green">${fmt(s2Loc)}</td><td>—</td><td>tCO₂e</td><td>CEA V20.0 Dec 2024 · ${gridEmissionFactor} tCO₂/MWh</td></tr>
           <tr><td class="blue">Scope 2 — Market-based</td><td class="green">${fmt(s2Mkt)}</td><td>—</td><td>tCO₂e</td><td>Contractual instruments (REC/PPA)</td></tr>
-          <tr><td class="purple">Scope 3 — Value chain (all 15 categories)</td><td class="green">${fmt(scope3)}</td><td>—</td><td>tCO₂e</td><td>Activity-based · All 15 categories</td></tr>
+          <tr><td class="purple">Scope 3 — Value chain (aggregate only)</td><td class="green">${fmt(scope3)}</td><td>—</td><td>tCO₂e</td><td>Activity-based · Aggregate only (no category breakdown)</td></tr>
           <tr style="font-weight:700;"><td>TOTAL GROSS EMISSIONS</td><td class="green">${fmt(total)}</td><td>—</td><td>tCO₂e</td><td>GHG Protocol Corporate Standard</td></tr>
           <tr><td>Carbon Credits Retired</td><td class="green">${fmt(totalRetired, 0)}</td><td>—</td><td>tCO₂e</td><td>EtherTrack · Blockchain-verified</td></tr>
           <tr><td>Net Emissions After Offset</td><td class="${Math.max(0,total-totalRetired)>0?'orange':'green'}">${fmt(Math.max(0,total-totalRetired))}</td><td>—</td><td>tCO₂e</td><td>Gross minus retirements</td></tr>
@@ -3818,7 +4021,7 @@ const buildTCFDHTML = (d) => {
       </div>
     </div>
     `,
-    { org: orgName, year }
+    { org: orgName, year, isDemo }
   );
 };
 

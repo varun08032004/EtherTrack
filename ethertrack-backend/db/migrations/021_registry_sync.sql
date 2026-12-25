@@ -22,7 +22,7 @@ CREATE TYPE sync_job_state AS ENUM (
 
 -- Registry Projects (canonical from registries)
 CREATE TABLE registry_projects (
-    project_id            UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    project_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     registry              registry_type NOT NULL,
     registry_project_id   VARCHAR(100) NOT NULL,       -- Project ID in registry
     
@@ -48,7 +48,7 @@ CREATE TABLE registry_projects (
 
 -- Registry Credits
 CREATE TABLE registry_credits (
-    credit_id             UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    credit_id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id            UUID NOT NULL REFERENCES registry_projects(project_id) ON DELETE CASCADE,
     
     -- Credit Details
@@ -74,7 +74,7 @@ CREATE TABLE registry_credits (
 
 -- Sync Jobs
 CREATE TABLE sync_jobs (
-    job_id                UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    job_id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     registry              registry_type NOT NULL,
     job_type              VARCHAR(50) NOT NULL,          -- 'full', 'incremental', 'delta'
     
@@ -100,7 +100,7 @@ CREATE TABLE sync_jobs (
 
 -- Sync Conflicts (for manual resolution)
 CREATE TABLE sync_conflicts (
-    conflict_id           UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    conflict_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     job_id                UUID NOT NULL REFERENCES sync_jobs(job_id) ON DELETE CASCADE,
     
     -- Conflict Details
@@ -115,8 +115,7 @@ CREATE TABLE sync_conflicts (
     resolved_at           TIMESTAMP,
     resolution_notes      TEXT,
     
-    created_at            TIMESTAMP DEFAULT NOW(),
-    resolved_at           TIMESTAMP
+    created_at            TIMESTAMP DEFAULT NOW()
 );
 
 -- Indexes

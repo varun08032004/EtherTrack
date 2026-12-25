@@ -7,6 +7,14 @@ import {
   CarbonAsset 
 } from '../../domain/types';
 
+// Re-export types for consumers
+export type { 
+  CustodyType, 
+  CreditTransferOperationType, 
+  CreditTransferOperation,
+  CarbonAsset 
+} from '../../domain/types';
+
 export interface CustodyAdapter {
   readonly custodyType: CustodyType;
   

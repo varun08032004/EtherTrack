@@ -1,12 +1,14 @@
 // services/certificates.js
 // ─────────────────────────────────────────────────────────────────────────────
-// Shared certificate-ID generation + DB record, used by both wallet-based
+// Shared certificate-ID generation + DB record + email, used by both wallet-based
 // and ledger-based (wallet-free) purchase/retirement flows. Keeps cert_id
 // format consistent with the existing retirement flow in
 // routes/retirementApproval.js (CERT-<tokenId>-<random>).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const { safeQuery: query } = require('../db/pool');
+const { generateCertificatePDF } = require('./invoice');
+const { sendCertificateEmail } = require('./email');
 
 const generateCertId = (tokenId) =>
   `CERT-${String(tokenId).padStart(8, '0')}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
@@ -19,6 +21,7 @@ const generateCertId = (tokenId) =>
  */
 const issueOwnershipCertificate = async ({
   userId, tokenId, quantity, tradeId, ledgerEntryId, txHash, blockNumber, custodyModel = 'wallet',
+  sendEmail = true
 }) => {
   const certId = generateCertId(tokenId);
   await query(
@@ -29,6 +32,13 @@ const issueOwnershipCertificate = async ({
     [certId, userId, tradeId || null, ledgerEntryId || null, tokenId,
      quantity, custodyModel, txHash || null, blockNumber || null]
   );
+
+  if (sendEmail) {
+    sendOwnershipCertificateEmail(userId, certId, tokenId, quantity, txHash).catch(e => 
+      console.error('[certificates] Email send failed:', e.message)
+    );
+  }
+
   return certId;
 };
 
@@ -40,6 +50,7 @@ const issueOwnershipCertificate = async ({
  */
 const issueRetirementCertificate = async ({
   userId, tokenId, quantity, ledgerEntryId, txHash, blockNumber, custodyModel = 'pooled',
+  sendEmail = true
 }) => {
   const certId = generateCertId(tokenId);
   await query(
@@ -50,7 +61,100 @@ const issueRetirementCertificate = async ({
     [certId, userId, ledgerEntryId || null, tokenId,
      quantity, custodyModel, txHash || null, blockNumber || null]
   );
+
+  if (sendEmail) {
+    sendRetirementCertificateEmail(userId, certId, tokenId, quantity, txHash).catch(e => 
+      console.error('[certificates] Email send failed:', e.message)
+    );
+  }
+
   return certId;
 };
+
+async function sendOwnershipCertificateEmail(userId, certId, tokenId, quantity, txHash) {
+  try {
+    const { rows: userRows } = await query(`SELECT full_name, email FROM users WHERE id = $1`, [userId]);
+    const user = userRows[0] || {};
+    if (!user.email) return;
+
+    const { rows: batchRows } = await query(`SELECT project_name, standard, registry_serial FROM carbon_batches WHERE token_id = $1 LIMIT 1`, [tokenId]);
+    const batch = batchRows[0] || {};
+
+    const pdfBuffer = await generateCertificatePDF({
+      certId,
+      certType: 'OWNERSHIP',
+      userName: user.full_name || '',
+      userEmail: user.email,
+      projectName: batch.project_name || 'Carbon Credits',
+      standard: batch.standard,
+      registrySerial: batch.registry_serial,
+      vintageYear: batch.vintage_year,
+      quantity,
+      custodyModel: 'pooled',
+      txHash,
+      blockNumber: null,
+      createdAt: new Date().toISOString(),
+    });
+
+    await sendCertificateEmail(user.email, {
+      name: user.full_name || '',
+      certId,
+      certType: 'OWNERSHIP',
+      projectName: batch.project_name || 'Carbon Credits',
+      quantity,
+      verifyUrl: `${process.env.FRONTEND_URL || 'https://app.ethertrack.in'}/verify/${certId}`,
+    }, {
+      attachments: [{
+        filename: `EtherTrack-Certificate-${certId}.pdf`,
+        content: pdfBuffer,
+      }],
+    });
+  } catch (e) {
+    console.error('[certificates] Ownership cert email failed:', e.message);
+  }
+}
+
+async function sendRetirementCertificateEmail(userId, certId, tokenId, quantity, txHash) {
+  try {
+    const { rows: userRows } = await query(`SELECT full_name, email FROM users WHERE id = $1`, [userId]);
+    const user = userRows[0] || {};
+    if (!user.email) return;
+
+    const { rows: batchRows } = await query(`SELECT project_name, standard, registry_serial FROM carbon_batches WHERE token_id = $1 LIMIT 1`, [tokenId]);
+    const batch = batchRows[0] || {};
+
+    const pdfBuffer = await generateCertificatePDF({
+      certId,
+      certType: 'RETIREMENT',
+      userName: user.full_name || '',
+      userEmail: user.email,
+      projectName: batch.project_name || 'Carbon Credits',
+      standard: batch.standard,
+      registrySerial: batch.registry_serial,
+      vintageYear: batch.vintage_year,
+      quantity,
+      custodyModel: 'pooled',
+      txHash,
+      blockNumber: null,
+      createdAt: new Date().toISOString(),
+    });
+
+    await sendCertificateEmail(user.email, {
+      name: user.full_name || '',
+      certId,
+      certType: 'RETIREMENT',
+      projectName: batch.project_name || 'Carbon Credits',
+      quantity,
+      verifyUrl: `${process.env.FRONTEND_URL || 'https://app.ethertrack.in'}/verify/${certId}`,
+    }, {
+      attachments: [{
+        filename: `EtherTrack-Retirement-Certificate-${certId}.pdf`,
+        content: pdfBuffer,
+      }],
+    });
+  } catch (e) {
+    console.error('[certificates] Retirement cert email failed:', e.message);
+  }
+}
 
 module.exports = { generateCertId, issueOwnershipCertificate, issueRetirementCertificate };

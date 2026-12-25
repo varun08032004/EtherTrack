@@ -10,12 +10,18 @@
 
 const router      = require('express').Router();
 const { safeQuery: query } = require('../db/pool');
+
+router.use((req, res, next) => {
+  console.log('[PORTFOLIO ROUTER] Request:', req.method, req.path);
+  next();
+});
 const { authenticate, requireKYC } = require('../middleware/auth');
 const { sendCreditSubmittedEmail, sendListingConfirmedEmail, sendDelistingConfirmedEmail } = require('../services/email');
 const { assetActionLimiter } = require('../middleware/rateLimit');
 const { encodeCursor, decodeCursor, buildPaginatedResponse } = require('../lib/pagination');
 const { getMarketListings, getMarketStats } = require('../services/cacheStrategy');
 const Joi = require('joi');
+const crypto = require('crypto');
 
 const auditLog = async (userId, action, targetUserId, details) => {
   try {
@@ -86,7 +92,7 @@ const submitCreditSchema = Joi.object({
   projectType     : Joi.string().valid(...Object.keys(PROJECT_TYPE_MAP)).required(),
   developer       : Joi.string().trim().max(255).required(),
   quantity        : Joi.number().integer().min(1).max(10_000_000).required(),
-  vintageYear     : Joi.number().integer().min(1990).max(new Date().getFullYear()).required(),
+  vintageYear     : Joi.number().integer().min(1990).required(),
   expiryDate      : Joi.string().isoDate().allow(null, '').optional(),
   registrySerial  : Joi.string().trim().max(200).required(),
   docIpfsHash     : Joi.string().trim().max(200).required(),
@@ -117,20 +123,19 @@ const checkPlanLimit = async (userId) => {
   const { rows } = await query(
     `SELECT COUNT(*) AS cnt
      FROM carbon_batches cb
-     JOIN users u ON u.id = cb.user_id
-     WHERE cb.user_id = $1
+     WHERE cb.developer_id = $1
        AND cb.admin_status != 'rejected'`,
     [userId]
   );
   const { rows: userRows } = await query(
-    `SELECT o.subscription_plan
+    `SELECT u.subscription_plan, o.subscription_plan as org_plan
      FROM users u
      LEFT JOIN org_members om ON om.user_id = u.id
      LEFT JOIN organisations o ON o.id = om.org_id
      WHERE u.id = $1 LIMIT 1`,
     [userId]
   );
-  const plan  = userRows[0]?.subscription_plan || 'starter';
+  const plan  = userRows[0]?.subscription_plan || userRows[0]?.org_plan || 'starter';
   const limit = PLAN_LIMITS[plan] ?? 5;
   return { count: parseInt(rows[0].cnt, 10), limit, plan };
 };
@@ -144,6 +149,7 @@ router.post(
   requireKYC,
   assetActionLimiter,
   async (req, res) => {
+    console.error('[submit-credit] ENTERED handler, user:', req.user?.id, 'kyc_status:', req.user?.kyc_status);
     const { error: validationError, value: body } = submitCreditSchema.validate(req.body);
     if (validationError) {
       console.error('[submit-credit validation]', JSON.stringify(validationError.details));
@@ -162,6 +168,22 @@ router.post(
       coBenefitsVerified, orgId,
     } = body;
 
+    // Validate expiry date and vintage year before plan limit check
+    if (expiryDate) {
+      const expiry = new Date(expiryDate);
+      if (isNaN(expiry.getTime()) || expiry <= new Date()) {
+        return res.status(400).json({ error: 'Expiry date must be a valid future date.' });
+      }
+    }
+
+    if (vintageYear > new Date().getFullYear()) {
+      return res.status(400).json({ error: 'Vintage year cannot be in the future.' });
+    }
+
+    if (standard === 'GS' && sdgTags.length === 0) {
+      return res.status(400).json({ error: 'Gold Standard credits require at least one SDG tag.' });
+    }
+
     try {
       const { count, limit, plan } = await checkPlanLimit(req.user.id);
       if (count >= limit) {
@@ -171,7 +193,7 @@ router.post(
       }
 
       const { rows: dup } = await query(
-        `SELECT id, user_id FROM carbon_batches WHERE registry_serial = $1`,
+        `SELECT id, developer_id FROM carbon_batches WHERE registry_serial = $1`,
         [registrySerial]
       );
       if (dup.length) {
@@ -183,21 +205,6 @@ router.post(
       const mappedProjectType = PROJECT_TYPE_MAP[projectType];
       if (!mappedProjectType) {
         return res.status(400).json({ error: `Invalid project type: "${projectType}"` });
-      }
-
-      if (standard === 'GS' && sdgTags.length === 0) {
-        return res.status(400).json({ error: 'Gold Standard credits require at least one SDG tag.' });
-      }
-
-      if (expiryDate) {
-        const expiry = new Date(expiryDate);
-        if (isNaN(expiry.getTime()) || expiry <= new Date()) {
-          return res.status(400).json({ error: 'Expiry date must be a valid future date.' });
-        }
-      }
-
-      if (vintageYear > new Date().getFullYear()) {
-        return res.status(400).json({ error: 'Vintage year cannot be in the future.' });
       }
 
       const client = await (require('../db/pool').pool || require('../db/pool')).connect();
@@ -226,45 +233,44 @@ router.post(
           dbProjectId = newProject[0].id;
         }
 
-        const { rows } = await client.query(
-          `INSERT INTO carbon_batches
-             (user_id, project_id, project_name, project_location, country,
-              standard, project_type, developer,
-              quantity, total_credits, available_credits,
-              vintage_year, expiry_date, registry_serial, doc_ipfs_hash,
-              status, admin_status,
-              credit_type, cbam_eligible, acva_name, acva_date, acva_status,
-              icm_registry_id, banking_status, corresponding_adjustment, sdg_tags,
-              icvcm_ccp_eligible, icvcm_ccp_label, icvcm_ccp_date,
-              registry_link, methodology_id, additionality_type,
-              permanence_rating, co_benefits_verified, submitted_from_org_id)
-           VALUES
-             ($1,$2,$3,$4,$5,
-              $6,$7,$8,
-              $9,$10,$11,
-              $12,$13,$14,$15,
-              'pending','pending',
-              $16,$17,$18,$19,$20,
-              $21,$22,$23,$24,
-              $25,$26,$27,
-              $28,$29,$30,
-              $31,$32,$33)
-           RETURNING id`,
-          [
-            req.user.id, dbProjectId, projectName, projectLocation, country,
-            standard, mappedProjectType, developer,
-            quantity, quantity, quantity,
-            vintageYear, expiryDate || null, registrySerial, docIpfsHash,
-            creditType, cbamEligible,
-            acvaName || null, acvaDate || null, acvaStatus,
-            icmRegistryId || null, bankingStatus, correspondingAdjustment,
-            JSON.stringify(sdgTags),
-            icvcmCcpEligible, icvcmCcpLabel || null, icvcmCcpDate || null,
-            registryLink || null, methodologyId || null,
-            additionalityType, permanenceRating, coBenefitsVerified,
-            orgId || null,
-          ]
-        );
+        const columns = [
+          'developer_id', 'project_id', 'project_name', 'project_location', 'country',
+          'standard', 'project_type', 'developer',
+          'batch_number', 'serial_number_from', 'serial_number_to',
+          'quantity', 'total_credits', 'available_credits',
+          'vintage_year', 'expiry_date', 'registry_serial', 'doc_ipfs_hash',
+          'status', 'admin_status',
+          'credit_type', 'cbam_eligible', 'acva_name', 'acva_date', 'acva_status',
+          'icm_registry_id', 'banking_status', 'corresponding_adjustment', 'sdg_tags',
+          'icvcm_ccp_eligible', 'icvcm_ccp_label', 'icvcm_ccp_date',
+          'registry_link', 'methodology_id', 'additionality_type',
+          'permanence_rating', 'co_benefits_verified',
+          'custody_model'
+        ];
+        const placeholders = columns.map((_, i) => `$${i + 1}`).join(',');
+        const insertSql = `INSERT INTO carbon_batches (${columns.join(', ')}) VALUES (${placeholders}) RETURNING id`;
+        const values = [
+          req.user.id, dbProjectId, projectName, projectLocation, country,
+          standard, mappedProjectType, developer,
+          `BATCH-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+          registrySerial, registrySerial,
+          quantity, quantity, quantity,
+          vintageYear, expiryDate || null, registrySerial, docIpfsHash,
+          'pending', 'pending',
+          creditType, cbamEligible,
+          acvaName || null, acvaDate || null, acvaStatus,
+          icmRegistryId || null, bankingStatus, correspondingAdjustment,
+          JSON.stringify(sdgTags),
+          icvcmCcpEligible, icvcmCcpLabel || null, icvcmCcpDate || null,
+          registryLink || null, methodologyId || null,
+          additionalityType, permanenceRating, coBenefitsVerified,
+          'pooled'
+        ];
+        console.error('[submit-credit] Columns:', columns.length);
+        console.error('[submit-credit] Values:', values.length);
+        console.error('[submit-credit] SQL:', insertSql);
+        console.error('[submit-credit] Values:', values);
+        const { rows } = await client.query(insertSql, values);
 
         await client.query('COMMIT');
 
@@ -282,8 +288,8 @@ router.post(
         client.release();
       }
     } catch (e) {
-      console.error('[submit-credit]', e.message);
-      res.status(500).json({ error: 'Submission failed. Please try again.' });
+      console.error('[submit-credit]', e.message, e.stack, e.code, e.detail, e.constraint, e.column);
+      res.status(500).json({ error: 'Submission failed. Please try again.', detail: e.message });
     }
   }
 );
@@ -328,13 +334,13 @@ router.post('/confirm-listing', authenticate, assetActionLimiter, async (req, re
   try {
     // Ownership check — only the batch owner can confirm listing
     const { rows } = await query(
-      `SELECT id, user_id, admin_status, token_id, available_credits, project_name FROM carbon_batches WHERE id = $1`,
+      `SELECT id, developer_id, admin_status, token_id, available_credits, project_name FROM carbon_batches WHERE id = $1`,
       [batchId]
     );
     if (!rows.length) {
       return res.status(404).json({ error: 'Batch not found' });
     }
-    if (rows[0].user_id !== req.user.id) {
+    if (rows[0].developer_id !== req.user.id) {
       return res.status(403).json({ error: 'Forbidden — you do not own this batch' });
     }
     if (rows[0].admin_status !== 'approved') {
@@ -353,7 +359,7 @@ router.post('/confirm-listing', authenticate, assetActionLimiter, async (req, re
            price_per_credit_inr = COALESCE($2, price_per_credit_inr),
            listed_quantity      = $3,
            updated_at           = NOW()
-       WHERE id = $4 AND user_id = $5`,
+       WHERE id = $4 AND developer_id = $5`,
       [listingId, pricePerCreditInr || null, listedQty, batchId, req.user.id]
     );
 
@@ -363,6 +369,10 @@ router.post('/confirm-listing', authenticate, assetActionLimiter, async (req, re
       name: req.user.full_name, projectName: rows[0].project_name, quantity: listedQty,
       pricePerCreditInr: pricePerCreditInr || null, marketUrl: `${process.env.FRONTEND_URL}/market`,
     }).catch(e => console.warn('[confirm-listing] email failed:', e.message));
+
+    // Invalidate market cache
+    const { invalidateEntity } = require('../services/cacheStrategy');
+    await invalidateEntity('market', 'listings');
 
     res.json({ success: true, listingIdOnchain: listingId, listedQuantity: listedQty });
   } catch (e) {
@@ -393,13 +403,13 @@ router.post('/confirm-delisting', authenticate, assetActionLimiter, async (req, 
 
   try {
     const { rows } = await query(
-      `SELECT id, user_id, project_name, listed_quantity FROM carbon_batches WHERE id = $1`,
+      `SELECT id, developer_id, project_name, listed_quantity FROM carbon_batches WHERE id = $1`,
       [batchId]
     );
     if (!rows.length) {
       return res.status(404).json({ error: 'Batch not found' });
     }
-    if (rows[0].user_id !== req.user.id) {
+    if (rows[0].developer_id !== req.user.id) {
       return res.status(403).json({ error: 'Forbidden — you do not own this batch' });
     }
 
@@ -408,7 +418,7 @@ router.post('/confirm-delisting', authenticate, assetActionLimiter, async (req, 
        SET listing_id_onchain = NULL,
            listed_quantity    = 0,
            updated_at         = NOW()
-       WHERE id = $1 AND user_id = $2`,
+       WHERE id = $1 AND developer_id = $2`,
       [batchId, req.user.id]
     );
 
@@ -418,6 +428,10 @@ router.post('/confirm-delisting', authenticate, assetActionLimiter, async (req, 
       name: req.user.full_name, projectName: rows[0].project_name, quantity: rows[0].listed_quantity,
       portfolioUrl: `${process.env.FRONTEND_URL}/portfolio`,
     }).catch(e => console.warn('[confirm-delisting] email failed:', e.message));
+
+    // Invalidate market cache
+    const { invalidateEntity } = require('../services/cacheStrategy');
+    await invalidateEntity('market', 'listings');
 
     res.json({ success: true });
   } catch (e) {
@@ -502,7 +516,7 @@ router.post('/list-credit-ledger', authenticate, requireKYC, assetActionLimiter,
     if (e.code === '23505' && e.constraint === 'idx_ledger_listings_unique_active') {
       return res.status(409).json({ error: 'An active listing already exists for this credit. Please delist first.' });
     }
-    req.log.error('[list-credit-ledger]', e.message);
+    console.error('[list-credit-ledger]', e.message);
     return res.status(500).json({ error: 'Listing failed. Please try again.' });
   }
 });
@@ -536,7 +550,7 @@ router.post('/delist-credit-ledger', authenticate, assetActionLimiter, async (re
 
     return res.json({ success: true, message: 'Listing cancelled successfully', txHash: null });
   } catch (e) {
-    req.log.error('[delist-credit-ledger]', e.message);
+    console.error('[delist-credit-ledger]', e.message);
     return res.status(500).json({ error: 'Delisting failed. Please try again.' });
   }
 });
@@ -600,7 +614,7 @@ router.post('/retire-credit-ledger', authenticate, requireKYC, assetActionLimite
         custodyModel: 'pooled',
       });
     } catch (certErr) {
-      req.log.error('[retire-credit-ledger] certificate issuance failed (retirement unaffected):', certErr.message);
+      console.error('[retire-credit-ledger] certificate issuance failed (retirement unaffected):', certErr.message);
     }
 
     return res.json({
@@ -610,7 +624,99 @@ router.post('/retire-credit-ledger', authenticate, requireKYC, assetActionLimite
       certId,
     });
   } catch (e) {
-    req.log.error('[retire-credit-ledger]', e.message);
+    console.error('[retire-credit-ledger]', e.message);
+    return res.status(500).json({ error: 'Retirement failed. Please try again.' });
+  }
+});
+
+// ════════════════════════════════════════════════════════════════════
+// POST /api/portfolio/retire-credit
+// Operator-executed on-chain retirement for wallet-based users.
+// The backend calls retireCreditFor on the token contract using the
+// operator wallet (same as minter). Requires user to have enough
+// balance on-chain for the tokenId.
+// ═══════════════════════════════════════════════════════════════════
+router.post('/retire-credit', authenticate, requireKYC, assetActionLimiter, async (req, res) => {
+  const { tokenId, amount, scope, beneficiaryName, beneficiaryEntity, beneficiaryGstin, reportingStandard, purpose } = req.body;
+
+  if (tokenId == null || !amount || amount <= 0) {
+    return res.status(400).json({ error: 'tokenId and a positive amount are required' });
+  }
+
+  try {
+    // Resolve the actual on-chain token holder (custody wallet or user wallet)
+    const { getTokenHolderAddress } = require('../services/minter');
+    const holderWallet = await getTokenHolderAddress(req.user.id, tokenId);
+    if (!holderWallet) {
+      return res.status(400).json({ error: 'No custody wallet found for this credit.' });
+    }
+
+    // Check on-chain balance
+    const { tokenContract } = require('../services/minter').getContracts();
+    const balance = await tokenContract.balanceOf(holderWallet, tokenId);
+    if (Number(balance) < amount) {
+      return res.status(400).json({
+        error: `Insufficient on-chain balance. Holder ${holderWallet} has ${balance} credits.`,
+      });
+    }
+
+    // Execute retirement on-chain
+    const { retireCreditForOnChain } = require('../services/minter');
+    const result = await retireCreditForOnChain(holderWallet, tokenId, amount);
+
+    const auditLog = async (userId, action, targetUserId, details) => {
+      try {
+        await query(
+          `INSERT INTO admin_audit_log (admin_id, action, target_user_id, details)
+           VALUES ($1,$2,$3,$4)`,
+          [userId, action, targetUserId || null, details || null]
+        );
+      } catch (e) { console.warn('[auditLog] failed:', e.message); }
+    };
+
+    await auditLog(req.user.id, 'CREDIT_RETIRED_ONCHAIN', req.user.id,
+      `tokenId=${tokenId} amount=${amount} holder=${holderWallet} TX: ${result.txHash}`);
+
+    // Update batch retired credits
+    await query(
+      `UPDATE carbon_batches
+       SET retired_credits = COALESCE(retired_credits, 0) + $1,
+           available_credits = GREATEST(0, available_credits - $1),
+           updated_at = NOW()
+       WHERE token_id = $2 AND developer_id = $3`,
+      [amount, tokenId, req.user.id]
+    );
+
+    // [CERT-RETIREMENT] Issue Certificate of Retirement
+    let certId = null;
+    try {
+      const { issueRetirementCertificate } = require('../services/certificates');
+      certId = await issueRetirementCertificate({
+        userId: req.user.id,
+        tokenId,
+        quantity: amount,
+        txHash: result.txHash,
+        blockNumber: result.blockNumber,
+        custodyModel: 'wallet',
+        scope,
+        beneficiaryName,
+        beneficiaryEntity,
+        beneficiaryGstin,
+        reportingStandard,
+        purpose,
+      });
+    } catch (certErr) {
+      console.error('[retire-credit] certificate issuance failed (retirement unaffected):', certErr.message);
+    }
+
+    return res.json({
+      message: 'Credit retired successfully',
+      txHash: result.txHash,
+      blockNumber: result.blockNumber,
+      certId,
+    });
+  } catch (e) {
+    console.error('[retire-credit]', e.message);
     return res.status(500).json({ error: 'Retirement failed. Please try again.' });
   }
 });
@@ -624,7 +730,7 @@ router.get('/my-submissions', authenticate, async (req, res) => {
       `SELECT cb.id, cb.project_name, cb.project_location, cb.country,
               cb.standard, cb.project_type, cb.developer, cb.quantity,
               cb.vintage_year, cb.expiry_date, cb.registry_serial,
-              cb.doc_ipfs_hash, cb.admin_status, cb.admin_notes,
+              cb.doc_ipfs_hash, cb.admin_status,
               cb.status, cb.created_at,
               cb.credit_type, cb.cbam_eligible,
               cb.acva_name, cb.acva_date, cb.acva_status,
@@ -636,7 +742,7 @@ router.get('/my-submissions', authenticate, async (req, res) => {
               p.project_code AS project_id
        FROM carbon_batches cb
        LEFT JOIN projects p ON p.id = cb.project_id
-       WHERE cb.user_id = $1
+       WHERE cb.developer_id = $1
          AND cb.admin_status IN ('pending', 'rejected')
        ORDER BY cb.created_at DESC
        LIMIT 200`,
@@ -689,27 +795,15 @@ router.get('/my-credits', authenticate, async (req, res) => {
         }
         params.push(200); // LIMIT 200
         
-// For custodial (pooled) credits, listed_quantity is in ledger_listings, not carbon_batches
+        // Optimized: Use LEFT JOIN with aggregated subquery instead of correlated subqueries
+        // This avoids N+1 query problem for listed_quantity and ledger_listing_id
         const query = `
           SELECT 
             cb.id, cb.project_name, cb.project_location, cb.country,
             cb.standard, cb.project_type, cb.developer,
             cb.quantity, cb.total_credits, cb.available_credits, cb.retired_credits,
-            COALESCE(
-              (SELECT SUM(ll.amount_remaining) 
-               FROM ledger_listings ll 
-               WHERE ll.seller_id = cb.user_id 
-                 AND ll.token_id = cb.token_id 
-                 AND ll.active = TRUE), 0
-            ) AS listed_quantity,
-            COALESCE(
-              (SELECT ll.id 
-               FROM ledger_listings ll 
-               WHERE ll.seller_id = cb.user_id 
-                 AND ll.token_id = cb.token_id 
-                 AND ll.active = TRUE 
-               LIMIT 1), NULL
-            ) AS ledger_listing_id,
+            COALESCE(ll_agg.listed_quantity, 0) AS listed_quantity,
+            ll_agg.ledger_listing_id,
             cb.vintage_year, cb.expiry_date, cb.registry_serial,
             cb.doc_ipfs_hash, cb.admin_status, cb.admin_notes,
             cb.status, cb.token_id, cb.tx_hash_mint,
@@ -726,9 +820,22 @@ router.get('/my-credits', authenticate, async (req, res) => {
             cb.custody_model
           FROM carbon_batches cb
           LEFT JOIN projects p ON p.id = cb.project_id
-          WHERE cb.user_id = $1
+          LEFT JOIN LATERAL (
+            SELECT 
+              SUM(ll.amount_remaining) AS listed_quantity,
+              (SELECT ll2.id FROM ledger_listings ll2 
+WHERE ll2.seller_id = cb.developer_id 
+                AND ll2.token_id = cb.token_id 
+                AND ll2.active = TRUE 
+                ORDER BY ll2.created_at DESC LIMIT 1) AS ledger_listing_id
+            FROM ledger_listings ll
+            WHERE ll.seller_id = cb.developer_id
+              AND ll.token_id = cb.token_id
+              AND ll.active = TRUE
+          ) ll_agg ON TRUE
+          WHERE cb.developer_id = $1
             AND cb.admin_status = 'approved'
-            ${cursor ? 'AND (cb.updated_at, cb.id) < ($2, $3)' : ''}
+            ${cursor ? 'AND (cb.updated_at < $2 OR (cb.updated_at = $2 AND cb.id::text < $3::text))' : ''}
           ORDER BY cb.updated_at DESC, cb.id DESC
           LIMIT $${cursor ? 3 : 2}
         `;
@@ -863,20 +970,26 @@ router.get('/my-bought-credits', authenticate, async (req, res) => {
 router.get('/my-ledger-credits', authenticate, async (req, res) => {
   try {
     const { rows } = await query(
-      `SELECT clb.token_id, clb.balance, clb.total_retired,
-              cb.project_name, cb.standard, cb.project_type, cb.developer,
-              cb.vintage_year, cb.country, cb.project_location, cb.registry_serial,
-              cb.credit_type, cb.cbam_eligible, cb.expiry_date,
-              (SELECT c.cert_id FROM certificates c
-                WHERE c.user_id = clb.user_id AND c.token_id = clb.token_id
-                  AND c.cert_type = 'OWNERSHIP'
-                ORDER BY c.created_at DESC LIMIT 1) AS cert_id,
-              ll.id AS ledger_listing_id, ll.amount_remaining AS listed_amount
-         FROM credit_ledger_balances clb
-         LEFT JOIN carbon_batches cb ON cb.token_id = clb.token_id
-         LEFT JOIN ledger_listings ll ON ll.seller_id = clb.user_id
-               AND ll.token_id = clb.token_id AND ll.active = TRUE
-         WHERE clb.user_id = $1 AND clb.balance > 0`,
+`SELECT clb.token_id, clb.balance, clb.total_retired,
+               cb.project_name, cb.standard, cb.project_type, cb.developer,
+               cb.vintage_year, cb.country, cb.project_location, cb.registry_serial,
+               cb.credit_type, cb.cbam_eligible, cb.expiry_date,
+               c.cert_id,
+               ll.id AS ledger_listing_id, ll.amount_remaining AS listed_amount
+          FROM credit_ledger_balances clb
+          LEFT JOIN carbon_batches cb ON cb.token_id = clb.token_id
+          LEFT JOIN ledger_listings ll ON ll.seller_id = clb.user_id
+                AND ll.token_id = clb.token_id AND ll.active = TRUE
+          LEFT JOIN LATERAL (
+            SELECT cert_id
+            FROM certificates c
+            WHERE c.user_id = clb.user_id
+              AND c.token_id = clb.token_id
+              AND c.cert_type = 'OWNERSHIP'
+            ORDER BY c.created_at DESC
+            LIMIT 1
+          ) c ON TRUE
+          WHERE clb.user_id = $1 AND clb.balance > 0`,
       [req.user.id]
     );
 
@@ -909,8 +1022,136 @@ router.get('/my-ledger-credits', authenticate, async (req, res) => {
 
     return res.json({ credits });
   } catch (e) {
-    req.log.error('[my-ledger-credits]', e.message);
+    console.error('[my-ledger-credits]', e.message);
     return res.status(500).json({ error: 'Failed to load ledger credits.' });
+  }
+});
+
+// ════════════════════════════════════════════════════════════════════════
+// GET /api/portfolio/unified
+// Returns unified credits across BOTH custody types (wallet + ledger),
+// deduplicated by tokenId. This is the single source of truth for the UI.
+// ════════════════════════════════════════════════════════════════════════
+router.get('/unified', authenticate, async (req, res) => {
+  try {
+    // 1. Fetch wallet-based credits (carbon_batches where user is developer)
+    const { rows: walletCredits } = await query(
+      `SELECT 
+         cb.id, cb.token_id, cb.project_name, cb.standard, cb.project_type, cb.developer,
+         cb.quantity, cb.total_credits, cb.available_credits, cb.retired_credits,
+         cb.listed_quantity, cb.vintage_year, cb.expiry_date, cb.registry_serial,
+         cb.credit_type, cb.cbam_eligible, cb.custody_model,
+         cb.listing_id_onchain,
+         ll.id AS ledger_listing_id, ll.amount_remaining AS ledger_listed_amount,
+         (SELECT c.cert_id FROM certificates c 
+          WHERE c.user_id = cb.developer_id AND c.token_id = cb.token_id 
+          AND c.cert_type = 'OWNERSHIP' ORDER BY c.created_at DESC LIMIT 1) AS cert_id
+       FROM carbon_batches cb
+       LEFT JOIN ledger_listings ll ON ll.seller_id = cb.developer_id 
+         AND ll.token_id = cb.token_id AND ll.active = TRUE
+       WHERE cb.developer_id = $1 AND cb.admin_status = 'approved'`,
+      [req.user.id]
+    );
+
+    // 2. Fetch ledger-based credits (credit_ledger_balances)
+    const { rows: ledgerCredits } = await query(
+      `SELECT 
+         clb.token_id, clb.balance, clb.total_retired,
+         cb.project_name, cb.standard, cb.project_type, cb.developer,
+         cb.vintage_year, cb.country, cb.project_location, cb.registry_serial,
+         cb.credit_type, cb.cbam_eligible, cb.expiry_date,
+         (SELECT c.cert_id FROM certificates c 
+          WHERE c.user_id = clb.user_id AND c.token_id = clb.token_id 
+          AND c.cert_type = 'OWNERSHIP' ORDER BY c.created_at DESC LIMIT 1) AS cert_id,
+         ll.id AS ledger_listing_id, ll.amount_remaining AS listed_amount
+       FROM credit_ledger_balances clb
+       LEFT JOIN carbon_batches cb ON cb.token_id = clb.token_id AND cb.developer_id = clb.user_id
+       LEFT JOIN ledger_listings ll ON ll.seller_id = clb.user_id 
+         AND ll.token_id = clb.token_id AND ll.active = TRUE
+       WHERE clb.user_id = $1 AND clb.balance > 0`,
+      [req.user.id]
+    );
+
+    // 3. Merge and deduplicate by tokenId (wallet custody takes precedence)
+    const unifiedMap = new Map();
+
+    // Add wallet credits first
+    for (const r of walletCredits) {
+      const listed = Number(r.listed_quantity ?? 0);
+      const total = Number(r.available_credits ?? r.quantity ?? 0);
+      const held = Math.max(0, total - listed);
+      
+      let status = 'HELD';
+      if (r.status === 'exhausted' || r.status === 'expired') status = 'RETIRED';
+      else if (listed > 0 && held > 0) status = 'PARTIAL';
+      else if (listed > 0 && held === 0) status = 'LISTED';
+
+      unifiedMap.set(r.token_id, {
+        id: `wallet-${r.token_id}`,
+        tokenId: r.token_id,
+        projectName: r.project_name || '—',
+        standard: r.standard || 'VCS',
+        projectType: r.project_type || '—',
+        developer: r.developer || '—',
+        vintageYear: r.vintage_year,
+        country: r.country || '—',
+        location: r.project_location || '—',
+        serialNumber: r.registry_serial || '—',
+        creditType: r.credit_type || 'voluntary',
+        cbamEligible: r.cbam_eligible || false,
+        expiryDate: r.expiry_date,
+        heldCredits: held,
+        credits: held,
+        listedCredits: listed,
+        listingIdOnchain: r.listing_id_onchain ?? null,
+        ledgerListingId: r.ledger_listing_id ?? null,
+        totalRetired: Number(r.retired_credits ?? 0),
+        certId: r.cert_id || null,
+        custodyModel: r.custody_model || 'wallet',
+        status,
+        isOnChain: true,
+        isWallet: true,
+        admin_status: 'approved',
+      });
+    }
+
+    // Add ledger credits only if tokenId not already present
+    for (const r of ledgerCredits) {
+      if (unifiedMap.has(r.token_id)) continue; // Skip if already have wallet version
+      
+      unifiedMap.set(r.token_id, {
+        id: `ledger-${r.token_id}`,
+        tokenId: r.token_id,
+        projectName: r.project_name || '—',
+        standard: r.standard || 'VCS',
+        projectType: r.project_type || '—',
+        developer: r.developer || '—',
+        vintageYear: r.vintage_year,
+        country: r.country || '—',
+        location: r.project_location || '—',
+        serialNumber: r.registry_serial || '—',
+        creditType: r.credit_type || 'voluntary',
+        cbamEligible: r.cbam_eligible || false,
+        expiryDate: r.expiry_date,
+        heldCredits: Number(r.balance),
+        credits: Number(r.balance),
+        listedCredits: Number(r.listed_amount || 0),
+        ledgerListingId: r.ledger_listing_id || null,
+        totalRetired: Number(r.total_retired),
+        certId: r.cert_id || null,
+        custodyModel: 'pooled',
+        status: 'HELD',
+        isOnChain: true,
+        isLedger: true,
+        admin_status: 'approved',
+      });
+    }
+
+    const credits = Array.from(unifiedMap.values());
+    return res.json({ credits });
+  } catch (e) {
+    console.error('[portfolio/unified]', e.message);
+    return res.status(500).json({ error: 'Failed to load unified portfolio.' });
   }
 });
 
@@ -925,7 +1166,7 @@ router.get('/batch-by-token/:tokenId', authenticate, async (req, res) => {
     }
 
     const { rows } = await query(
-      `SELECT id, project_name, standard, available_credits, user_id
+      `SELECT id, project_name, standard, available_credits, developer_id
        FROM carbon_batches
        WHERE token_id = $1
        LIMIT 1`,
@@ -940,7 +1181,7 @@ router.get('/batch-by-token/:tokenId', authenticate, async (req, res) => {
       projectName      : row.project_name,
       standard         : row.standard,
       availableCredits : row.available_credits,
-      isOwner          : row.user_id === req.user.id,
+      isOwner          : row.developer_id === req.user.id,
     });
   } catch (e) {
     console.error('[batch-by-token]', e.message);
@@ -952,19 +1193,19 @@ router.get('/batch-by-token/:tokenId', authenticate, async (req, res) => {
 // DELETE /api/portfolio/submissions/:id
 // ─────────────────────────────────────────────────────────────────
 router.delete('/submissions/:id', authenticate, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (isNaN(id) || id < 1) {
+  const id = req.params.id;
+  if (!id || id.length < 10) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
 
   try {
     const { rows } = await query(
-      `SELECT id, user_id, admin_status FROM carbon_batches WHERE id = $1`,
+      `SELECT id, developer_id, admin_status FROM carbon_batches WHERE id = $1`,
       [id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Submission not found.' });
 
-    if (rows[0].user_id !== req.user.id) {
+    if (rows[0].developer_id !== req.user.id) {
       return res.status(403).json({ error: 'Forbidden.' });
     }
 
@@ -972,11 +1213,17 @@ router.delete('/submissions/:id', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Cannot delete an approved credit.' });
     }
 
+    // Delete related records first (for rejected/pending credits)
+    await query(`DELETE FROM ledger_listings WHERE batch_id = $1`, [id]);
+    await query(`DELETE FROM credit_transfers WHERE batch_id = $1`, [id]);
+    await query(`DELETE FROM carbon_asset_lifecycle WHERE batch_id = $1`, [id]);
+    await query(`DELETE FROM carbon_state_transition_log WHERE batch_id = $1`, [id]);
+    
     await query(`DELETE FROM carbon_batches WHERE id = $1`, [id]);
     res.json({ message: 'Submission deleted.' });
   } catch (e) {
     console.error('[delete-submission]', e.message);
-    res.status(500).json({ error: 'Delete failed.' });
+    res.status(500).json({ error: 'Delete failed: ' + e.message });
   }
 });
 
@@ -1004,33 +1251,37 @@ router.get('/check-duplicate-retirement', authenticate, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────
 router.get('/kyc-status', authenticate, async (req, res) => {
   try {
-    const { rows } = await query(
-      `SELECT kyc_verified, kyc_verified_at, kyc_expires_at,
-              kyc_renewal_notified, kyc_status
-       FROM users WHERE id = $1`,
-      [req.user.id]
+    const cacheStrategy = require('../services/cacheStrategy');
+    const status = await cacheStrategy.getOrSet(
+      cacheStrategy.KEYS.kycStatus(req.user.id),
+      async () => {
+        const { rows } = await query(
+          `SELECT kyc_status, kyc_verified_at, kyc_verified_by, kyc_tier
+           FROM users WHERE id = $1`,
+          [req.user.id]
+        );
+        if (!rows.length) return null;
+
+        const u          = rows[0];
+        const now        = new Date();
+        const verifiedAt = u.kyc_verified_at ? new Date(u.kyc_verified_at) : null;
+
+        return {
+          kycVerified    : u.kyc_status === 'verified',
+          kycStatus      : u.kyc_status,
+          kycVerifiedAt  : u.kyc_verified_at,
+          kycExpiresAt   : null,
+          daysUntilExpiry: null,
+          isExpired      : false,
+          isExpiringSoon : false,
+          needsRenewal   : false,
+        };
+      },
+      60 // TTL 60 seconds
     );
-    if (!rows.length) return res.status(404).json({ error: 'User not found.' });
 
-    const u          = rows[0];
-    const now        = new Date();
-    const expiresAt  = u.kyc_expires_at ? new Date(u.kyc_expires_at) : null;
-    const daysLeft   = expiresAt
-      ? Math.floor((expiresAt - now) / (1000 * 60 * 60 * 24))
-      : null;
-    const isExpired      = expiresAt ? expiresAt < now : false;
-    const isExpiringSoon = daysLeft !== null && daysLeft <= 90 && daysLeft > 0;
-
-    res.json({
-      kycVerified    : u.kyc_verified,
-      kycStatus      : u.kyc_status,
-      kycVerifiedAt  : u.kyc_verified_at,
-      kycExpiresAt   : u.kyc_expires_at,
-      daysUntilExpiry: daysLeft,
-      isExpired,
-      isExpiringSoon,
-      needsRenewal   : isExpired || isExpiringSoon,
-    });
+    if (!status) return res.status(404).json({ error: 'User not found.' });
+    res.json(status);
   } catch (e) {
     console.error('[kyc-status]', e.message);
     res.status(500).json({ error: 'Failed to fetch KYC status.' });
@@ -1047,14 +1298,14 @@ router.get('/emissions-summary', authenticate, async (req, res) => {
   try {
     const { rows } = await query(
       `SELECT
-         COALESCE(SUM(co2e), 0)                                         AS total,
-         COALESCE(SUM(CASE WHEN scope = 1 THEN co2e ELSE 0 END), 0)    AS scope1,
-         COALESCE(SUM(CASE WHEN scope = 2 THEN co2e ELSE 0 END), 0)    AS scope2,
-         COALESCE(SUM(CASE WHEN scope = 3 THEN co2e ELSE 0 END), 0)    AS scope3,
+         COALESCE(SUM(co2e_tonnes), 0)                                  AS total,
+         0                                                              AS scope1,
+         0                                                              AS scope2,
+         0                                                              AS scope3,
          COUNT(*)                                                        AS record_count
        FROM emission_activities
        WHERE user_id = $1
-         AND EXTRACT(YEAR FROM date::date) = $2`,
+         AND EXTRACT(YEAR FROM period_start::date) = $2`,
       [req.user.id, year]
     );
     res.json({ ...rows[0], year });
@@ -1087,7 +1338,7 @@ router.get('/export/ghg-protocol', authenticate, assetActionLimiter, async (req,
   try {
     const [creditsRes, emissionsRes, retirementsRes] = await Promise.all([
       query(
-        `SELECT * FROM carbon_batches WHERE user_id = $1 AND admin_status = 'approved'`,
+        `SELECT * FROM carbon_batches WHERE developer_id = $1 AND admin_status = 'approved'`,
         [req.user.id]
       ),
       query(
@@ -1227,11 +1478,11 @@ router.get('/export/cdp', authenticate, assetActionLimiter, async (req, res) => 
          WHERE retired_by = $1 AND EXTRACT(YEAR FROM retired_at) = $2`,
         [req.user.id, year]
       ),
-      query(
+query(
         `SELECT registry_serial, icvcm_ccp_eligible, corresponding_adjustment
-         FROM carbon_batches WHERE user_id = $1 AND admin_status = 'approved'`,
-        [req.user.id]
-      ),
+         FROM carbon_batches WHERE developer_id = $1 AND admin_status = 'approved'`,
+       [req.user.id]
+     ),
     ]);
 
     const emits  = emissionsRes.rows;
@@ -1327,6 +1578,227 @@ router.get('/export/tcfd', authenticate, assetActionLimiter, async (req, res) =>
   } catch (e) {
     console.error('[export/tcfd]', e.message);
     res.status(500).json({ error: 'Export failed.' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────
+// GET /api/portfolio/documents
+// Returns all user documents: ownership certificates, retirement certificates,
+// trade invoices, subscription invoices
+// ─────────────────────────────────────────────────────────────────
+router.get('/documents', authenticate, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // 1. Ownership Certificates (from certificates table)
+    const { rows: ownershipCerts } = await query(
+      `SELECT
+         c.cert_id      AS "certId",
+         c.cert_type    AS "certType",
+         c.token_id     AS "tokenId",
+         c.quantity,
+         c.custody_model AS "custodyModel",
+         c.tx_hash      AS "txHash",
+         c.block_number AS "blockNumber",
+         c.created_at   AS "createdAt",
+         cb.project_name AS "projectName",
+         cb.standard,
+         cb.registry_serial AS "registrySerial",
+         cb.vintage_year AS "vintageYear"
+       FROM certificates c
+       LEFT JOIN carbon_batches cb ON cb.token_id = c.token_id
+       WHERE c.user_id = $1 AND c.cert_type = 'OWNERSHIP'
+       ORDER BY c.created_at DESC`,
+      [userId]
+    );
+
+    // 2. Retirement Certificates (from certificates table - wallet-free)
+    const { rows: retirementCerts } = await query(
+      `SELECT
+         c.cert_id      AS "certId",
+         c.cert_type    AS "certType",
+         c.token_id     AS "tokenId",
+         c.quantity,
+         c.custody_model AS "custodyModel",
+         c.tx_hash      AS "txHash",
+         c.block_number AS "blockNumber",
+         c.created_at   AS "createdAt",
+         cb.project_name AS "projectName",
+         cb.standard,
+         cb.registry_serial AS "registrySerial",
+         cb.vintage_year AS "vintageYear"
+       FROM certificates c
+       LEFT JOIN carbon_batches cb ON cb.token_id = c.token_id
+       WHERE c.user_id = $1 AND c.cert_type = 'RETIREMENT'
+       ORDER BY c.created_at DESC`,
+      [userId]
+    );
+
+    // 3. Legacy retirement certificates (from retirements table - wallet-based)
+    const { rows: legacyRetirements } = await query(
+      `SELECT
+         r.certificate_id AS "certId",
+         'RETIREMENT'     AS "certType",
+         r.token_id       AS "tokenId",
+         r.amount         AS quantity,
+         'wallet'         AS "custodyModel",
+         r.tx_hash        AS "txHash",
+         r.block_number   AS "blockNumber",
+         r.retired_at     AS "createdAt",
+         r.project_name   AS "projectName",
+         r.standard,
+         r.serial_number  AS "registrySerial",
+         r.vintage_year   AS "vintageYear"
+       FROM retirements r
+       WHERE r.retired_by = $1
+       ORDER BY r.retired_at DESC`,
+      [userId]
+    );
+
+    // 4. Trade Invoices (from trades table)
+    const { rows: tradeInvoices } = await query(
+      `SELECT
+         t.id                    AS "tradeId",
+         t.trade_invoice_number  AS "invoiceNumber",
+         t.trade_invoice_generated_at AS "createdAt",
+         t.subtotal_inr          AS "subtotalINR",
+         t.buyer_fee_inr         AS "buyerFeeINR",
+         t.gst_inr               AS "gstINR",
+         t.buyer_pays_inr        AS "totalINR",
+         t.quantity,
+         t.payment_mode          AS "paymentMode",
+         t.chain_tx_hash         AS "txHash",
+         cb.project_name         AS "projectName",
+         cb.standard,
+         cb.registry_serial      AS "registrySerial",
+         cb.vintage_year         AS "vintageYear",
+         cb.token_id             AS "tokenId"
+       FROM trades t
+       LEFT JOIN carbon_batches cb ON cb.id = t.batch_id
+       WHERE t.buyer_id = $1
+         AND t.trade_invoice_number IS NOT NULL
+         AND t.status = 'completed'
+       ORDER BY t.trade_invoice_generated_at DESC`,
+      [userId]
+    );
+
+    // 5. Subscription Invoices (from subscription_payments table)
+    // Columns are stored in paise (gst_amount_paise, total_amount_paise)
+    const { rows: subscriptionInvoices } = await query(
+      `SELECT
+         sp.id                  AS "paymentId",
+         sp.invoice_number      AS "invoiceNumber",
+         sp.invoice_generated_at AS "createdAt",
+         (sp.amount_paise / 100.0)              AS "amount",
+         sp.plan,
+         sp.cycle,
+         (sp.gst_amount_paise / 100.0)          AS "gstAmount",
+         (sp.total_amount_paise / 100.0)        AS "totalAmount"
+       FROM subscription_payments sp
+       WHERE sp.user_id = $1
+         AND sp.invoice_number IS NOT NULL
+         AND sp.status = 'success'
+       ORDER BY sp.invoice_generated_at DESC`,
+      [userId]
+    );
+
+    // Format documents for frontend
+    const documents = [
+      ...ownershipCerts.map(c => ({
+        id: c.certId,
+        type: 'ownership_certificate',
+        label: `Certificate of Ownership — ${c.projectName || 'Carbon Credits'}`,
+        certId: c.certId,
+        projectName: c.projectName,
+        standard: c.standard,
+        registrySerial: c.registrySerial,
+        vintageYear: c.vintageYear,
+        quantity: c.quantity,
+        custodyModel: c.custodyModel,
+        txHash: c.txHash,
+        blockNumber: c.blockNumber,
+        date: c.createdAt,
+        downloadUrl: `/api/certificates/${c.certId}`,
+        verifyUrl: `/verify/${c.certId}`,
+      })),
+      ...retirementCerts.map(c => ({
+        id: c.certId,
+        type: 'retirement_certificate',
+        label: `Retirement Certificate — ${c.projectName || 'Carbon Credits'}`,
+        certId: c.certId,
+        projectName: c.projectName,
+        standard: c.standard,
+        registrySerial: c.registrySerial,
+        vintageYear: c.vintageYear,
+        quantity: c.quantity,
+        custodyModel: c.custodyModel,
+        txHash: c.txHash,
+        blockNumber: c.blockNumber,
+        date: c.createdAt,
+        downloadUrl: `/api/certificates/${c.certId}`,
+        verifyUrl: `/verify/${c.certId}`,
+      })),
+      ...legacyRetirements.map(r => ({
+        id: r.certId,
+        type: 'retirement_certificate',
+        label: `Retirement Certificate — ${r.projectName || 'Carbon Credits'}`,
+        certId: r.certId,
+        projectName: r.projectName,
+        standard: r.standard,
+        registrySerial: r.registrySerial,
+        vintageYear: r.vintageYear,
+        quantity: r.quantity,
+        custodyModel: r.custodyModel,
+        txHash: r.txHash,
+        blockNumber: r.blockNumber,
+        date: r.createdAt,
+        downloadUrl: `/api/certificates/${r.certId}`,
+        verifyUrl: `/verify/${r.certId}`,
+      })),
+      ...tradeInvoices.map(t => ({
+        id: t.tradeId,
+        type: 'trade_invoice',
+        label: `Trade Invoice — ${t.projectName || 'Carbon Credits'} (${t.quantity} credits)`,
+        tradeId: t.tradeId,
+        invoiceNumber: t.invoiceNumber,
+        projectName: t.projectName,
+        standard: t.standard,
+        registrySerial: t.registrySerial,
+        vintageYear: t.vintageYear,
+        quantity: t.quantity,
+        subtotalINR: t.subtotalINR,
+        buyerFeeINR: t.buyerFeeINR,
+        gstINR: t.gstINR,
+        totalINR: t.totalINR,
+        paymentMode: t.paymentMode,
+        txHash: t.txHash,
+        tokenId: t.tokenId,
+        date: t.createdAt,
+        downloadUrl: `/api/trades/${t.tradeId}/invoice`,
+      })),
+      ...subscriptionInvoices.map(s => ({
+        id: s.paymentId,
+        type: 'subscription_invoice',
+        label: `Subscription Invoice — ${s.plan} Plan (${s.cycle})`,
+        paymentId: s.paymentId,
+        invoiceNumber: s.invoiceNumber,
+        plan: s.plan,
+        cycle: s.cycle,
+        amount: s.amount,
+        gstAmount: s.gstAmount,
+        totalAmount: s.totalAmount,
+        date: s.createdAt,
+        downloadUrl: `/api/org/invoice/${s.paymentId}`,
+      })),
+    ];
+
+    // Sort all by date descending
+    documents.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    res.json({ documents });
+  } catch (e) {
+    console.error('[portfolio/documents]', e.message);
+    res.status(500).json({ error: 'Failed to fetch documents' });
   }
 });
 

@@ -1,7 +1,43 @@
 -- Migration: Add test facilities for Pune and Chennai plants
--- Using existing user ID
 
 BEGIN;
+
+-- Create test organization if not exists
+INSERT INTO organizations (org_id, name, legal_name, country, is_active, created_at, updated_at)
+VALUES (
+    '00000000-0000-0000-0000-000000000001',
+    'Test Organization',
+    'Test Organization Pvt Ltd',
+    'INDIA',
+    true,
+    NOW(),
+    NOW()
+) ON CONFLICT (org_id) DO NOTHING;
+
+-- Create test business unit if not exists
+INSERT INTO business_units (bu_id, org_id, name, code, country, is_active, created_at, updated_at)
+VALUES (
+    '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000001',
+    'Manufacturing Division',
+    'MFG-DIV',
+    'INDIA',
+    true,
+    NOW(),
+    NOW()
+) ON CONFLICT (bu_id) DO NOTHING;
+
+-- Create test user if not exists (for created_by)
+INSERT INTO users (id, email, full_name, password_hash, is_active, created_at, updated_at)
+VALUES (
+    'c83408a5-926c-4c45-b9c8-48e1c35d3c20',
+    'test@example.com',
+    'Test User',
+    '$2b$10$dummyhash', -- dummy password hash
+    true,
+    NOW(),
+    NOW()
+) ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO facilities (
     facility_id,

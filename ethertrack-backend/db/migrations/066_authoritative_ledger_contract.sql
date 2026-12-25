@@ -106,8 +106,7 @@ SET classification = CASE
          )
          AND co2e = (SELECT ec.co2e FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
          AND factor_version_id = (SELECT ec.factor_version_id FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
-         AND calculation_hash = (SELECT ec.calculation_hash FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
-         AND organization_id = (SELECT ec.org_id FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
+         AND organization_id = (SELECT ec.user_id FROM emission_calculations ec WHERE ec.calculation_id = ghg_ledger.calculation_id)
     THEN 'AUTHORITATIVE'::ghg_ledger_classification
     WHEN state = 'REVERSED'
     THEN 'REVERSED'::ghg_ledger_classification
@@ -329,14 +328,14 @@ SELECT
      JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED' AND gl.classification = 'AUTHORITATIVE'
      WHERE ec.factor_version_id IS DISTINCT FROM gl.factor_version_id
     ) AS factor_version_mismatches,
-    (SELECT COUNT(*) FROM emission_calculations ec
-     JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED' AND gl.classification = 'AUTHORITATIVE'
-     WHERE ec.calculation_hash::text IS DISTINCT FROM gl.calculation_hash::text
-    ) AS hash_mismatches,
-    (SELECT COUNT(*) FROM emission_calculations ec
-     JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED' AND gl.classification = 'AUTHORITATIVE'
-     WHERE ec.org_id IS DISTINCT FROM gl.organization_id
-        OR ec.date IS DISTINCT FROM gl.activity_date
-    ) AS dimension_mismatches;
+(SELECT COUNT(*) FROM emission_calculations ec
+      JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED' AND gl.classification = 'AUTHORITATIVE'
+      WHERE ec.input_hash::text IS DISTINCT FROM gl.calculation_hash::text
+     ) AS hash_mismatches,
+(SELECT COUNT(*) FROM emission_calculations ec
+      JOIN ghg_ledger gl ON gl.calculation_id = ec.calculation_id AND gl.state = 'POSTED' AND gl.classification = 'AUTHORITATIVE'
+      WHERE ec.user_id IS DISTINCT FROM gl.organization_id
+         OR ec.date IS DISTINCT FROM gl.activity_date
+     ) AS dimension_mismatches;
 
 COMMIT;

@@ -67,7 +67,7 @@ const pushSseEvent = (userId, event) => {
 /** Recompute kycDataHash from canonical inputs — server is authoritative */
 const computeKycDataHash = (idType, normalizedId, phone, fullName) =>
   ethers.keccak256(
-    ethers.toUtf8Bytes(`${idType}:${normalizedId}:${phone}:${fullName}`)
+    new TextEncoder().encode(`${idType}:${normalizedId}:${phone}:${fullName}`)
   );
 
 /** Normalize ID number server-side */
@@ -80,7 +80,7 @@ const normalizeId = (idType, idNumber) => {
 /** Normalize + hash GSTIN server-side (same pattern as aadhaar/pan hashing) */
 const normalizeGstin = (gstin) => String(gstin).toUpperCase().trim();
 const computeGstinHash = (gstin) =>
-  ethers.keccak256(ethers.toUtf8Bytes(`gstin:${normalizeGstin(gstin)}`));
+  ethers.keccak256(new TextEncoder().encode(`gstin:${normalizeGstin(gstin)}`));
 
 /** Insert a kyc_events row (fire-and-forget inside a transaction) */
 const logKycEvent = (client, { submissionId, actorId, action, fromStatus, toStatus, meta, ip, ua }) =>
@@ -212,24 +212,7 @@ router.post('/submit', authenticate, async (req, res) => {
     // Advisory lock keyed on user_id — prevents concurrent submissions
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [req.user.id]);
 
-    // Rate limit: 1 submission per hour
-    const { rows: recentSub } = await client.query(
-      `SELECT id FROM kyc_submissions
-       WHERE user_id=$1 AND submitted_at > NOW() - INTERVAL '1 hour'
-         AND deleted_at IS NULL
-       ORDER BY submitted_at DESC LIMIT 1`,
-      [req.user.id]
-    );
-    if (recentSub.length) {
-      await client.query('ROLLBACK');
-      return res.status(429).json({
-        error: 'Rate limited',
-        message: 'Please wait at least 1 hour between KYC submissions.',
-        code: 'RATE_LIMITED',
-      });
-    }
-
-    // Check for already approved/pending submission
+    // Check for already approved/pending submission FIRST — business logic error
     const { rows: existing } = await client.query(
       `SELECT id, status FROM kyc_submissions
        WHERE user_id=$1 AND status IN ('pending','approved') AND deleted_at IS NULL
@@ -242,6 +225,24 @@ router.post('/submit', authenticate, async (req, res) => {
       return res.status(400).json({
         error: st === 'approved' ? 'KYC already approved' : 'KYC already submitted and under review',
         code:  st === 'approved' ? 'ALREADY_APPROVED' : 'ALREADY_SUBMITTED',
+      });
+    }
+
+    // Rate limit: 1 submission per hour (only count non-rejected submissions)
+    const { rows: recentSub } = await client.query(
+      `SELECT id FROM kyc_submissions
+       WHERE user_id=$1 AND submitted_at > NOW() - INTERVAL '1 hour'
+         AND deleted_at IS NULL
+         AND status != 'rejected'
+       ORDER BY submitted_at DESC LIMIT 1`,
+      [req.user.id]
+    );
+    if (recentSub.length) {
+      await client.query('ROLLBACK');
+      return res.status(429).json({
+        error: 'Rate limited',
+        message: 'Please wait at least 1 hour between KYC submissions.',
+        code: 'RATE_LIMITED',
       });
     }
 
@@ -395,7 +396,7 @@ router.get('/status', authenticate, async (req, res) => {
       `SELECT
          s.id, s.status, s.kyc_tier, s.submitted_at, s.reviewed_at,
          s.rejection_reason, s.kyc_type, s.entity_name,
-         u.kyc_status, u.kyc_verified, u.kyc_tier as user_tier, u.kyc_type as user_kyc_type
+         u.kyc_status, u.kyc_verified_at as kyc_verified, u.kyc_tier as user_tier, u.kyc_type as user_kyc_type
        FROM kyc_submissions s
        JOIN users u ON u.id = s.user_id
        WHERE s.user_id = $1 AND s.deleted_at IS NULL
@@ -405,7 +406,7 @@ router.get('/status', authenticate, async (req, res) => {
 
     const payload = {
       kycStatus:   rows[0]?.kyc_status  ?? req.user.kyc_status ?? 'none',
-      kycVerified: rows[0]?.kyc_verified ?? false,
+      kycVerified: !!rows[0]?.kyc_verified,
       kycTier:     rows[0]?.user_tier   ?? 'none',
       kycType:     rows[0]?.user_kyc_type ?? 'individual',
       submission:  rows[0] ? {
@@ -574,17 +575,17 @@ router.post('/:id/approve', authenticate, requireRole('admin'), async (req, res)
          SET status='approved', reviewed_at=NOW(), reviewed_by=$1, kyc_tier=$2, updated_at=NOW()
          WHERE id=$3 AND status='pending' AND deleted_at IS NULL
          RETURNING id, user_id, aadhaar_hash, pan_hash, kyc_data_hash, full_name, id_type
-       ), usr_upd AS (
-         UPDATE users SET
-           kyc_status='verified', kyc_verified=TRUE, kyc_verified_at=NOW(),
-           kyc_tier=$2,
-           kyc_aadhaar_hash=COALESCE(sub_upd.aadhaar_hash, kyc_aadhaar_hash),
-           kyc_pan_hash=COALESCE(sub_upd.pan_hash, kyc_pan_hash),
-           kyc_data_hash=sub_upd.kyc_data_hash,
-           updated_at=NOW()
-         FROM sub_upd WHERE users.id=sub_upd.user_id
-         RETURNING users.id, users.email, users.full_name, users.wallet_address
-       )
+), usr_upd AS (
+          UPDATE users SET
+            kyc_status='verified', kyc_verified_at=NOW(),
+            kyc_tier=$2,
+            kyc_aadhaar_hash=COALESCE(sub_upd.aadhaar_hash, kyc_aadhaar_hash),
+            kyc_pan_hash=COALESCE(sub_upd.pan_hash, kyc_pan_hash),
+            kyc_data_hash=sub_upd.kyc_data_hash,
+            updated_at=NOW()
+          FROM sub_upd WHERE users.id=sub_upd.user_id
+          RETURNING users.id, users.email, users.full_name, users.wallet_address
+        )
        SELECT sub_upd.id as submission_id, sub_upd.user_id,
               usr_upd.email, usr_upd.full_name, usr_upd.wallet_address, sub_upd.kyc_data_hash
        FROM sub_upd JOIN usr_upd ON TRUE`,

@@ -1,4 +1,5 @@
 // Listing Service - Manages listing lifecycle (create, update, cancel, query)
+// Integrated with unified InventoryService for reservation management
 
 import { v4 as uuidv4 } from 'uuid';
 import { withTransaction } from '../../../db/pool.js';
@@ -10,10 +11,10 @@ import {
   MarketListingParams,
   PaginatedResponse,
   OwnershipPosition,
-  validateListingInvariant,
-  getAvailableQuantity
+  ListingStatus as ListingStatusType
 } from '../../domain/types';
-import { CustodyAdapterFactory } from '../custody';
+import { inventoryService } from '../inventory/InventoryService.js';
+import { safeQuery as query } from '../../../db/pool.js';
 
 export class ListingService {
   async createListing(input: {
@@ -38,24 +39,24 @@ export class ListingService {
     }
 
     const custodyType = position.custodyType;
-    const adapter = CustodyAdapterFactory.getAdapter(custodyType);
-
-    // Reserve credits via custody adapter
-    await adapter.reserveCredits(input.sellerId, input.assetId, input.quantity, 'pending');
-
     const listingId = uuidv4();
     const expiresAt = input.durationDays 
       ? new Date(Date.now() + input.durationDays * 24 * 60 * 60 * 1000)
       : null;
 
-    const listing = await withTransaction(async (client) => {
-      // Lock position
-      await client.query(
-        `SELECT * FROM ownership_positions WHERE position_id = $1 FOR UPDATE`,
-        [position.positionId]
-      );
+    // Reserve credits via InventoryService (handles locking and both custody types)
+    const reservation = await inventoryService.reserveCredits({
+      ownerId: input.sellerId,
+      assetId: input.assetId,
+      custodyType,
+      quantity: input.quantity,
+      referenceType: 'listing',
+      referenceId: listingId,
+      expiresAt: expiresAt ?? undefined
+    });
 
-      // Verify available again under lock
+    const listing = await withTransaction(async (client) => {
+      // Verify position still valid and create listing
       const { rows: pos } = await client.query(
         `SELECT owned_quantity, reserved_quantity FROM ownership_positions WHERE position_id = $1`,
         [position.positionId]
@@ -80,14 +81,6 @@ export class ListingService {
         ]
       );
 
-      // Update position reserved quantity
-      await client.query(
-        `UPDATE ownership_positions 
-         SET reserved_quantity = reserved_quantity + $1, updated_at = NOW()
-         WHERE position_id = $2`,
-        [input.quantity, position.positionId]
-      );
-
       return rows[0];
     });
 
@@ -98,7 +91,7 @@ export class ListingService {
     const result = await withTransaction(async (client) => {
       // Lock listing and position
       const { rows: listingRows } = await client.query(
-        `SELECT l.*, op.position_id 
+        `SELECT l.*, op.position_id, op.custody_type, op.asset_id
          FROM listings l
          JOIN ownership_positions op ON op.position_id = l.position_id
          WHERE l.listing_id = $1 AND l.seller_id = $2 AND l.status = 'active'
@@ -113,22 +106,20 @@ export class ListingService {
       const listing = listingRows[0];
       const releasedQuantity = Number(listing.remaining_quantity);
 
-      // Release via custody adapter
-      const adapter = CustodyAdapterFactory.getAdapter(listing.custody_type);
-      await adapter.releaseReservation(listing.seller_id, listing.asset_id, releasedQuantity, listingId);
+      // Release reservation via InventoryService
+      await inventoryService.releaseReservation({
+        ownerId: sellerId,
+        assetId: listing.asset_id,
+        custodyType: listing.custody_type,
+        quantity: releasedQuantity,
+        referenceType: 'listing',
+        referenceId: listingId
+      });
 
       // Update listing status
       await client.query(
         `UPDATE listings SET status = 'cancelled', updated_at = NOW() WHERE listing_id = $1`,
         [listingId]
-      );
-
-      // Update position reserved quantity
-      await client.query(
-        `UPDATE ownership_positions 
-         SET reserved_quantity = reserved_quantity - $1, updated_at = NOW()
-         WHERE position_id = $2`,
-        [releasedQuantity, listing.position_id]
       );
 
       return { releasedQuantity };
@@ -159,7 +150,6 @@ export class ListingService {
 
       // If on-chain, also update on-chain price
       if (listingRows[0].custody_type === 'onchain' && listingRows[0].onchain_listing_id) {
-        const adapter = CustodyAdapterFactory.getAdapter('onchain');
         // Note: OnChainCustodyAdapter doesn't have updateListingPrice yet
         // Would need to call marketplace.updateListingPrice
       }
@@ -267,7 +257,7 @@ export class ListingService {
   async expireListings(): Promise<number> {
     const result = await withTransaction(async (client) => {
       const { rows: expired } = await client.query(
-        `SELECT l.*, op.position_id
+        `SELECT l.*, op.position_id, op.custody_type, op.asset_id
          FROM listings l
          JOIN ownership_positions op ON op.position_id = l.position_id
          WHERE l.status = 'active' 
@@ -280,19 +270,19 @@ export class ListingService {
       for (const listing of expired) {
         const releasedQuantity = Number(listing.remaining_quantity);
         
-        const adapter = CustodyAdapterFactory.getAdapter(listing.custody_type);
-        await adapter.releaseReservation(listing.seller_id, listing.asset_id, releasedQuantity, listing.listing_id);
+        // Release reservation via InventoryService
+        await inventoryService.releaseReservation({
+          ownerId: listing.seller_id,
+          assetId: listing.asset_id,
+          custodyType: listing.custody_type,
+          quantity: releasedQuantity,
+          referenceType: 'listing',
+          referenceId: listing.listing_id
+        });
         
         await client.query(
           `UPDATE listings SET status = 'expired', updated_at = NOW() WHERE listing_id = $1`,
           [listing.listing_id]
-        );
-        
-        await client.query(
-          `UPDATE ownership_positions 
-           SET reserved_quantity = reserved_quantity - $1, updated_at = NOW()
-           WHERE position_id = $2`,
-          [releasedQuantity, listing.position_id]
         );
         
         count++;
@@ -348,5 +338,5 @@ export class ListingService {
   }
 }
 
-// Import query at top level
-import { safeQuery as query } from '../../../db/pool.js';
+// Import at top level
+import { getAvailableQuantity } from '../../domain/types.js';

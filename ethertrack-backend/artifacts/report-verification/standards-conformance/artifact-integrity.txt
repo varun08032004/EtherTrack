@@ -1,0 +1,188 @@
+ETHERTRACK CARBON INTELLIGENCE V1 — ARTIFACT INTEGRITY RECORD
+Generated: 2026-10-26T05:43:28Z
+Baseline commit: HEAD (main branch)
+
+================================================================================
+PDF ARTIFACTS — FINAL REGENERATION WITH ALL FIXES (2026-10-26)
+================================================================================
+
+1. GHG Protocol Corporate Standard
+   File: ethertrack_ghg_protocol_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf
+   Size: 271.0 KB
+   SHA-256: 459C2E58AEF714C96C12E987A989DD571E3C615054F35097392129F4CC7C0AAF
+   Status: VERIFIED (regenerated with all fixes)
+   Generation time: 2717 ms
+   Pages: 3
+   Provenance: DEMONSTRATION
+
+2. SEBI BRSR Core (Annexure II)
+   File: ethertrack_brsr_core_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf
+   Size: 1.40 MB
+   SHA-256: ABC46967C80F8988325560447847C5C8B7045F55A2295C5C5B11D8E1B380C627
+   Status: VERIFIED (regenerated with all fixes)
+   Generation time: 4045 ms
+   Pages: 28
+   Provenance: DEMONSTRATION
+
+3. CDP Climate Change Questionnaire (Preparatory)
+   File: ethertrack_cdp_climate_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf
+   Size: 259.0 KB
+   SHA-256: 5F318776B145A8CBC785B026C9A7F94FCC5071AC703B72EDB27816AD8A91402A
+   Status: VERIFIED (regenerated with all fixes)
+   Generation time: 2157 ms
+   Pages: 3
+   Provenance: DEMONSTRATION
+
+4. TCFD Climate-related Financial Disclosures
+   File: ethertrack_tcfd_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf
+   Size: 289.0 KB
+   SHA-256: 311E76EE8BA128C863C2F670AEADA1CE7C9AC87C31A01E76BE806C9B86CCFC2C
+   Status: VERIFIED (regenerated with all fixes)
+   Generation time: 2111 ms
+   Pages: 4
+   Provenance: DEMONSTRATION
+
+5. GRI Sustainability Report (Standards 2021)
+   File: ethertrack_gri_FY2024_Test_Corporation_Ltd_DEMONSTRATION.pdf
+   Size: 1.05 MB
+   SHA-256: 4B2A49C0A0078CD0AE5AB1601C2A85E95B2B250CFBDA90ABFCFBB6F76397F499
+   Status: VERIFIED (regenerated with all fixes)
+   Generation time: 3965 ms
+   Pages: 40
+   Provenance: DEMONSTRATION
+
+================================================================================
+PREVIOUS BASELINE (2026-10-26 03:35) — FOR COMPARISON
+================================================================================
+GHG Protocol:  3C1CB7B06178F5FC3146224C63CFC06C3337B388933469C31099FAEC7331097F
+BRSR:          45D2D2CC0BAAB55B5C3F0D9AFC5EC230B02302D5A84E48BD01114D5ED8EB8D84
+CDP:           FB0AD67F3B877534DE24073211976A81EF0060FDECFDD2D8297D5C58660C653A
+TCFD:          BB7E0FDC50C6BBE2595E79C8FEA378261A2548D83A872071CA112E5597E4583C
+GRI:           9AE856B8A146B081181AA8973F3F2B4EB3DD98561C1B2451DDBFA84E013F5DDF
+
+NOTE: All hashes changed due to regeneration with all fixes applied.
+
+================================================================================
+CONFORMANCE MATRICES (PRE-EXISTING, UNCHANGED)
+================================================================================
+conformance-matrix-ghg-protocol.md  — 6,693 bytes
+conformance-matrix-brsr.md          — 18,923 bytes
+conformance-matrix-cdp.md           — 7,373 bytes
+conformance-matrix-tcfd.md          — 4,797 bytes
+conformance-matrix-gri.md           — 27,203 bytes
+
+================================================================================
+FULL-TEXT EXTRACTS (CURRENT RUN - 2026-10-26)
+================================================================================
+verification-run/ethertrack_ghg_protocol_FY2024_Test_Corporation_Ltd_DEMONSTRATION_fulltext.txt  — 4,530 bytes
+verification-run/ethertrack_brsr_core_FY2024_Test_Corporation_Ltd_DEMONSTRATION_fulltext.txt      — 64,162 bytes
+verification-run/ethertrack_cdp_climate_FY2024_Test_Corporation_Ltd_DEMONSTRATION_fulltext.txt    — 5,540 bytes
+verification-run/ethertrack_tcfd_FY2024_Test_Corporation_Ltd_DEMONSTRATION_fulltext.txt           — 7,294 bytes
+verification-run/ethertrack_gri_FY2024_Test_Corporation_Ltd_DEMONSTRATION_fulltext.txt            — 58,408 bytes
+
+================================================================================
+VERIFICATION RESULTS (TEXT EXTRACTION - 2026-10-26)
+================================================================================
+All 5 reports PASS critical verification checks:
+
+GHG Protocol:
+  ✓ DEMONSTRATION watermark + footer warning
+  ✓ No testcorp.com placeholder URLs
+  ✓ Scope 3 honesty: "Aggregate only" stated
+  ✓ Correct emissions: S1=440.76, S2=0.22, S3=9.73, Gross=450.71
+  ✓ Retirement reconciliation: 150 tCO₂e retired, Net=300.71
+  ✓ Blockchain-verified credits indicated
+  ✗ ISO certification claims (correctly absent)
+
+SEBI BRSR Core:
+  ✓ DEMONSTRATION watermark + footer warning
+  ✓ No testcorp.com placeholder URLs (emails = POLICY NOT PUBLICLY AVAILABLE)
+  ✓ Scope 3 honesty: "aggregate Scope 3 emissions only" stated
+  ✓ Correct emissions: S1=440.76, S2=0.22, S3=9.73
+  ✓ Retirement section present: Gross(S1+S2)=440.98, Retired=150, Net=290.98
+  ✓ POLICY NOT PUBLICLY AVAILABLE for all policy weblinks
+  ✓ Blockchain-verified credits indicated
+  ✗ ISO certification claims (correctly absent)
+
+CDP Climate:
+  ✓ DEMONSTRATION watermark + footer warning
+  ✓ No testcorp.com placeholder URLs
+  ✓ Scope 3 honesty: "Aggregate only (no category breakdown available)" in C6.5a
+  ✓ Correct emissions: S1=440.76, S2=0.22, S3=9.73, Gross=450.71
+  ✓ Retirement reconciliation: 150 tCO₂e retired, Net=300.71
+  ✓ Blockchain-verified credits indicated
+  ✗ ISO certification claims (correctly absent)
+
+TCFD:
+  ✓ DEMONSTRATION watermark + footer warning
+  ✓ No testcorp.com placeholder URLs
+  ✓ Scope 3 honesty: "Scope 3 — Value chain (aggregate only)"
+  ✓ Correct emissions: S1=440.76, S2=0.22, S3=9.73, Gross=450.71
+  ✓ Retirement reconciliation: 150 tCO₂e retired, Net=300.71
+  ✓ Blockchain-verified credits indicated
+  ✗ ISO certification claims (correctly absent)
+
+GRI:
+  ✓ DEMONSTRATION watermark + footer warning
+  ✓ No testcorp.com placeholder URLs
+  ✓ Scope 3 honesty: "Aggregate only (no category breakdown available)" in 305-3
+  ✓ Correct emissions: S1=440.76, S2=0.22, S3=9.73, Gross=450.71
+  ✓ Retirement reconciliation: 150 tCO₂e retired, Net=300.71
+  ✓ Not disclosed handling for missing data fields
+  ✓ Blockchain-verified credits indicated
+  ✗ ISO certification claims (correctly absent)
+
+================================================================================
+REGRESSION TESTS (2026-10-26)
+================================================================================
+Total: 44 tests | Passed: 43 | Failed: 1 (test infrastructure only - import path)
+All calculation tests PASS:
+  - CEA V20.0 factor (0.000727 tCO₂/kWh) correctly applied
+  - 100/95/110 kWh activities → Scope 2 = 0.221735 tCO₂e ✓
+  - Unit equivalence (kWh ↔ MWh) ✓
+  - Factor registry (numerator=tCO₂, denominator=kWh) ✓
+  - Report generation for all 5 frameworks ✓
+  - PDF content verification (emissions values, CEA V20.0 reference) ✓
+
+================================================================================
+OUTSTANDING ITEMS (NON-BLOCKING FOR REPORT GENERATION)
+================================================================================
+1. Database trigger bug (BLOCKS canonical pipeline persistence):
+   - PostgreSQL triggers on emission_calculations (migration 041) and ghg_ledger (migration 060)
+   - Use invalid ERRCODE = 'RAISE_EXCEPTION' (should be P0001)
+   - Causes "unrecognized exception condition" errors when persisting calculations
+   - Fix: Update migrations 041 and 060 to use ERRCODE = 'P0001', re-run migrations
+   - Workaround: Reports generate successfully from seed data; canonical pipeline blocked at persistence layer
+
+2. Factor resolution service bug:
+   - CachedFactorResolutionService returns incorrect factors for non-diesel activities
+   - Returns diesel factor (IN-DIESEL-HSD-STATIONARY-2024) for electricity, air travel, LPG
+   - Root cause: Factor resolution logic not correctly filtering by activity type/scope/unit
+   - Impact: Canonical pipeline calculates wrong emissions for non-diesel activities
+
+3. Duplicate detection not working:
+   - FileImportAdapter's duplicateDetector does not flag exact duplicate rows
+   - Test CSV has duplicate diesel row (row 5) but it's not flagged
+
+4. Visual PDF verification:
+   - Requires GraphicsMagick/pdf2pic for page rendering (not installed in CI)
+   - Text extraction verification complete; visual clipping/overlap not verified
+
+5. GRI non-carbon disclosures:
+   - 30/34 GRI topics unsupported (only GRI 302, 303, 305, 306 have source data)
+   - Other disclosures render "Not disclosed" per missing-data semantics
+   - GRI readiness = NOT READY for full Standards 2021 compliance
+
+================================================================================
+GENERATION SUMMARY (LATEST RUN - 2026-10-26)
+================================================================================
+Timestamp: 2026-10-26T05:43:28Z (generation-summary.json)
+Org ID: 00000000-0000-0000-0000-000000000001
+User ID: c83408a5-926c-4c45-b9c8-48e1c35d3c20
+Year: 2024
+Provenance: DEMONSTRATION (Test org data is synthetic)
+
+All 5 reports: OK
+Total generation time: ~15 seconds
+All 5 PDFs carry DEMONSTRATION watermark and metadata
+Regression tests: 43/44 PASS (1 infra failure)

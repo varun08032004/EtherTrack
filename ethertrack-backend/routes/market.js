@@ -155,12 +155,11 @@ router.get('/eth-inr', async (req, res) => {
 module.exports = router;
 
 // ──────────────────────────────────────────────────────────────────────
-// UNIFIED MARKET LISTINGS — Ledger + Wallet
+// UNIFIED MARKET LISTINGS — Both Ledger (pooled custody) and On-Chain
 // ──────────────────────────────────────────────────────────────────────
 async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr }) {
   const { safeQuery: query } = require('../db/pool');
   
-  // ─── Ledger-based (pooled custody) listings ───
   const ledgerParams = [];
   let whereExtra = '';
   if (standard && standard !== 'ALL') {
@@ -172,15 +171,16 @@ async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr 
     whereExtra += ` AND cb.project_type = $${ledgerParams.length}`;
   }
   const sortMap = {
-    priceAsc:  'cb.price_per_credit_inr ASC',
-    priceDesc: 'cb.price_per_credit_inr DESC',
-    amount:    'LEAST(cb.available_credits, cb.listed_quantity) DESC',
-    vintage:   'cb.vintage_year DESC',
-    name:      'cb.project_name ASC',
-    recent:    'll.created_at DESC',
+    priceAsc:  'price_per_unit_inr ASC',
+    priceDesc: 'price_per_unit_inr DESC',
+    amount:    'amount_remaining DESC',
+    vintage:   'vintage_year DESC',
+    name:      'project_name ASC',
+    recent:    'created_at DESC',
   };
-  const orderClause = sortMap[sortBy] || 'cb.price_per_credit_inr ASC';
+  const orderClause = sortMap[sortBy] || 'price_per_unit_inr ASC';
 
+  // Query for ledger (pooled custody) listings
   const ledgerQuery = `
     SELECT
       ll.id AS listing_id,
@@ -192,7 +192,7 @@ async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr 
       cb.developer,
       cb.vintage_year AS "vintageYear",
       cb.registry_serial AS "serialNumber",
-      LEAST(ll.amount_remaining, ll.listed_quantity) AS amount,
+      ll.amount_remaining AS amount,
       ll.price_per_credit_inr AS "pricePerUnitINR",
       ll.price_per_credit_inr / $1 AS "pricePerUnitETH",
       cb.token_id AS "tokenId",
@@ -201,7 +201,12 @@ async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr 
       ll.created_at AS "updatedAt",
       'ledger' AS "listingType",
       ll.id AS "listingId",
-      cb.token_id AS "tokenId"
+      cb.token_id AS "tokenId",
+      ll.price_per_credit_inr AS price_per_unit_inr,
+      ll.amount_remaining AS amount_remaining,
+      cb.vintage_year AS vintage_year,
+      cb.project_name,
+      ll.created_at
     FROM ledger_listings ll
     JOIN carbon_batches cb ON cb.token_id = ll.token_id
     JOIN users u ON u.id = ll.seller_id
@@ -209,14 +214,15 @@ async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr 
       AND cb.admin_status = 'approved'
       AND ll.amount_remaining > 0
       AND (ll.expires_at IS NULL OR ll.expires_at > NOW())
-      ${whereExtra}
-    ORDER BY ${orderClause}
-    LIMIT 200`;
-  
-  // ─── Wallet-based (self-custody) listings ───
-  const walletQuery = `
+      ${whereExtra}`;
+
+  // Query for on-chain (wallet-based) listings via Marketplace.sol
+  // These are batches that have been listed on-chain with listing_id_onchain
+  const onChainParams = [...ledgerParams];
+  let onChainWhereExtra = whereExtra.replace(/cb\./g, 'cb.');
+  const onChainQuery = `
     SELECT
-      ml.id AS listing_id,
+      cb.id AS listing_id,
       cb.project_name AS "projectName",
       cb.project_location AS "projectLocation",
       cb.country,
@@ -225,75 +231,83 @@ async function getUnifiedMarketListings({ standard, projectType, sortBy, ethInr 
       cb.developer,
       cb.vintage_year AS "vintageYear",
       cb.registry_serial AS "serialNumber",
-      LEAST(ml.amount_remaining, ml.listed_quantity) AS amount,
-      ml.price_per_credit_inr AS "pricePerUnitINR",
-      ml.price_per_credit_inr / $1 AS "pricePerUnitETH",
+      cb.listed_quantity AS amount,
+      cb.price_per_credit_inr AS "pricePerUnitINR",
+      cb.price_per_credit_inr / $1 AS "pricePerUnitETH",
       cb.token_id AS "tokenId",
-      EXTRACT(EPOCH FROM ml.expires_at)::bigint AS "expiresAt",
+      EXTRACT(EPOCH FROM cb.updated_at + INTERVAL '30 days')::bigint AS "expiresAt",
       u.wallet_address AS seller,
-      ml.created_at AS "updatedAt",
-      'wallet' AS "listingType",
-      ml.id AS "listingId",
-      cb.token_id AS "tokenId"
-    FROM market_listings ml
-    JOIN carbon_batches cb ON cb.token_id = ml.token_id
-    JOIN users u ON u.id = ml.seller_id
-    WHERE ml.active = TRUE
+      cb.updated_at AS "updatedAt",
+      'onchain' AS "listingType",
+      cb.listing_id_onchain AS "listingId",
+      cb.token_id AS "tokenId",
+      cb.price_per_credit_inr AS price_per_unit_inr,
+      cb.listed_quantity AS amount_remaining,
+      cb.vintage_year AS vintage_year,
+      cb.project_name,
+      cb.updated_at AS created_at
+    FROM carbon_batches cb
+    JOIN users u ON u.id = cb.developer_id
+    WHERE cb.listing_id_onchain IS NOT NULL
       AND cb.admin_status = 'approved'
-      AND ml.amount_remaining > 0
-      AND (ml.expires_at IS NULL OR ml.expires_at > NOW())
-      ${whereExtra}
-    ORDER BY ${orderClause}
-    LIMIT 200`;
+      AND cb.listed_quantity > 0
+      ${onChainWhereExtra}`;
 
   const params = [ethInr, ...ledgerParams];
   
-  const [ledgerResult, walletResult] = await Promise.all([
-    query(ledgerQuery, params),
-    query(walletQuery, params),
+  const [ledgerResult, onChainResult] = await Promise.all([
+    query(ledgerQuery + ` ORDER BY ${orderClause} LIMIT 200`, params),
+    query(onChainQuery + ` ORDER BY ${orderClause} LIMIT 200`, [ethInr, ...onChainParams])
   ]);
 
-  // Combine and sort
   const allListings = [
-    ...ledgerResult.rows.map(r => ({ ...r, adjPrice: r.pricePerUnitINR ? r.pricePerUnitINR / ethInr : 0 })),
-    ...walletResult.rows.map(r => ({ ...r, adjPrice: r.pricePerUnitINR ? r.pricePerUnitINR / ethInr : 0 })),
+    ...ledgerResult.rows.map(r => ({ 
+      ...r, 
+      adjPrice: r.pricePerUnitINR ? r.pricePerUnitINR / ethInr : 0 
+    })),
+    ...onChainResult.rows.map(r => ({ 
+      ...r, 
+      adjPrice: r.pricePerUnitINR ? r.pricePerUnitINR / ethInr : 0 
+    }))
   ];
-
-  // Apply final sorting in JS since we combined two sources
-  const sortFn = {
-    priceAsc:  (a, b) => a.pricePerUnitINR - b.pricePerUnitINR,
-    priceDesc: (a, b) => b.pricePerUnitINR - a.pricePerUnitINR,
-    amount:    (a, b) => b.amount - a.amount,
-    vintage:   (a, b) => b.vintageYear - a.vintageYear,
-    name:      (a, b) => a.projectName.localeCompare(b.projectName),
-    recent:    (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
-  };
   
-  allListings.sort(sortFn[sortBy] || sortFn.priceAsc);
+  // Sort combined results
+  allListings.sort((a, b) => {
+    if (sortBy === 'priceAsc') return a.pricePerUnitINR - b.pricePerUnitINR;
+    if (sortBy === 'priceDesc') return b.pricePerUnitINR - a.pricePerUnitINR;
+    if (sortBy === 'amount') return b.amount - a.amount;
+    if (sortBy === 'vintage') return b.vintageYear - a.vintageYear;
+    if (sortBy === 'name') return a.projectName.localeCompare(b.projectName);
+    if (sortBy === 'recent') return new Date(b.updatedAt) - new Date(a.updatedAt);
+    return a.pricePerUnitINR - b.pricePerUnitINR;
+  });
   
   return allListings.slice(0, 200);
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// UNIFIED MARKET STATS — Ledger + Wallet
+// MARKET STATS — Both Ledger and On-Chain
 // ──────────────────────────────────────────────────────────────────────
 async function getUnifiedMarketStats() {
   const { safeQuery: query } = require('../db/pool');
   
-  const [volume, count, listings, retired, walletListings] = await Promise.all([
+  const [volume, count, ledgerListings, onChainListings, retired] = await Promise.all([
     query(`SELECT COALESCE(SUM(subtotal_inr), 0) AS total FROM trades WHERE status = 'completed'`),
     query(`SELECT COUNT(*) FROM trades WHERE status = 'completed'`),
     query(`SELECT COUNT(*) FROM ledger_listings WHERE active = TRUE AND amount_remaining > 0 AND (expires_at IS NULL OR expires_at > NOW())`),
+    query(`SELECT COUNT(*) FROM carbon_batches WHERE listing_id_onchain IS NOT NULL AND admin_status = 'approved' AND listed_quantity > 0`),
     query(`SELECT COALESCE(SUM(retired_credits), 0) AS total FROM carbon_batches`),
-    query(`SELECT COUNT(*) FROM market_listings WHERE active = TRUE AND amount_remaining > 0 AND (expires_at IS NULL OR expires_at > NOW())`),
   ]);
+  
+  const ledgerCount = parseInt(ledgerListings.rows[0].count, 10);
+  const onChainCount = parseInt(onChainListings.rows[0].count, 10);
   
   return {
     totalVolumeINR: parseFloat(volume.rows[0].total),
     totalTrades: parseInt(count.rows[0].count, 10),
-    activeListings: parseInt(listings.rows[0].count, 10) + parseInt(walletListings.rows[0].count, 10),
-    ledgerListings: parseInt(listings.rows[0].count, 10),
-    walletListings: parseInt(walletListings.rows[0].count, 10),
+    activeListings: ledgerCount + onChainCount,
+    ledgerListings: ledgerCount,
+    walletListings: onChainCount,
     totalRetired: parseInt(retired.rows[0].total, 10),
   };
 }

@@ -30,7 +30,7 @@ CREATE TYPE order_side AS ENUM (
 
 -- Marketplace Orders
 CREATE TABLE marketplace_orders (
-    order_id              UUID PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+    order_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     listing_id            UUID NOT NULL REFERENCES marketplace_listings(listing_id) ON DELETE CASCADE,
     
     -- Parties
@@ -41,7 +41,6 @@ CREATE TABLE marketplace_orders (
     order_type            order_type NOT NULL,
     side                  order_side NOT NULL,
     state                 order_state DEFAULT 'DRAFT',
-    side                  order_side NOT NULL,
     
     -- Quantities
     quantity              BIGINT NOT NULL,

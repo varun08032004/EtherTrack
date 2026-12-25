@@ -3,10 +3,12 @@
 
 import { safeQuery as query, withTransaction } from '../../../db/pool.js';
 import { v4 as uuidv4 } from 'uuid';
-
-// Use require for CommonJS modules at runtime
-const { getEffectiveBuyerFeeBps, getEffectiveSellerFeeBps } = require('../../services/pricing.js');
-const { PLAN_CONFIG } = require('../../routes/subscription.js');
+import { SettlementEngine } from '../settlement/SettlementEngine.js';
+import { ListingService } from '../listing/ListingService.js';
+import { TradeService } from '../trade/TradeService.js';
+import { inventoryService } from '../inventory/InventoryService.js';
+import { getEffectiveBuyerFeeBps, getEffectiveSellerFeeBps } from '../../services/pricing.js';
+import { PLAN_CONFIG } from '../../routes/subscription.js';
 
 declare const process: {
   env: {
@@ -14,6 +16,11 @@ declare const process: {
     [key: string]: string | undefined;
   };
 };
+
+// Initialize services
+const settlementEngine = new SettlementEngine();
+const listingService = new ListingService();
+const tradeService = new TradeService(settlementEngine, listingService);
 
 export interface Order {
     order_id: string;
@@ -319,8 +326,8 @@ export class OrderBookService {
         return { matched: filledQuantity > 0, filledQuantity, trades };
     }
 
-    /**
-     * Execute a trade between buyer and seller
+/**
+     * Execute a trade between buyer and seller using SettlementEngine and InventoryService
      */
     static async executeTrade(data: {
         listing: any; // Listing object with batch_id, token_id
@@ -330,105 +337,58 @@ export class OrderBookService {
         quantity: number;
         price_per_credit_inr: number;
     }): Promise<any> {
-        // Destructure for easier access inside callbacks
         const { listing, order_id, buyer_id, seller_id, quantity, price_per_credit_inr } = data;
         const { listing_id, batch_id, token_id } = listing;
         const total_price_inr = quantity * price_per_credit_inr;
-        const trade_id = uuidv4();
-        const tx_hash = null; // Will be populated when chain transaction is confirmed
 
-        // Fetch buyer and seller subscription plans to get dynamic platform fees
-        const { rows: [buyer] } = await query(
-            `SELECT subscription_plan, subscription_cycle FROM users WHERE id = $1`,
-            [buyer_id]
-        );
-        const { rows: [seller] } = await query(
-            `SELECT subscription_plan, subscription_cycle FROM users WHERE id = $1`,
-            [seller_id]
-        );
-
-        const buyerPlan = buyer?.subscription_plan || 'free';
-        const buyerCycle = buyer?.subscription_cycle || 'annual';
-        const sellerPlan = seller?.subscription_plan || 'free';
-        const sellerCycle = seller?.subscription_cycle || 'annual';
-
-        // Get dynamic platform fees from pricing service (separate buyer/seller fees)
-        const buyerFeeBps = await getEffectiveBuyerFeeBps(buyerPlan, buyerCycle, PLAN_CONFIG);
-        const sellerFeeBps = await getEffectiveSellerFeeBps(sellerPlan, sellerCycle, PLAN_CONFIG);
-
-        // Calculate fees (platform fee includes 18% GST)
-        const buyer_fee_inr = Math.round(total_price_inr * buyerFeeBps / 10000);
-        const seller_fee_inr = Math.round(total_price_inr * sellerFeeBps / 10000);
-        const platform_fee_inr = buyer_fee_inr + seller_fee_inr;
-
-        // GST on platform fee (18% on the platform fee amount)
-        // The platform_fee_bps already includes the platform's margin
-        // We add 18% GST on top of the platform fee
-        const platform_fee_gst_inr = Math.round(platform_fee_inr * 1800 / 10000);
-
-        const buyer_pays_inr = total_price_inr + buyer_fee_inr;
-        const seller_receives_inr = total_price_inr - seller_fee_inr;
-        const platform_net_inr = platform_fee_inr + platform_fee_gst_inr;
-
-        await withTransaction(async (client) => {
-// Create trade record
-            await client.query(
-                `INSERT INTO trades (
-                    trade_id, listing_id, buyer_id, seller_id, batch_id, token_id,
-                    quantity, price_per_credit_inr, subtotal_inr,
-                    buyer_fee_inr, seller_fee_inr, total_fee_inr, gst_inr,
-                    buyer_pays_inr, seller_receives_inr, platform_net_inr,
-                    payment_mode, status, buyer_inr_deducted, seller_inr_credited,
-                    inr_settlement_at, completed_at, chain_status
-                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'completed',$17,$18,NOW(),$19,'pending')`,
-                [
-                    uuidv4(), listing_id, buyer_id, seller_id, batch_id, token_id,
-                    quantity, price_per_credit_inr, total_price_inr,
-                    buyer_fee_inr, seller_fee_inr, platform_fee_inr, platform_fee_gst_inr,
-                    buyer_pays_inr, seller_receives_inr, platform_net_inr,
-                    'inr_wallet', true, true, new Date(), tx_hash
-                ]
-            );
-
-            // Update wallet balances
-            await client.query(
-                `UPDATE users SET inr_balance = inr_balance - $1, updated_at = NOW() WHERE id = $2`,
-                [buyer_pays_inr, buyer_id]
-            );
-
-            await client.query(
-                `UPDATE users SET inr_balance = inr_balance + $1, updated_at = NOW() WHERE id = $2`,
-                [seller_receives_inr, seller_id]
-            );
-
-            // Platform fee (including GST)
-            await client.query(
-                `UPDATE users SET inr_balance = inr_balance + $1, updated_at = NOW() WHERE id = $2`,
-                [platform_net_inr, process.env.COMPANY_USER_ID]
-            );
-
-            // Record wallet transactions
-            await client.query(
-                `INSERT INTO wallet_transactions (transaction_id, user_id, type, method, amount, status, notes, trade_type)
-                 VALUES ($1,'debit','inr',$1,'success',$2,'buy_credit')`,
-                [buyer_pays_inr, buyer_id, `Purchase ${quantity} credits @ ₹${price_per_credit_inr}`]
-            );
-
-            await client.query(
-                `INSERT INTO wallet_transactions (transaction_id, user_id, type, method, amount, status, notes, trade_type)
-                 VALUES ($1,'credit','inr',$1,'success',$2,'sell_credit')`,
-                [seller_receives_inr, seller_id, `Sale ${quantity} credits @ ₹${price_per_credit_inr}`]
-            );
-
-            // Platform fee (including GST)
-            await client.query(
-                `INSERT INTO wallet_transactions (transaction_id, user_id, type, method, amount, status, notes, trade_type)
-                 VALUES ($1,'credit','inr',$1,'success',$2,'platform_fee')`,
-                [platform_net_inr, process.env.COMPANY_USER_ID, `Platform fee: trade ${trade_id}`]
-            );
+        // Generate quote and create trade via SettlementEngine
+        const quote = await settlementEngine.generateQuote(listing_id, quantity, buyer_id, 'inr_wallet');
+        const trade = await tradeService.createTrade(quote, buyer_id, { 
+          razorpayOrderId: order_id 
         });
 
-        return { trade_id: uuidv4(), total_price_inr, buyer_fee_inr, seller_fee_inr };
+        // Transition to VALIDATED (payment verified)
+        await settlementEngine.transitionToValidated(trade.tradeId);
+
+        // Reserve funds (auto-capture for inr_wallet)
+        await settlementEngine.transitionToFundsReserved(trade.tradeId);
+
+        // Reserve credits
+        await settlementEngine.transitionToCreditsReserved(trade.tradeId);
+
+        // Execute credit transfer
+        await settlementEngine.transitionToSettlementPending(trade.tradeId);
+        await settlementEngine.transitionToCreditTransferSubmitted(trade.tradeId, []);
+        await settlementEngine.transitionToCreditTransferConfirmed(trade.tradeId);
+
+        // Payment is already settled (inr_wallet)
+        await settlementEngine.transitionToPaymentSettled(trade.tradeId, {
+          providerReference: order_id,
+          capturedAt: new Date()
+        });
+
+        // Collect fees
+        await settlementEngine.transitionToFeesCollected(trade.tradeId);
+
+        // Pay seller
+        await settlementEngine.transitionToSellerPaid(trade.tradeId);
+
+        // Credit buyer (this commits the reservation)
+        await inventoryService.commitReservation({
+          sellerId: trade.sellerId,
+          buyerId: trade.buyerId,
+          assetId: trade.assetId,
+          custodyType: trade.sellerCustodyType,
+          quantity: trade.quantity,
+          tradeId: trade.tradeId,
+        });
+
+        await settlementEngine.transitionToBuyerCredited(trade.tradeId);
+
+        // Final settlement
+        await settlementEngine.transitionToSettled(trade.tradeId);
+
+        return { trade_id: trade.tradeId, total_price_inr: trade.buyerGross };
     }
 
     /**

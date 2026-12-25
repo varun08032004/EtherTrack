@@ -34,7 +34,17 @@ const router = express.Router();
 
 const ALLOWED_TYPES = new Set(['ghg-protocol', 'brsr', 'cdp', 'tcfd', 'gri']);
 
-const buildFilename = (type, year, orgName) => {
+// Data provenance types for report classification
+const PROVENANCE = {
+  DEMONSTRATION: 'DEMONSTRATION',      // Synthetic/test data
+  CUSTOMER_DRAFT: 'CUSTOMER_DRAFT',    // Customer data, not yet reviewed
+  CUSTOMER_REVIEWED: 'CUSTOMER_REVIEWED', // Customer data, reviewed & approved
+};
+
+// Test organization identifier (all-zeros UUID)
+const TEST_ORG_ID = '00000000-0000-0000-0000-000000000001';
+
+const buildFilename = (type, year, orgName, provenance = null) => {
   const safe = (s) => String(s || 'org').replace(/[^a-zA-Z0-9]/g, '_').slice(0, 40);
   const map = {
     'ghg-protocol': `ethertrack_ghg_protocol_FY${year}_${safe(orgName)}.pdf`,
@@ -43,7 +53,25 @@ const buildFilename = (type, year, orgName) => {
     'tcfd':         `ethertrack_tcfd_FY${year}_${safe(orgName)}.pdf`,
     'gri':          `ethertrack_gri_FY${year}_${safe(orgName)}.pdf`,
   };
-  return map[type] || `ethertrack_report_FY${year}.pdf`;
+  const base = map[type] || `ethertrack_report_FY${year}.pdf`;
+  if (provenance === PROVENANCE.DEMONSTRATION) {
+    return base.replace('.pdf', '_DEMONSTRATION.pdf');
+  }
+  return base;
+};
+
+// Determine data provenance for a report
+function determineProvenance(reqUser, orgId) {
+  // If using test org ID, it's a demonstration
+  if (orgId === TEST_ORG_ID) {
+    return PROVENANCE.DEMONSTRATION;
+  }
+  // If no org_id (individual user), treat as demonstration
+  if (!reqUser?.org_id) {
+    return PROVENANCE.DEMONSTRATION;
+  }
+  // Otherwise, customer draft (requires explicit review to become CUSTOMER_REVIEWED)
+  return PROVENANCE.CUSTOMER_DRAFT;
 };
 
 const buildAuditHash = (emissions = []) => {
@@ -55,7 +83,7 @@ const buildAuditHash = (emissions = []) => {
   return crypto.createHash('sha256').update(payload).digest('hex').toUpperCase().slice(0, 32);
 };
 
-const injectMetadata = async (pdfBuffer, { type, year, orgName, auditHash }) => {
+const injectMetadata = async (pdfBuffer, { type, year, orgName, auditHash, provenance }) => {
   try {
     const pdfDoc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
     const typeLabels = {
@@ -65,12 +93,26 @@ const injectMetadata = async (pdfBuffer, { type, year, orgName, auditHash }) => 
       'tcfd':         'TCFD Climate-related Financial Disclosures',
       'gri':          'GRI Sustainability Report',
     };
-    pdfDoc.setTitle(`${typeLabels[type] || type} — ${orgName} — FY ${year}`);
+    const provenanceLabel = provenance === PROVENANCE.DEMONSTRATION 
+      ? ' — DEMONSTRATION REPORT (SYNTHETIC DATA)'
+      : provenance === PROVENANCE.CUSTOMER_DRAFT
+      ? ' — DRAFT'
+      : '';
+    pdfDoc.setTitle(`${typeLabels[type] || type} — ${orgName} — FY ${year}${provenanceLabel}`);
     pdfDoc.setAuthor(orgName || 'EtherTrack');
+    pdfDoc.setSubject(`${provenance} — GHG / ESG Regulatory Report FY ${year}`);
     pdfDoc.setSubject(`GHG / ESG Regulatory Report FY ${year}`);
-    pdfDoc.setKeywords(['GHG','ESG','BRSR','CDP','TCFD','GRI','ISO 14064','CEA V20.0','DEFRA 2024','IPCC AR6','EtherTrack',`FY${year}`,orgName]);
+    pdfDoc.setKeywords(['GHG','ESG','BRSR','CDP','TCFD','GRI','ISO 14064','CEA V20.0','DEFRA 2024','IPCC AR6','EtherTrack',`FY${year}`,orgName, provenance]);
     pdfDoc.setProducer('EtherTrack Carbon Intelligence — Puppeteer/Chromium');
     pdfDoc.setCreator('EtherTrack Technologies Private Limited');
+    // Custom metadata for data provenance
+    pdfDoc.setCustomMetadata('EtherTrack:DataClass', provenance);
+    pdfDoc.setCustomMetadata('EtherTrack:DataClass:Description', 
+      provenance === PROVENANCE.DEMONSTRATION 
+        ? 'Synthetic test data — not verified customer data'
+        : provenance === PROVENANCE.CUSTOMER_DRAFT
+        ? 'Customer draft — not reviewed'
+        : 'Customer reviewed data');
     pdfDoc.setCreationDate(new Date());
     pdfDoc.setModificationDate(new Date());
     return Buffer.from(await pdfDoc.save());
@@ -175,20 +217,51 @@ async function assembleBrsrData(userId, year, reqUser = null) {
   // instead of "Organisation" with blank fields.
   const orgName = pr.company_name || reqUser?.company_name || 'Organisation';
 
+  // Merge BRSR Section A entity fields into profile for Section A template
+  const brsrEntity = brsr || {};
+  const profile = {
+    // From emission_profiles (base)
+    company_cin:   pr.company_cin    || reqUser?.company_cin    || brsrEntity.company_cin   || null,
+    company_gstin: pr.company_gstin  || reqUser?.company_gstin  || null,
+    company_pan:   pr.company_pan    || reqUser?.company_pan    || null,
+    company_type:  pr.company_type   || reqUser?.company_type   || null,
+    industry:      pr.industry       || reqUser?.industry_sector || brsrEntity.industry || null,
+    revenue_cr:    pr.revenue_cr     || null,
+    employees:     pr.employees      || null,
+    base_year:     pr.base_year      || null,
+    net_zero_year: pr.net_zero_year  || null,
+    // From BRSR Section A entity (for Section A template)
+    year_of_incorporation: brsrEntity.year_of_incorporation || pr.base_year || null,
+    registered_address: brsrEntity.registered_address || null,
+    corporate_address: brsrEntity.corporate_address || null,
+    email:         brsrEntity.email         || null,
+    telephone:     brsrEntity.telephone     || null,
+    website:       brsrEntity.website       || null,
+    stock_exchange: brsrEntity.stock_exchange || null,
+    paid_up_capital: brsrEntity.paid_up_capital || null,
+    contact_name:  brsrEntity.contact_name  || null,
+    contact_designation: brsrEntity.contact_designation || null,
+    contact_phone: brsrEntity.contact_phone || null,
+    contact_email: brsrEntity.contact_email || null,
+    reporting_boundary: brsrEntity.reporting_boundary || null,
+    // From emission_profiles
+    company_cin:   pr.company_cin    || reqUser?.company_cin    || brsrEntity.company_cin   || null,
+    company_gstin: pr.company_gstin  || reqUser?.company_gstin  || null,
+    company_pan:   pr.company_pan    || reqUser?.company_pan    || null,
+    company_type:  pr.company_type   || reqUser?.company_type   || null,
+    industry:      pr.industry       || reqUser?.industry_sector || brsrEntity.industry || null,
+    revenue_cr:    pr.revenue_cr     || null,
+    employees:     pr.employees      || null,
+    base_year:     pr.base_year      || null,
+    net_zero_year: pr.net_zero_year  || null,
+  };
+  // Ensure company_cin is set correctly (emission_profiles first, then BRSR)
+  profile.company_cin = pr.company_cin || reqUser?.company_cin || brsrEntity.company_cin || null;
+
   return {
     orgName,
     year,
-    profile: {
-      company_cin:   pr.company_cin    || reqUser?.company_cin    || null,
-      company_gstin: pr.company_gstin  || reqUser?.company_gstin  || null,
-      company_pan:   pr.company_pan    || reqUser?.company_pan    || null,
-      company_type:  pr.company_type   || reqUser?.company_type   || null,
-      industry:      pr.industry       || reqUser?.industry_sector || null,
-      revenue_cr:    pr.revenue_cr     || null,
-      employees:     pr.employees      || null,
-      base_year:     pr.base_year      || null,
-      net_zero_year: pr.net_zero_year  || null,
-    },
+    profile,
     brsr,
     energyData:  energyData || null,
     waterData:   waterData  || null,
@@ -214,7 +287,8 @@ router.post('/generate', authenticate, async (req, res) => {
   req.setTimeout(240000);
   res.setTimeout(240000);
 
-  const {
+  try {
+    const {
     reportType,
     orgName,
     year,
@@ -235,17 +309,13 @@ router.post('/generate', authenticate, async (req, res) => {
     wasteData   = null,
   } = req.body;
 
-  if (!ALLOWED_TYPES.has(reportType)) {
-    return res.status(400).json({ error: `Invalid report type. Allowed: ${[...ALLOWED_TYPES].join(', ')}` });
-  }
-  if (!year || !Number.isInteger(Number(year))) {
-    return res.status(400).json({ error: 'year is required and must be an integer' });
-  }
-  if (!Array.isArray(emissions)) {
-    return res.status(400).json({ error: 'emissions must be an array' });
-  }
+// Determine data provenance
+    const scopeId = reqUser?.org_id || req.user.id;
+    const provenance = determineProvenance(req.user, scopeId);
 
-  try {
+    // Determine orgName for the report
+    const resolvedOrgName = orgName || profile?.company_name || req.user.company_name || 'Organisation';
+
     let reportData;
 
     if (reportType === 'brsr') {
@@ -256,6 +326,9 @@ router.post('/generate', authenticate, async (req, res) => {
       // Merge DB data with verifier from request body (verifier not in DB yet)
       reportData = {
         ...dbData,
+        orgName: resolvedOrgName,
+        year: Number(year),
+        provenance,
         verifier:      verifier       || null,
         scope2Location: scope2Location ?? 0,
         scope2Market:   scope2Market   ?? 0,
@@ -269,8 +342,9 @@ router.post('/generate', authenticate, async (req, res) => {
       const safePrevEmissions = Array.isArray(previousYearEmissions) ? previousYearEmissions : [];
 
       reportData = {
-        orgName:               orgName || profile?.company_name || req.user.company_name || 'Organisation',
+        orgName:               resolvedOrgName,
         year:                  Number(year),
+        provenance,
         profile: {
           company_name:  req.user.company_name  || null,
           company_gstin: req.user.company_gstin || null,
@@ -298,8 +372,8 @@ router.post('/generate', authenticate, async (req, res) => {
       };
     }
 
-    console.log(`[reports] generating ${reportType} for ${reportData.orgName} FY ${year}`);
-    
+    console.log(`[reports] generating ${reportType} for ${reportData.orgName} FY ${year} [${provenance}]`);
+
     // Use PDF queue for async generation
     const rawPdf = await pdfQueue.generateReport(reportType, reportData);
 
@@ -308,9 +382,10 @@ router.post('/generate', authenticate, async (req, res) => {
       year:      Number(year),
       orgName:   reportData.orgName,
       auditHash: reportData.auditHash,
+      provenance: reportData.provenance,
     });
 
-    const filename = buildFilename(reportType, year, reportData.orgName);
+    const filename = buildFilename(reportType, year, reportData.orgName, reportData.provenance);
 
     res.setHeader('Content-Type',        'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

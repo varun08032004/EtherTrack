@@ -1399,6 +1399,7 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
       const methodologyVersionId = methodVersionResult.rows[0]?.version_id || methodologyTemplateId;
 
       // Get the calculation_id that was generated (we need to fetch it back)
+      // Use ON CONFLICT to handle idempotency - insert with SUCCESS status directly
       const insertResult = await pool.query(
         `INSERT INTO emission_calculations (
           calculation_id, idempotency_key, org_id, user_id, category_code, methodology_template,
@@ -1406,16 +1407,48 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           co2e, ghg_scope, calculation_details, metadata, factor_version_id, methodology_version_id,
           engine_version, unit_conversion_applied, normalized_quantity, normalized_unit,
           uncertainty_pct, ghg_breakdown, allocation_method, allocation_factor, allocation_basis,
-          verification_status, formula_id, formula_version, calculation_hash, input_hash, activity_id,
-          ghg_gas, co2e_basis
+          formula_id, formula_version, calculation_hash, input_hash, activity_id,
+          ghg_gas, co2e_basis, status, completed_at
         ) VALUES (
           gen_random_uuid(), $1, $2, $3, $4, $5,
           $6, $7, $8, $9, $10, $11, $12,
           $13, $14, $15, $16, $17, $18,
           $19, $20, $21, $22,
           $23, $24, $25, $26, $27,
-          $28, $29, $30, $31, $32, $33, $34, $35
-        ) RETURNING calculation_id`,
+          $28, $29, $30, $31, $32, $33, $34
+        ) ON CONFLICT (idempotency_key, org_id) DO UPDATE SET
+          quantity = EXCLUDED.quantity,
+          unit = EXCLUDED.unit,
+          date = EXCLUDED.date,
+          factor_code = EXCLUDED.factor_code,
+          factor_value = EXCLUDED.factor_value,
+          unit_numerator = EXCLUDED.unit_numerator,
+          unit_denominator = EXCLUDED.unit_denominator,
+          co2e = EXCLUDED.co2e,
+          ghg_scope = EXCLUDED.ghg_scope,
+          calculation_details = EXCLUDED.calculation_details,
+          metadata = EXCLUDED.metadata,
+          factor_version_id = EXCLUDED.factor_version_id,
+          methodology_version_id = EXCLUDED.methodology_version_id,
+          engine_version = EXCLUDED.engine_version,
+          unit_conversion_applied = EXCLUDED.unit_conversion_applied,
+          normalized_quantity = EXCLUDED.normalized_quantity,
+          normalized_unit = EXCLUDED.normalized_unit,
+          uncertainty_pct = EXCLUDED.uncertainty_pct,
+          ghg_breakdown = EXCLUDED.ghg_breakdown,
+          allocation_method = EXCLUDED.allocation_method,
+          allocation_factor = EXCLUDED.allocation_factor,
+          allocation_basis = EXCLUDED.allocation_basis,
+          formula_id = EXCLUDED.formula_id,
+          formula_version = EXCLUDED.formula_version,
+          calculation_hash = EXCLUDED.calculation_hash,
+          input_hash = EXCLUDED.input_hash,
+          activity_id = EXCLUDED.activity_id,
+          ghg_gas = EXCLUDED.ghg_gas,
+          co2e_basis = EXCLUDED.co2e_basis,
+          status = 'SUCCESS',
+          completed_at = NOW()
+        RETURNING calculation_id`,
         [
           request.idempotencyKey,
           request.organizationId,
@@ -1444,26 +1477,20 @@ private async persistCalculation(request: CalculationRequest, result: Calculatio
           result.allocation?.method || null,
           result.allocation?.factor.toString() || null,
           result.allocation?.basis || null,
-          'COMPLETED', // verification_status
           result.formulaId,
           result.formulaVersion,
           result.calculationHash,
           result.inputHash, // input_hash
           null, // activity_id (nullable, no matching activity in test)
           result.ghgGas,
-          result.co2eBasis
+          result.co2eBasis,
+          'SUCCESS', // status - set directly to SUCCESS
+          new Date().toISOString(), // completed_at
         ]
       );
 
       const calculationId = insertResult.rows[0]?.calculation_id;
       if (calculationId) {
-        // Update calculation status to SUCCESS
-        await safeQuery(
-          `UPDATE emission_calculations 
-           SET status = 'SUCCESS', completed_at = NOW() 
-           WHERE calculation_id = $1`,
-          [calculationId]
-        );
         
         // Post to GHG Ledger
         try {

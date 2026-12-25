@@ -29,6 +29,8 @@ const {
   cancelListingForOnChain,
 } = require('../services/minter');
 const logger = require('../services/logger');
+const { getEffectiveBuyerFeeBps, getEffectiveSellerFeeBps } = require('../services/pricing');
+const { pdfQueue } = require('../services/pdfQueue');
 
 // ── Request logger middleware with correlation ID ───────────────────────────────
 router.use((req, _res, next) => {
@@ -50,6 +52,32 @@ const auditLog = async (adminId, action, targetUserId, details) => {
     );
   } catch (e) { req.log.warn({ err: e.message }, '[operator-trading][auditLog] failed'); }
 };
+
+async function fireTradeInvoice({ tradeId, buyerId, projectName, standard, registrySerial, qty, subtotalINR, fees, paymentMode }) {
+  try {
+    const { rows: userRows } = await query(
+      `SELECT full_name, email FROM users WHERE id = $1`, [buyerId]
+    );
+    const user = userRows[0] || {};
+    const { generateTradeInvoice } = require('../services/invoice');
+    await generateTradeInvoice({
+      tradeId,
+      buyerName:   user.full_name || '',
+      buyerEmail:  user.email     || '',
+      projectName,
+      standard,
+      registrySerial,
+      qty,
+      subtotalINR,
+      buyerFeeINR:   fees.buyerFeeINR,
+      gstINR:        fees.gstINR,
+      totalPaidINR:  fees.buyerPaysINR,
+      paymentMode,
+    });
+  } catch (err) {
+    req.log.error('[operator-trading/fireTradeInvoice] failed (trade unaffected):', err.message);
+  }
+}
 
 // ══════════════════════════════════════════════════════════════════
 // Helper: Resolve the actual on-chain token holder for a user + tokenId
@@ -121,8 +149,24 @@ router.post('/list-credit', authenticate, requireKYC, assetActionLimiter, async 
       (durationDays || 30) * 86400
     );
 
+    // Update carbon_batches with on-chain listing info so it appears in market
+    const priceInINRFinal = priceInINR || Math.round(parseFloat(priceInEth) * 280000);
+    await query(
+      `UPDATE carbon_batches
+       SET listing_id_onchain = $1,
+           price_per_credit_inr = $2,
+           listed_quantity = $3,
+           updated_at = NOW()
+       WHERE token_id = $4 AND developer_id = $5`,
+      [result.listingId, priceInINRFinal, amount, tokenId, req.user.id]
+    );
+
     await auditLog(req.user.id, 'CREDIT_LISTED_OPERATOR', req.user.id,
       `tokenId=${tokenId} amount=${amount} listingId=${result.listingId} TX: ${result.txHash}`);
+
+    // Invalidate market cache
+    const { invalidateEntity } = require('../services/cacheStrategy');
+    await invalidateEntity('market', 'listings');
 
     return res.json({
       message: 'Credit listed successfully',
@@ -178,8 +222,22 @@ router.post('/delist-credit', authenticate, assetActionLimiter, async (req, res)
 
     const result = await cancelListingForOnChain(sellerWallet, listingIdOnchain);
 
+    // Clear on-chain listing info from carbon_batches
+    await query(
+      `UPDATE carbon_batches
+       SET listing_id_onchain = NULL,
+           listed_quantity = 0,
+           updated_at = NOW()
+       WHERE listing_id_onchain = $1 AND developer_id = $2`,
+      [listingIdOnchain, req.user.id]
+    );
+
     await auditLog(req.user.id, 'CREDIT_DELISTED_OPERATOR', req.user.id,
       `listingId=${listingIdOnchain} TX: ${result.txHash}`);
+
+    // Invalidate market cache
+    const { invalidateEntity } = require('../services/cacheStrategy');
+    await invalidateEntity('market', 'listings');
 
     return res.json({
       message: 'Listing cancelled successfully',
@@ -274,6 +332,87 @@ router.post('/retire-credit-ledger', authenticate, requireKYC, assetActionLimite
     });
   } catch (e) {
     req.log.error('[retire-credit-ledger]', e.message);
+    return res.status(500).json({ error: 'Retirement failed. Please try again.' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════
+// POST /api/portfolio/retire-credit
+// Operator-executed on-chain retirement for wallet-based users.
+// The backend calls retireCreditFor on the token contract using the
+// operator wallet (same as minter). Requires user to have enough
+// balance on-chain for the tokenId.
+// ═════════════════════════════════════════════════════════════════
+router.post('/retire-credit', authenticate, requireKYC, assetActionLimiter, async (req, res) => {
+  const { tokenId, amount, scope, beneficiaryName, beneficiaryEntity, beneficiaryGstin, reportingStandard, purpose } = req.body;
+
+  if (tokenId == null || !amount || amount <= 0) {
+    return res.status(400).json({ error: 'tokenId and a positive amount are required' });
+  }
+
+  try {
+    // Resolve the actual on-chain token holder (custody wallet or user wallet)
+    const holderWallet = await getTokenHolderAddress(req.user.id, tokenId);
+    if (!holderWallet) {
+      return res.status(400).json({ error: 'No custody wallet found for this credit.' });
+    }
+
+    // Check on-chain balance
+    const { tokenContract } = require('../services/minter').getContracts();
+    const balance = await tokenContract.balanceOf(holderWallet, tokenId);
+    if (Number(balance) < amount) {
+      return res.status(400).json({
+        error: `Insufficient on-chain balance. Holder ${holderWallet} has ${balance} credits.`,
+      });
+    }
+
+    // Execute retirement on-chain
+    const { retireCreditForOnChain } = require('../services/minter');
+    const result = await retireCreditForOnChain(holderWallet, tokenId, amount);
+
+    await auditLog(req.user.id, 'CREDIT_RETIRED_ONCHAIN', req.user.id,
+      `tokenId=${tokenId} amount=${amount} holder=${holderWallet} TX: ${result.txHash}`);
+
+    // Update batch retired credits
+    await query(
+      `UPDATE carbon_batches
+       SET retired_credits = COALESCE(retired_credits, 0) + $1,
+           available_credits = GREATEST(0, available_credits - $1),
+           updated_at = NOW()
+       WHERE token_id = $2 AND developer_id = $3`,
+      [amount, tokenId, req.user.id]
+    );
+
+    // [CERT-RETIREMENT] Issue Certificate of Retirement
+    let certId = null;
+    try {
+      const { issueRetirementCertificate } = require('../services/certificates');
+      certId = await issueRetirementCertificate({
+        userId: req.user.id,
+        tokenId,
+        quantity: amount,
+        txHash: result.txHash,
+        blockNumber: result.blockNumber,
+        custodyModel: 'wallet',
+        scope,
+        beneficiaryName,
+        beneficiaryEntity,
+        beneficiaryGstin,
+        reportingStandard,
+        purpose,
+      });
+    } catch (certErr) {
+      req.log.error('[retire-credit] certificate issuance failed (retirement unaffected):', certErr.message);
+    }
+
+    return res.json({
+      message: 'Credit retired successfully',
+      txHash: result.txHash,
+      blockNumber: result.blockNumber,
+      certId,
+    });
+  } catch (e) {
+    req.log.error('[retire-credit]', e.message);
     return res.status(500).json({ error: 'Retirement failed. Please try again.' });
   }
 });
@@ -424,12 +563,24 @@ const withRazorpay = (fn) => razorpayBreaker.execute(async () => {
   return fn(rzp);
 });
 
-const PLATFORM_FEE_BPS = 100;
-const GST_RATE         = 0.18;
+const GST_RATE = 0.18;
 
-function calcLedgerFees(subtotalINR) {
-  const buyerFeeINR   = parseFloat((subtotalINR * PLATFORM_FEE_BPS / 2 / 10000).toFixed(2));
-  const sellerFeeINR  = parseFloat((subtotalINR * PLATFORM_FEE_BPS / 2 / 10000).toFixed(2));
+// Dynamic fee calculation for ledger flow based on user subscription plans
+async function calcLedgerFees(subtotalINR, buyerId, sellerId) {
+  const { rows: users } = await query(
+    `SELECT id, subscription_plan FROM users WHERE id IN ($1, $2)`,
+    [buyerId, sellerId]
+  );
+  const buyerPlan = users.find(u => u.id === buyerId)?.subscription_plan || 'starter';
+  const sellerPlan = users.find(u => u.id === sellerId)?.subscription_plan || 'starter';
+  
+  const [buyerFeeBps, sellerFeeBps] = await Promise.all([
+    getEffectiveBuyerFeeBps(buyerPlan, 'annual', require('./subscription').PLAN_CONFIG).catch(() => 100),
+    getEffectiveSellerFeeBps(sellerPlan, 'annual', require('./subscription').PLAN_CONFIG).catch(() => 100)
+  ]);
+
+  const buyerFeeINR   = parseFloat((subtotalINR * buyerFeeBps / 10000).toFixed(2));
+  const sellerFeeINR  = parseFloat((subtotalINR * sellerFeeBps / 10000).toFixed(2));
   const totalFeeINR   = parseFloat((buyerFeeINR + sellerFeeINR).toFixed(2));
   const gstINR        = parseFloat((totalFeeINR * GST_RATE).toFixed(2));
   const buyerPaysINR  = parseFloat((subtotalINR + buyerFeeINR + gstINR / 2).toFixed(2));
@@ -465,7 +616,7 @@ router.post('/ledger-checkout-order', authenticate, requireKYC, assetActionLimit
     }
 
     const subtotalINR = parseFloat((listing.price_per_credit_inr * quantity).toFixed(2));
-    const fees = calcLedgerFees(subtotalINR);
+    const fees = await calcLedgerFees(subtotalINR, req.user.id, listing.seller_id);
 
     // Razorpay requires minimum ₹100
     if (fees.buyerPaysINR < 100) {
@@ -648,6 +799,29 @@ router.post('/ledger-checkout-verify', authenticate, requireKYC, assetActionLimi
       } catch (certErr) {
         req.log.error('[ledger-checkout-verify] certificate issuance failed (trade unaffected):', certErr.message);
       }
+
+      // Generate GST invoice for the trade (async, non-blocking)
+      try {
+        const { rows: batchRows } = await query(
+          `SELECT project_name, standard, registry_serial FROM carbon_batches WHERE token_id = $1 LIMIT 1`,
+          [listing.token_id]
+        );
+        const batch = batchRows[0] || {};
+        fireTradeInvoice({
+          tradeId,
+          buyerId: req.user.id,
+          projectName: batch.project_name || 'Carbon Credits',
+          standard: batch.standard,
+          registrySerial: batch.registry_serial,
+          qty: quantity,
+          subtotalINR,
+          fees,
+          paymentMode: 'direct_razorpay',
+        });
+      } catch (invErr) {
+        req.log.error('[ledger-checkout-verify] invoice generation failed (trade unaffected):', invErr.message);
+      }
+
     } catch (chainErr) {
       await query(`UPDATE trades SET chain_status = 'failed' WHERE id = $1`, [tradeId]).catch(() => {});
       await auditLog(req.user.id, 'LEDGER_TRADE_ONCHAIN_SETTLEMENT_FAILED', req.user.id,
@@ -769,7 +943,7 @@ router.get('/my-ledger-credits', authenticate, async (req, res) => {
                 ORDER BY c.created_at DESC LIMIT 1) AS cert_id,
               ll.id AS ledger_listing_id, ll.amount_remaining AS listed_amount
        FROM credit_ledger_balances clb
-       LEFT JOIN carbon_batches cb ON cb.token_id = clb.token_id AND cb.user_id = clb.user_id
+       LEFT JOIN carbon_batches cb ON cb.token_id = clb.token_id AND cb.developer_id = clb.user_id
        LEFT JOIN ledger_listings ll ON ll.seller_id = clb.user_id
               AND ll.token_id = clb.token_id AND ll.active = TRUE
        WHERE clb.user_id = $1 AND clb.balance > 0`,

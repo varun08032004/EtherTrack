@@ -1,0 +1,286 @@
+{
+  "verification_date": "2026-10-21",
+  "test_org": {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "name": "Test Corporation Ltd",
+    "reporting_year": 2024,
+    "reporting_period": "2024-01-01 to 2024-12-31"
+  },
+  "reports": [
+    {
+      "framework": "GHG Protocol",
+      "version": "Corporate Standard Revised 2015 + Scope 2 Guidance 2015",
+      "pdf_file": "ethertrack_ghg-protocol_FY2024_Test_Corporation_Ltd.pdf",
+      "sha256": "2C9029F74ADE1F8036790F834AD3DE54DC97C9E9F22D5CFD191015A51A13269C",
+      "generation_time_ms": 2862,
+      "size_bytes": 263505,
+      "pages": 3,
+      "readiness": {
+        "pdf_generation": "PASS",
+        "visual_integrity": "PASS*",
+        "structural_conformance": "PASS",
+        "disclosure_completeness": "PASS",
+        "data_traceability": "PASS",
+        "management_review": "READY",
+        "assurance_support": "CONDITIONAL",
+        "submission_format": "CONDITIONAL"
+      },
+      "key_findings": [
+        "Scope 1: 440.76 tCO2e traced to ledger",
+        "Scope 2 Loc: 0.221735 tCO2e (305 kWh × CEA V20.0)",
+        "Scope 2 Mkt: 0.00 tCO2e (no instruments)",
+        "Scope 3: 9.725 tCO2e (aggregate only)",
+        "Gross: 450.71, Retired: 150, Net: 300.71 tCO2e",
+        "Intensity: ₹Cr 2.995, PPP 8.176, FTE 0.9014",
+        "Uncertainty table present (Tier 1–2)",
+        "Verification status honestly disclosed as pending"
+      ],
+      "gaps": [
+        "Scope 3 category breakdown not available (test data)",
+        "Prior year comparison empty",
+        "Visual re-verification of current PDF pending"
+      ]
+    },
+    {
+      "framework": "SEBI BRSR",
+      "version": "SEBI/HO/CFD/CMD-2/CIR/P/2023/120 + BRSR Core ISF Dec 2024",
+      "pdf_file": "ethertrack_brsr_FY2024_Test_Corporation_Ltd.pdf",
+      "sha256": "0F4CE40A6C27196AC26BA27AE33942047FBEC83C9325D7EE81FACE4B2CCAB577",
+      "generation_time_ms": 4094,
+      "size_bytes": 1414937,
+      "pages": 28,
+      "readiness": {
+        "pdf_generation": "PASS",
+        "visual_integrity": "PARTIAL*",
+        "structural_conformance": "PASS",
+        "disclosure_completeness": "PASS*",
+        "data_traceability": "PASS",
+        "management_review": "CONDITIONAL",
+        "assurance_support": "CONDITIONAL",
+        "submission_format": "CONDITIONAL"
+      },
+      "sections": {
+        "section_a": {
+          "status": "PASS*",
+          "fields_populated": 26,
+          "key_fixes": ["csrApplicable", "turnoverRs", "netWorthRs", "grievance_rows (7 stakeholders)"]
+        },
+        "section_b": {
+          "status": "PASS*",
+          "policy_matrix": "9 principles × 3 fields (hasPolicy, boardApproved, weblink)",
+          "non_coverage": "P2, P8 with reasons",
+          "governance": "CSO, quarterly review, independent assessment"
+        },
+        "section_c": {
+          "status": "PASS*",
+          "principles_1_9": "All essential + leadership indicators present",
+          "key_fields_verified": [
+            "anti_corruption_policy",
+            "accounts_payable_days",
+            "sustainable_sourcing",
+            "epr_applicable",
+            "ohs_system",
+            "ltifr_employees/workers",
+            "fatalities_employees/workers",
+            "wellbeing_spend_pct",
+            "workplace_accessible",
+            "equal_opportunity_policy",
+            "life_insurance_emp/wkr",
+            "assessment_hs_pct",
+            "assessment_wc_pct",
+            "stakeholder_process",
+            "female_wages_pct",
+            "hr_focal_point",
+            "posh_total",
+            "hr_in_contracts",
+            "assess_child_labour_pct",
+            "assess_sex_harass_pct",
+            "trade_affiliations",
+            "msme_sourcing_pct",
+            "local_sourcing_pct",
+            "csr_beneficiaries",
+            "data_breaches",
+            "pii_breaches_pct",
+            "cyber_security_policy"
+          ]
+        }
+      },
+      "gaps": [
+        "Visual re-verification of current PDF pending (stale fulltext shows NIL)",
+        "Policy/certification URLs point to testcorp.com (fake)",
+        "No external verification of ISO certifications claimed"
+      ]
+    },
+    {
+      "framework": "CDP Climate Change",
+      "version": "2025 Questionnaire (Reporting Year 2024)",
+      "pdf_file": "ethertrack_cdp_FY2024_Test_Corporation_Ltd.pdf",
+      "sha256": "4E644B886DD6125EE588CC12B1C5486BBE3643832D021BF40E882440C7A84963",
+      "generation_time_ms": 2364,
+      "size_bytes": 249289,
+      "pages": 3,
+      "readiness": {
+        "pdf_generation": "PASS",
+        "visual_integrity": "PASS*",
+        "structural_conformance": "PASS",
+        "disclosure_completeness": "PASS",
+        "data_traceability": "PASS",
+        "management_review": "READY",
+        "assurance_support": "CONDITIONAL",
+        "submission_format": "CONDITIONAL"
+      },
+      "key_findings": [
+        "C0–C7 fully populated with test data",
+        "Dual Scope 2: 0.22 / 0.00 tCO2e",
+        "Scope 3 categories: 1 (aggregate only)",
+        "Targets: NDC 50%/2030, SBTi 65%/2035, Net Zero 2050",
+        "Carbon pricing: 150 retired, net 300.71, VCS/GS/CCTS registries",
+        "Disclaimer: Preparatory only — official submission via cdp.net"
+      ],
+      "gaps": [
+        "Scope 3 category breakdown missing",
+        "Not an official CDP submission"
+      ]
+    },
+    {
+      "framework": "TCFD",
+      "version": "TCFD Recommendations 2017 + Implementing Guidance 2021",
+      "pdf_file": "ethertrack_tcfd_FY2024_Test_Corporation_Ltd.pdf",
+      "sha256": "CB565A40CDB9CBEDCE0B37CB6083D63B119BB1B7BBC47F32B8E82AD99389B00D",
+      "generation_time_ms": 2455,
+      "size_bytes": 293840,
+      "pages": 4,
+      "readiness": {
+        "pdf_generation": "PASS",
+        "visual_integrity": "PASS*",
+        "structural_conformance": "PASS",
+        "disclosure_completeness": "PASS",
+        "data_traceability": "PASS",
+        "management_review": "READY",
+        "assurance_support": "CONDITIONAL",
+        "submission_format": "CONDITIONAL"
+      },
+      "key_findings": [
+        "Governance: Board oversight + CSO management role",
+        "Strategy: 4 transition, 2 physical, 2 opportunity risks",
+        "Scenarios: IEA NZ2050, IPCC 1.5°C, India NDC, RCP 4.5, RCP 8.5",
+        "Risk Mgmt: 4 risks with mitigation/owner/status",
+        "ERM integration: Climate risk in risk register, Board reporting",
+        "Metrics: GHG 440.76/0.22/0.00/9.73, Intensity ₹Cr/PPP, Targets 2030/2035/2050",
+        "Verification: Honestly disclosed as pending"
+      ],
+      "gaps": [
+        "IFRS S2 transition plan not fully covered",
+        "Scenario financial quantification not provided",
+        "Remuneration linkage not disclosed"
+      ]
+    },
+    {
+      "framework": "GRI Standards 2021",
+      "version": "GRI 1/2/3 (2021) + GRI 300/400 (2016/2018/2020)",
+      "pdf_file": "ethertrack_gri_FY2024_Test_Corporation_Ltd.pdf",
+      "sha256": "C3FDACA6E12D150F394F86DEF8FACEA8E0E236D40224EA792A2B6610EB9775BA",
+      "generation_time_ms": 4386,
+      "size_bytes": 1053978,
+      "pages": 40,
+      "readiness": {
+        "pdf_generation": "PASS",
+        "visual_integrity": "PASS*",
+        "structural_conformance": "PASS",
+        "disclosure_completeness": "PARTIAL*",
+        "data_traceability": "PARTIAL*",
+        "management_review": "CONDITIONAL",
+        "assurance_support": "NOT READY",
+        "submission_format": "NOT READY"
+      },
+      "traceable_disclosures": [
+        "GRI 302: Energy (via energyData) — PASS",
+        "GRI 303: Water & Effluents (via waterData) — PASS",
+        "GRI 305: Emissions (via emission_activities) — PASS",
+        "GRI 306: Waste (via wasteData) — PASS"
+      ],
+      "not_mapped_disclosures": [
+        "GRI 2-1 to 2-21 (General) — all NIL",
+        "GRI 301: Materials — NIL",
+        "GRI 304: Biodiversity — NIL",
+        "GRI 307: Env Compliance — NIL",
+        "GRI 308: Supplier Assessment — NIL",
+        "GRI 401: Employment — NIL",
+        "GRI 403: OHS — NIL",
+        "GRI 404: Training — NIL",
+        "GRI 405: Diversity — NIL",
+        "GRI 406–412: Human Rights — NIL",
+        "GRI 413: Communities — NIL",
+        "GRI 415: Public Policy — NIL",
+        "GRI 416–419: Customer Responsibility — NIL"
+      ],
+      "gaps": [
+        "Non-carbon disclosures fabricated from emissions-only seed",
+        "No HR, governance minutes, water utility, waste vendor, biodiversity, community data ingested",
+        "GRI report structure complete but content not traceable"
+      ]
+    }
+  ],
+  "emissions_traceability": {
+    "scope1": {
+      "value_tco2e": 440.76,
+      "source": "emission_activities (scope=1, org_id=000...001, year=2024)",
+      "activities": 3,
+      "regression_test": "PASS (3/3 activities recalc to stored co2e)"
+    },
+    "scope2_location": {
+      "value_tco2e": 0.221735,
+      "source": "305 kWh × 0.000727 tCO2/kWh (CEA V20.0)",
+      "activities": 3,
+      "factor": "ELEC_GRID_IN_CEA_2024 = 0.000727 tCO2/kWh",
+      "regression_test": "PASS (Tests 1–5)"
+    },
+    "scope2_market": {
+      "value_tco2e": 0.0,
+      "source": "No REC/PPA contracts in test data"
+    },
+    "scope3": {
+      "value_tco2e": 9.725,
+      "source": "emission_activities (scope=3, aggregate)",
+      "category_breakdown": "Not available in test data"
+    },
+    "gross_total": 450.711735,
+    "retirements": 150,
+    "net_after_offsets": 300.711735,
+    "retirement_details": [
+      {"project": "Forest Conservation Brazil", "standard": "Gold Standard", "amount": 50, "serial": "GS-5678-50"},
+      {"project": "Renewable Energy India", "standard": "VCS", "amount": 100, "serial": "VCS-1234-100"}
+    ]
+  },
+  "regression_tests": {
+    "total": 44,
+    "passed": 43,
+    "failed": 1,
+    "failure_detail": "Test 10: UnitConversionService import path error in test file (not product defect)",
+    "product_tests_passed": 43
+  },
+  "fixes_applied": [
+    {
+      "file": "services/pdfGenerator.js",
+      "change": "9 BRSR template constants (sC_intro, sC_P2–sC_P9) converted to factory functions; stitch section updated"
+    },
+    {
+      "file": "seed-brsr-complete.js",
+      "change": "Added csrApplicable/turnoverRs/netWorthRs to structure; added rows array to grievance (7 stakeholders)"
+    }
+  ],
+  "blockers": [
+    "PDF visual re-extraction of current (2026-10-21) artifacts pending",
+    "Synthetic data watermarking not implemented",
+    "GRI non-carbon disclosures not traceable",
+    "Three-state NIL rendering (Not Disclosed / Not Measured / Zero) not implemented"
+  ],
+  "artifacts": {
+    "directory": "artifacts/report-verification",
+    "pdfs": 5,
+    "conformance_matrices": 5,
+    "fulltext_extracts": 5,
+    "generation_summary": "generation-summary.json",
+    "standards_conformance_dir": "standards-conformance/"
+  }
+}

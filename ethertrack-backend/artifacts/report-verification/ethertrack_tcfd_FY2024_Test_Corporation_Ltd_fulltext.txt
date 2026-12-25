@@ -1,0 +1,162 @@
+E T H E R T R A C K T E C H N O L O G I E S P R I V A T E L I M I T E D
+Task Force on Climate-related Financial
+Disclosures
+TCFD Framework · 4 Pillars: Governance · Strategy · Risk Management · Metrics & Targets
+Test Corporation Ltd
+FY 2024
+Generated: 19 Oct 2026
+Blockchain verified · EtherTrack
+P I L L A R 1 — G O V E R N A N C E
+a) Board Oversight of Climate-related Risks & Opportunities
+ELEMENT 	DISCLOSURE
+Board-level oversight body 	Board of Directors via ESG / Sustainability Committee
+Frequency of board review 	At least annually; material climate events reviewed as needed
+Climate information sources 	EtherTrack Carbon Intelligence Platform — real-time GHG dashboard
+Climate in board mandate 	Climate risk included in Board risk register and annual strategic review
+b) Management Role in Assessing & Managing Climate Issues
+ELEMENT 	DISCLOSURE
+Responsible executive 	Chief Sustainability Officer (or designated ESG lead)
+Reporting line 	Reports to CEO; climate metrics presented to Board quarterly
+Management processes 	Annual GHG inventory, BRSR materiality assessment, target monitoring via EtherTrack
+Employee incentives 	ESG KPIs incorporated into senior management performance objectives
+P I L L A R 2 — S T R A T E G Y
+a) Climate Risks & Opportunities Identified
+TYPE 	RISK / OPPORTUNITY 	TIME HORIZON POTENTIAL FINANCIAL IMPACT
+Transition 	India CCTS carbon pricing (Oct 2026
+compliance launch)
+Short (1–3
+yrs)
+Additional compliance cost on emissions
+above allocation
+Transition 	India NDC policy tightening — BRSR mandatory
+disclosure expansion
+Medium (3–10
+yrs)
+Regulatory penalties; reputational risk
+Transition 	Market shift: low-carbon product demand from
+customers
+Medium 	Revenue opportunity or loss of
+contracts
+Physical
+(Acute)
+Extreme weather events disrupting operations
+/ supply chain
+Long (10+
+yrs)
+Business interruption losses; asset
+damage
+Physical
+(Chronic)
+Water stress at operational sites — GRI 303 Medium–Long 	Increased water costs; operational
+restrictions
+Opportunity 	Renewable energy procurement (Scope 2
+elimination via RECs/PPAs)
+Short 	Lower energy costs; improved ESG
+ratings
+Opportunity 	Carbon credit generation & CCTS CCC revenue Short–Medium New revenue stream from carbon markets
+b) Impact on Business, Strategy & Financial Planning
+10/19/26, 6:46 AM
+Page 1 of 4
+
+-- 1 of 4 --
+
+AREA 	IMPACT
+Products & Services Carbon footprint of goods tracked via EtherTrack; used for customer Scope 3 disclosures
+Supply Chain 	Supplier engagement on Scope 3 Cat 1 (Purchased Goods) — material category
+Capital Allocation Climate risk criteria integrated into capex decisions; renewable energy investments prioritised
+R&D 	Energy efficiency improvements and low-carbon technology adoption being evaluated
+c) Scenario Analysis
+SCENARIO 	DESCRIPTION 	TEMPERATURE
+IEA Net Zero 2050 	Full energy transition by 2050; strong carbon pricing globally 	1.5°C
+IPCC 1.5°C Pathway 	Rapid decarbonisation with high transition risk 	1.5°C
+India NDC 2030 	India's Nationally Determined Contribution commitments 	2°C
+RCP 4.5 	Moderate emissions — significant physical risk by 2050 	~2.5°C
+RCP 8.5 	High-emissions baseline — severe physical risk 	~4°C
+P I L L A R 3 — R I S K M A N A G E M E N T
+a) Process for Identifying & Assessing Climate Risks
+PROCESS ELEMENT 	DESCRIPTION
+Risk identification method Annual GHG inventory (EtherTrack) + BRSR materiality assessment + scenario analysis (1.5°C
+and 4°C pathways)
+Risk categories assessed 	Transition risks (policy, technology, market, reputation) and Physical risks (acute and
+chronic)
+Assessment frequency 	Annual formal review; continuous monitoring via EtherTrack dashboard
+Financial materiality
+threshold
+Risks assessed against quantitative financial impact thresholds per enterprise risk
+management policy
+Tools used 	EtherTrack Carbon Intelligence · IEA World Energy Outlook · IPCC AR6 Physical Risk Data
+b) Process for Managing Climate Risks
+RISK 	MITIGATION ACTION 	OWNER 	STATUS
+Carbon pricing / CCTS
+compliance
+GHG reduction roadmap; carbon credit retirement via
+EtherTrack
+CSO 	IN
+PROGRESS
+Scope 2 grid emissions 	Renewable energy procurement — RECs / PPAs / Green Tariff 	Operations 	PLANNED
+Scope 3 supply chain 	Supplier engagement; requiring GHG data from material
+suppliers
+Procurement PLANNED
+Water stress (physical) 	Water efficiency programme; GRI 303 monitoring via EtherTrack Operations 	IN
+PROGRESS
+Policy / regulatory risk 	BRSR Core compliance; CDP disclosure; proactive regulatory
+engagement
+CSO / Legal ACTIVE
+c) Integration into Enterprise Risk Management
+Climate risk is integrated into Test Corporation Ltd's enterprise risk management (ERM) framework. Physical and transition
+risks identified through TCFD analysis are mapped to the organisational risk register. Climate risk is reviewed by the Risk
+10/19/26, 6:46 AM
+Page 2 of 4
+
+-- 2 of 4 --
+
+Committee alongside financial, operational, and reputational risks. Material climate risks are reported to the Board of
+Directors at least annually.
+P I L L A R 4 — M E T R I C S & T A R G E T S
+GHG Emissions — FY 2024
+METRIC 	VALUE FY
+2024
+FY
+2023 	UNIT 	METHODOLOGY
+Scope 1 — Direct 	440.76 	— 	tCO₂e 	Activity-based · DEFRA 2024
+Scope 2 — Location-based 	0.22 	— 	tCO₂e 	CEA V20.0 Dec 2024 · 0.727
+tCO₂/MWh
+Scope 2 — Market-based 	0.00 	— 	tCO₂e 	Contractual instruments (REC/PPA)
+Scope 3 — Value chain (all 15 categories) 	9.73 	— 	tCO₂e 	Activity-based · All 15 categories
+TOTAL GROSS EMISSIONS 	450.71 	— 	tCO₂e 	GHG Protocol Corporate Standard
+Carbon Credits Retired 	150 	— 	tCO₂e 	EtherTrack · Blockchain-verified
+Net Emissions After Offset 	300.71 	— 	tCO₂e 	Gross minus retirements
+Revenue Intensity (₹Cr) 	2.995 	— 	tCO₂e/₹Cr 	Revenue-based
+Revenue Intensity — PPP-adjusted (ISF Dec
+2024)
+8.18 	— 	tCO₂e/$M
+PPP
+IMF WEO Apr 2025 · ₹27.3/intl.$
+Climate Targets
+TARGET 	TARGET YEAR REDUCTION vs BASE YEAR (2020) 	SCOPE 	STATUS
+50% reduction — India NDC aligned 	2030 	50% 	Scope 1 + 2 	IN PROGRESS
+SBTi 1.5°C aligned near-term target 	2035 	65% 	Scope 1 + 2 + 3 	PLANNED
+Net Zero — Paris Agreement Art. 4.1 	2050 	≥90% + offset residual 	All scopes 	COMMITTED
+V E R I F I C A T I O N S T A T U S — I S O 1 4 0 6 4 - 3
+⚠ Third-party verification pending. Contact hello@ethertrack.in to engage Bureau Veritas / DNV / EY / KPMG.
+D E C L A R A T I O N & A U T H O R I S E D S I G N A T O R Y
+I hereby confirm that the TCFD Climate Disclosure disclosures above are accurate and complete to the best of my knowledge, prepared in
+accordance with TCFD recommendations (2017, updated 2021) and applicable standards.
+NAME & DESIGNATION
+DIN / PAN
+DATE (DD/MM/YYYY)
+REVIEWER / CFO
+DATE (DD/MM/YYYY)
+COMPANY SEAL / STAMP
+10/19/26, 6:46 AM
+Page 3 of 4
+
+-- 3 of 4 --
+
+EtherTrack Technologies Private Limited · GHG Protocol · CEA V20.0 Dec 2024 (0.727 tCO₂/MWh) · DEFRA 2024 · IPCC AR6 GWP100 · Generated
+19/10/2026, 6:46:07 am
+10/19/26, 6:46 AM
+Page 4 of 4
+
+-- 4 of 4 --
+

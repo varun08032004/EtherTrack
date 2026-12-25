@@ -1,0 +1,15 @@
+{
+  "network": "localhost",
+  "chainId": "31337",
+  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "timestamp": "2026-12-02T11:12:52.994Z",
+  "contracts": {
+    "KYCRegistry": "0x1291Be112d480055DaFd8a610b7d1e203891C274",
+    "Treasury": "0x5f3f1dBD7B74C6B46e8c44f98792A1dAf8d69154",
+    "CarbonCreditToken": "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575",
+    "EmissionRegistry": "0xCD8a1C3ba11CF5ECfa6267617243239504a98d90",
+    "CCTSRegistry": "0x82e01223d51Eb87e16A03E24687EDF0F294da6f1",
+    "CCTSOffsetToken": "0x2bdCC0de6bE1f7D2ee689a0342D76F52E8EFABa3",
+    "AuditTrail": "0x7969c5eD335650692Bc04293B07F5BF2e7A673C0"
+  }
+}
