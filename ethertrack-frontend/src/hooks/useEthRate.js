@@ -44,7 +44,7 @@ export function useEthRate() {
       }
 
       const data = await _cb.call(() =>
-        withRetry(() => fetchWithTimeout(() => apiFetch('/api/rates/eth-inr'), 4_000)),
+        withRetry(() => fetchWithTimeout(() => apiFetch('/api/market/eth-inr'), 4_000)),
       );
 
       if (data?.inr > 0) {

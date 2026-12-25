@@ -176,12 +176,7 @@ const fetchMyPurchases = async () => {
   try {
     const d = await authFetch('/api/portfolio/my-bought-credits');
     return Array.isArray(d.bought) ? d.bought : [];
-  } catch {
-    try {
-      const d = await authFetch('/api/transactions/my-trades?type=buy');
-      return Array.isArray(d.trades) ? d.trades : [];
-    } catch { return []; }
-  }
+  } catch { return []; }
 };
 
 const fetchListingsFromAPI = async () => {

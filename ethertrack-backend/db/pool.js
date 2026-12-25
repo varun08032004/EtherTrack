@@ -136,11 +136,7 @@ const getPool = (text) => {
 const safeQuery = async (text, params = [], retries = MAX_RETRIES) => {
   const targetPool = getPool(text);
   try {
-    console.log('[safeQuery] Executing query:', text.slice(0, 200));
-    console.log('[safeQuery] Params:', params);
     const result = await targetPool.query(text, params);
-    console.log('[safeQuery] Query executed, rows returned:', result?.rows?.length ?? 'undefined');
-    console.log('[safeQuery] Result:', JSON.stringify(result, null, 2));
     return result;
   } catch (err) {
     const isRetriable =
